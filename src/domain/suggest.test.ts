@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest'
+import { DEFAULT_SETTINGS, type Assignment, type Doctor, type PostCode } from './types'
+import { indicatorFor, rankCandidates, upcomingHolidays } from './suggest'
+import { belgianHolidays } from './calendar'
+
+const doc = (id: string, over: Partial<Doctor> = {}): Doctor => ({
+  id, displayName: id, shortName: id, color: '#000', role: 'utilisateur',
+  isExternal: false, fixedDays: false, startDate: '2020-01-01', endDate: null, ...over,
+})
+let n = 0
+const asg = (date: string, post: PostCode, doctorId: string | null): Assignment => ({
+  id: String(n++), date, post, doctorId,
+})
+const S = DEFAULT_SETTINGS
+const year = { from: '2027-01-01', to: '2027-12-31' }
+const H = belgianHolidays(2027, S.holidayOverrides)
+const base = {
+  lastYearAssignments: [] as Assignment[], validatedLeaves: [], desiderata: [],
+  settings: S, yearPeriod: year,
+}
+
+describe('indicatorFor', () => {
+  it('férié > week-end > nuit > pénibilité', () => {
+    expect(indicatorFor('2027-12-25', 'J1', H)).toBe('pctHoliday') // samedi férié
+    expect(indicatorFor('2027-03-06', 'J1', H)).toBe('pctWeekend')
+    expect(indicatorFor('2027-03-02', 'N1', H)).toBe('pctNight')
+    expect(indicatorFor('2027-03-02', 'J1', H)).toBe('penibilite')
+  })
+})
+
+describe('rankCandidates', () => {
+  // samedi 2027-03-06 ; A a 1 poste week-end sur 2, B aucun, C aucun
+  const assignments = [
+    asg('2027-03-13', 'J1', 'A'), asg('2027-03-02', 'J1', 'A'),
+    asg('2027-03-03', 'J1', 'B'), asg('2027-03-09', 'J1', 'B'),
+    asg('2027-03-04', 'J1', 'C'),
+  ]
+  const doctors = [doc('A'), doc('B'), doc('C')]
+
+  it('samedi : indicateur week-end, le plus faible % en premier, after > before', () => {
+    const r = rankCandidates({ ...base, date: '2027-03-06', post: 'J1', assignments, doctors })
+    expect(r.every((c) => c.indicator === 'pctWeekend')).toBe(true)
+    expect(r[r.length - 1].doctorId).toBe('A')
+    const a = r.find((c) => c.doctorId === 'A')!
+    expect(a.before).toBe(50)
+    expect(a.after!).toBeGreaterThan(a.before!)
+    expect(a.group).toBeCloseTo(50 / 3)
+    expect(r.map((c) => c.doctorId)).toEqual(['B', 'C', 'A'])
+  })
+
+  it('remplace le titulaire actuel dans after', () => {
+    const cur = [...assignments, asg('2027-03-06', 'J1', 'A')]
+    const r = rankCandidates({ ...base, date: '2027-03-06', post: 'J1', assignments: cur, doctors })
+    const b = r.find((c) => c.doctorId === 'B')!
+    expect(b.after).toBeCloseTo((12 / 36) * 100)
+  })
+
+  it('congé validé / desiderata : listés après les autres', () => {
+    const r = rankCandidates({
+      ...base, date: '2027-03-06', post: 'J1', assignments, doctors,
+      validatedLeaves: [{ id: 'l', doctorId: 'B', startDate: '2027-03-05', endDate: '2027-03-08', status: 'valide' }],
+      desiderata: [{ doctorId: 'C', date: '2027-03-06', part: 'jour' }],
+    })
+    expect(r.map((c) => c.doctorId)).toEqual(['A', 'B', 'C'])
+    expect(r.find((c) => c.doctorId === 'B')!.onLeave).toBe(true)
+    expect(r.find((c) => c.doctorId === 'C')!.hasDesiderata).toBe(true)
+    expect(r.find((c) => c.doctorId === 'A')!.onLeave).toBe(false)
+  })
+
+  it('exclut les médecins partis, non commencés et externes', () => {
+    const ds = [doc('A'), doc('B', { endDate: '2027-02-28' }), doc('C', { startDate: '2027-04-01' }),
+      doc('X', { isExternal: true })]
+    const r = rankCandidates({ ...base, date: '2027-03-06', post: 'J1', assignments: [], doctors: ds })
+    expect(r.map((c) => c.doctorId)).toEqual(['A'])
+  })
+
+  it('null en premier ; alreadyThatDay', () => {
+    const a = [asg('2027-03-06', 'N1', 'A'), asg('2027-03-02', 'J1', 'B')]
+    const r = rankCandidates({ ...base, date: '2027-03-06', post: 'J1', assignments: a,
+      doctors: [doc('A'), doc('B'), doc('C')] })
+    // C et A... A a 12 h (100 % week-end), B 0 %, C null
+    expect(r[0].doctorId).toBe('C')
+    expect(r[0].before).toBeNull()
+    expect(r.find((c) => c.doctorId === 'A')!.alreadyThatDay).toBe(true)
+    expect(r.find((c) => c.doctorId === 'B')!.alreadyThatDay).toBe(false)
+  })
+
+  it('lastYearSameHoliday et holidaysThisYear', () => {
+    const last = [asg('2026-12-25', 'N1', 'A')]
+    const cur = [asg('2027-11-01', 'J1', 'B'), asg('2027-11-01', 'N1', 'B'), asg('2027-11-11', 'J1', 'B')]
+    const r = rankCandidates({ ...base, lastYearAssignments: last, date: '2027-12-25', post: 'J1',
+      assignments: cur, doctors: [doc('A'), doc('B')] })
+    expect(r.every((c) => c.indicator === 'pctHoliday')).toBe(true)
+    expect(r.find((c) => c.doctorId === 'A')!.lastYearSameHoliday).toBe(true)
+    expect(r.find((c) => c.doctorId === 'B')!.lastYearSameHoliday).toBe(false)
+    expect(r.find((c) => c.doctorId === 'B')!.holidaysThisYear).toBe(2)
+    const nonHoliday = rankCandidates({ ...base, lastYearAssignments: last, date: '2027-03-02', post: 'J1',
+      assignments: [], doctors: [doc('A')] })
+    expect(nonHoliday[0].lastYearSameHoliday).toBe(false)
+  })
+
+  it('lastYearSameHoliday par libellé pour les fêtes mobiles', () => {
+    // Lundi de Pâques 2026-04-06, 2027-03-29
+    const last = [asg('2026-04-06', 'J2', 'A')]
+    const r = rankCandidates({ ...base, lastYearAssignments: last, date: '2027-03-29', post: 'J1',
+      assignments: [], doctors: [doc('A'), doc('B')] })
+    expect(r.find((c) => c.doctorId === 'A')!.lastYearSameHoliday).toBe(true)
+  })
+})
+
+describe('upcomingHolidays', () => {
+  it('liste 24/12, 25/12, 31/12 avec suggestion', () => {
+    const last = [asg('2026-12-25', 'J1', 'A'), asg('2026-12-24', 'N1', 'B')]
+    const cur = [asg('2027-11-01', 'J1', 'C')]
+    const r = upcomingHolidays({
+      from: '2027-12-01', months: 1, assignments: cur, lastYearAssignments: last,
+      doctors: [doc('A'), doc('B'), doc('C'), doc('D')], settings: S, yearPeriod: year,
+    })
+    expect(r.map((h) => h.date)).toEqual(['2027-12-24', '2027-12-25', '2027-12-31'])
+    expect(r[1].lastYearDoctorIds).toEqual(['A'])
+    expect(r[1].holidaysThisYear).toEqual({ A: 0, B: 0, C: 1, D: 0 })
+    // 25/12 : pas A (l'a fait), pas C (1 férié) ; B et D à 0, % null → B par nom
+    expect(r[1].suggestedDoctorId).toBe('B')
+    expect(r[0].suggestedDoctorId).toBe('A')
+    r.forEach((h) => expect(h.suggestedDoctorId).not.toBeNull())
+  })
+
+  it('null sans candidat', () => {
+    const r = upcomingHolidays({
+      from: '2027-12-01', months: 1, assignments: [], lastYearAssignments: [],
+      doctors: [doc('A', { endDate: '2027-06-30' })], settings: S, yearPeriod: year,
+    })
+    expect(r.every((h) => h.suggestedDoctorId === null)).toBe(true)
+  })
+})

@@ -1,0 +1,182 @@
+import { addDays, belgianHolidays, isHolidayPost, isWeekendPost, partOf } from './calendar'
+import { computeEquity, type DoctorMetrics, type Period } from './stats'
+import type {
+  Assignment, Desideratum, Doctor, IsoDate, LeaveRequest, PostCode, Settings,
+} from './types'
+
+export type Indicator = 'pctWeekend' | 'pctHoliday' | 'pctNight' | 'penibilite'
+
+export interface Candidate {
+  doctorId: string
+  indicator: Indicator
+  before: number | null
+  after: number | null
+  group: number | null
+  onLeave: boolean
+  hasDesiderata: boolean
+  alreadyThatDay: boolean
+  lastYearSameHoliday: boolean
+  holidaysThisYear: number
+}
+
+/** Indicateur d'équité le plus pertinent pour ce poste : férié > week-end > nuit > pénibilité. */
+export function indicatorFor(date: IsoDate, post: PostCode, holidays: Map<IsoDate, string>): Indicator {
+  if (isHolidayPost(date, post, holidays)) return 'pctHoliday'
+  if (isWeekendPost(date, post)) return 'pctWeekend'
+  if (partOf(post) === 'nuit') return 'pctNight'
+  return 'penibilite'
+}
+
+const isActiveOn = (d: Doctor, date: IsoDate): boolean =>
+  !d.isExternal && d.startDate <= date && (d.endDate === null || d.endDate >= date)
+
+const byName = (a: Doctor, b: Doctor): number => a.displayName.localeCompare(b.displayName, 'fr')
+
+function holidaysOfYear(year: number, settings: Settings): Map<IsoDate, string> {
+  return belgianHolidays(year, settings.holidayOverrides)
+}
+
+/** Médecins ayant tenu un poste, l'an dernier, le férié de même libellé que `label`. */
+function lastYearHolders(label: string, year: number, lastYearAssignments: Assignment[], settings: Settings): Set<string> {
+  const dates = new Set<IsoDate>()
+  for (const [d, l] of holidaysOfYear(year - 1, settings)) if (l === label) dates.add(d)
+  const ids = new Set<string>()
+  for (const a of lastYearAssignments) {
+    if (a.doctorId !== null && dates.has(a.date)) ids.add(a.doctorId)
+  }
+  return ids
+}
+
+function metricFor(m: DoctorMetrics | undefined, ind: Indicator): number | null {
+  return m ? m[ind] : null
+}
+
+export function rankCandidates(input: {
+  date: IsoDate
+  post: PostCode
+  assignments: Assignment[]
+  lastYearAssignments: Assignment[]
+  doctors: Doctor[]
+  validatedLeaves: LeaveRequest[]
+  desiderata: Desideratum[]
+  settings: Settings
+  yearPeriod: Period
+}): Candidate[] {
+  const { date, post, assignments, doctors, settings, yearPeriod } = input
+  const year = Number(date.slice(0, 4))
+  const holidays = holidaysOfYear(year, settings)
+  const indicator = indicatorFor(date, post, holidays)
+  const holidayLabel = holidays.get(date)
+  const lastYear = holidayLabel === undefined
+    ? new Set<string>()
+    : lastYearHolders(holidayLabel, year, input.lastYearAssignments, settings)
+
+  const current = computeEquity({ assignments, doctors, settings, period: yearPeriod })
+  const group = current.group[indicator]
+  const rows = new Map(current.rows.map((r) => [r.doctorId, r]))
+  const others = assignments.filter((a) => !(a.date === date && a.post === post))
+  const part = partOf(post)
+
+  const candidates = doctors.filter((d) => isActiveOn(d, date)).sort(byName).map((d) => {
+    const hypothetical = [...others, { id: 'hypothetical', date, post, doctorId: d.id }]
+    const after = computeEquity({ assignments: hypothetical, doctors, settings, period: yearPeriod })
+      .rows.find((r) => r.doctorId === d.id)
+    const before = metricFor(rows.get(d.id), indicator)
+    const candidate: Candidate = {
+      doctorId: d.id,
+      indicator,
+      before,
+      after: metricFor(after, indicator),
+      group,
+      onLeave: input.validatedLeaves.some(
+        (l) => l.doctorId === d.id && l.status === 'valide' && l.startDate <= date && l.endDate >= date,
+      ),
+      hasDesiderata: input.desiderata.some((x) => x.doctorId === d.id && x.date === date && x.part === part),
+      alreadyThatDay: assignments.some((a) => a.doctorId === d.id && a.date === date && a.post !== post),
+      lastYearSameHoliday: lastYear.has(d.id),
+      holidaysThisYear: rows.get(d.id)?.holidayCount ?? 0,
+    }
+    return candidate
+  })
+
+  const gap = (c: Candidate): number | null =>
+    c.before === null || c.group === null ? null : c.before - c.group
+  const blocked = (c: Candidate): number => (c.onLeave || c.hasDesiderata ? 1 : 0)
+  // Tri stable : l'ordre alphabétique de départ départage les égalités.
+  return candidates.sort((a, b) => {
+    if (blocked(a) !== blocked(b)) return blocked(a) - blocked(b)
+    const ga = gap(a)
+    const gb = gap(b)
+    if (ga === null && gb === null) return 0
+    if (ga === null) return -1
+    if (gb === null) return 1
+    return ga - gb
+  })
+}
+
+function addMonthsFirst(date: IsoDate, months: number): IsoDate {
+  const [y, m, d] = date.split('-').map(Number)
+  const idx = y * 12 + (m - 1) + months
+  const ny = Math.floor(idx / 12)
+  const nm = (idx % 12) + 1
+  return `${ny}-${String(nm).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+}
+
+export function upcomingHolidays(input: {
+  from: IsoDate
+  months: number
+  assignments: Assignment[]
+  lastYearAssignments: Assignment[]
+  doctors: Doctor[]
+  settings: Settings
+  yearPeriod: Period
+}): Array<{
+  date: IsoDate
+  label: string
+  lastYearDoctorIds: string[]
+  holidaysThisYear: Record<string, number>
+  suggestedDoctorId: string | null
+}> {
+  const { from, months, doctors, settings, yearPeriod } = input
+  const end = addMonthsFirst(from, months) // exclusive
+
+  const list: Array<[IsoDate, string]> = []
+  for (let y = Number(from.slice(0, 4)); y <= Number(addDays(end, -1).slice(0, 4)); y++) {
+    for (const [d, label] of holidaysOfYear(y, settings)) if (d >= from && d < end) list.push([d, label])
+  }
+  list.sort((a, b) => a[0].localeCompare(b[0]))
+
+  const { rows } = computeEquity({ assignments: input.assignments, doctors, settings, period: yearPeriod })
+  const metrics = new Map(rows.map((r) => [r.doctorId, r]))
+  const counts: Record<string, number> = {}
+  for (const r of rows) counts[r.doctorId] = r.holidayCount
+
+  return list.map(([date, label]) => {
+    const holders = lastYearHolders(label, Number(date.slice(0, 4)), input.lastYearAssignments, settings)
+    const pool = doctors.filter((d) => isActiveOn(d, date)).sort(byName)
+    const key = (d: Doctor) => ({
+      last: holders.has(d.id) ? 1 : 0,
+      count: counts[d.id] ?? 0,
+      pct: metrics.get(d.id)?.pctHoliday ?? null,
+    })
+    const best = [...pool].sort((a, b) => {
+      const ka = key(a)
+      const kb = key(b)
+      if (ka.last !== kb.last) return ka.last - kb.last
+      if (ka.count !== kb.count) return ka.count - kb.count
+      if (ka.pct !== kb.pct) {
+        if (ka.pct === null) return -1
+        if (kb.pct === null) return 1
+        return ka.pct - kb.pct
+      }
+      return 0
+    })[0]
+    return {
+      date,
+      label,
+      lastYearDoctorIds: [...holders].sort(),
+      holidaysThisYear: counts,
+      suggestedDoctorId: best?.id ?? null,
+    }
+  })
+}
