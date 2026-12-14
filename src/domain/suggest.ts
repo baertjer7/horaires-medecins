@@ -39,7 +39,8 @@ function holidaysOfYear(year: number, settings: Settings): Map<IsoDate, string> 
 /** Médecins ayant tenu un poste, l'an dernier, le férié de même libellé que `label`. */
 function lastYearHolders(label: string, year: number, lastYearAssignments: Assignment[], settings: Settings): Set<string> {
   const dates = new Set<IsoDate>()
-  for (const [d, l] of holidaysOfYear(year - 1, settings)) if (l === label) dates.add(d)
+  // Un shift antérieur à stats_start ne compte dans aucune suggestion.
+  for (const [d, l] of holidaysOfYear(year - 1, settings)) if (l === label && d >= settings.statsStart) dates.add(d)
   const ids = new Set<string>()
   for (const a of lastYearAssignments) {
     if (a.doctorId !== null && dates.has(a.date)) ids.add(a.doctorId)
@@ -65,7 +66,8 @@ export function rankCandidates(input: {
   validatedLeaves: LeaveRequest[]
   desiderata: Desideratum[]
   settings: Settings
-  yearPeriod: Period
+  /** `null` : année antérieure à `stats_start`. */
+  yearPeriod: Period | null
 }): Candidate[] {
   const { date, post, assignments, doctors, settings, yearPeriod } = input
   const year = Number(date.slice(0, 4))
@@ -133,7 +135,7 @@ export function upcomingHolidays(input: {
   lastYearAssignments: Assignment[]
   doctors: Doctor[]
   settings: Settings
-  yearPeriod: Period
+  yearPeriod: Period | null
 }): Array<{
   date: IsoDate
   label: string

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { todayIso } from '../../domain/doctors'
-import { computeEquity, samePeriodLastYear } from '../../domain/stats'
+import { clipToStatsStart, computeEquity, samePeriodLastYear, statsPeriod } from '../../domain/stats'
 import type { Period } from '../../domain/stats'
 import { upcomingHolidays } from '../../domain/suggest'
+import { DEFAULT_SETTINGS } from '../../domain/types'
 import type { Assignment, Doctor, Settings } from '../../domain/types'
 import { useT } from '../../i18n'
 import type { MessageKey } from '../../i18n'
@@ -73,11 +74,13 @@ export default function StatsPage() {
   }, [thisYear])
 
   const doctors = useMemo(() => (data ? data.doctors.filter((d) => !d.isExternal) : []), [data])
-  const period: Period = useMemo(
-    () => ({ from: `${year}-01-01`, to: today < `${year}-12-31` ? today : `${year}-12-31` }),
-    [year, today],
+  const statsStart = data?.settings.statsStart ?? DEFAULT_SETTINGS.statsStart
+  // Toute période est rognée à `stats_start` ; `null` = année antérieure, affichée « — ».
+  const period: Period | null = useMemo(() => statsPeriod(year, statsStart, today), [year, statsStart, today])
+  const lastPeriod = useMemo(
+    () => (period ? clipToStatsStart(samePeriodLastYear(period), statsStart) : null),
+    [period, statsStart],
   )
-  const lastPeriod = useMemo(() => samePeriodLastYear(period), [period])
 
   const equity = useMemo(
     () => (data ? computeEquity({ assignments: data.assignments, doctors, settings: data.settings, period }) : null),
@@ -97,7 +100,7 @@ export default function StatsPage() {
       lastYearAssignments: data.assignments,
       doctors,
       settings: data.settings,
-      yearPeriod: { from: `${thisYear}-01-01`, to: today },
+      yearPeriod: statsPeriod(thisYear, data.settings.statsStart, today),
     })
   }, [data, doctors, today, thisYear])
 

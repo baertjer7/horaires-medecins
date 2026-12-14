@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { detectAlerts, withoutDismissed } from '../../domain/alerts'
 import { datesOfMonth, weekday } from '../../domain/calendar'
+import { statsPeriod } from '../../domain/stats'
 import type { Period } from '../../domain/stats'
 import { rankCandidates, upcomingHolidays } from '../../domain/suggest'
 import type { Assignment, Desideratum, Doctor, IsoDate, LeaveRequest, PostCode, Settings } from '../../domain/types'
@@ -122,7 +123,7 @@ export default function FillMode({
     return [...outside, ...inside]
   }, [yearData, assignments, monthFrom, monthTo])
 
-  const yearPeriod: Period = useMemo(() => ({ from: `${year}-01-01`, to: `${year}-12-31` }), [year])
+  const yearPeriod: Period | null = useMemo(() => statsPeriod(year, settings.statsStart), [year, settings.statsStart])
   const validatedLeaves = useMemo(() => leaves.filter((l) => l.status === 'valide'), [leaves])
 
   const alerts = useMemo(

@@ -33,6 +33,20 @@ export interface GroupMetrics {
   monthlyAvgHours: number | null
 }
 
+/**
+ * Rogne une période au premier jour compté (`stats_start`) ; `null` si elle est entièrement antérieure.
+ * Seul point d'entrée pour toute période statistique.
+ */
+export function clipToStatsStart(period: Period, statsStart: IsoDate): Period | null {
+  const from = period.from > statsStart ? period.from : statsStart
+  return from > period.to ? null : { from, to: period.to }
+}
+
+/** Période statistique d'une année : de max(1er janvier, stats_start) à `to` (31/12 par défaut) ; `null` si vide. */
+export function statsPeriod(year: number, statsStart: IsoDate, to: IsoDate = `${year}-12-31`): Period | null {
+  return clipToStatsStart({ from: `${year}-01-01`, to: to < `${year}-12-31` ? to : `${year}-12-31` }, statsStart)
+}
+
 /** Nombre de mois calendaires de la période qui chevauchent [startDate, endDate ?? ∞]. */
 export function activeMonthsIn(doctor: Doctor, period: Period): number {
   const last = period.to.slice(0, 7)
@@ -83,18 +97,19 @@ export function computeEquity(input: {
   assignments: Assignment[]
   doctors: Doctor[]
   settings: Settings
-  period: Period
+  /** `null` : aucune période à compter (année antérieure à `stats_start`) — lignes vides. */
+  period: Period | null
 }): { rows: DoctorMetrics[]; group: GroupMetrics } {
   const { assignments, doctors, settings, period } = input
 
   const holidays = new Map<IsoDate, string>()
-  const y1 = Number(period.from.slice(0, 4))
-  const y2 = Number(period.to.slice(0, 4))
+  const y1 = period ? Number(period.from.slice(0, 4)) : 1
+  const y2 = period ? Number(period.to.slice(0, 4)) : 0
   for (let y = y1; y <= y2; y++) {
     for (const [d, label] of belgianHolidays(y, settings.holidayOverrides)) holidays.set(d, label)
   }
 
-  const eligible = doctors.filter((d) => !d.isExternal && overlapsPeriod(d, period))
+  const eligible = doctors.filter((d) => !d.isExternal && (period === null || overlapsPeriod(d, period)))
   const rows = new Map<string, DoctorMetrics>()
   const weightedCoef = new Map<string, number>()
   const holidayDates = new Map<string, Set<IsoDate>>()
@@ -103,7 +118,7 @@ export function computeEquity(input: {
       doctorId: d.id, totalHours: 0, posts: 0, nightHours: 0, nightPosts: 0,
       weekendHours: 0, weekendPosts: 0, holidayHours: 0, holidayCount: 0,
       penibilite: null, pctNight: null, pctWeekend: null, pctHoliday: null,
-      activeMonths: activeMonthsIn(d, period), monthlyAvgHours: null, monthlyAvgPosts: null,
+      activeMonths: period ? activeMonthsIn(d, period) : 0, monthlyAvgHours: null, monthlyAvgPosts: null,
       weekdayHours: {
         1: { jour: 0, nuit: 0 }, 2: { jour: 0, nuit: 0 }, 3: { jour: 0, nuit: 0 },
         4: { jour: 0, nuit: 0 }, 5: { jour: 0, nuit: 0 }, 6: { jour: 0, nuit: 0 },
@@ -116,7 +131,7 @@ export function computeEquity(input: {
   }
 
   for (const a of assignments) {
-    if (a.doctorId === null || a.date < period.from || a.date > period.to) continue
+    if (period === null || a.doctorId === null || a.date < period.from || a.date > period.to) continue
     const r = rows.get(a.doctorId)
     if (!r) continue
     const h = postHours(a.post, settings)

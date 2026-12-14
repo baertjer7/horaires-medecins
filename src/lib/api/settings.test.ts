@@ -25,6 +25,21 @@ describe('settings', () => {
     expect(s.thresholds).toEqual(DEFAULT_SETTINGS.thresholds)
   })
 
+  it('stats_start vaut 2026-12-01 par défaut, et la valeur en base la remplace', async () => {
+    select.mockResolvedValue({ data: [], error: null })
+    expect((await getSettings()).statsStart).toBe('2026-12-01')
+    select.mockResolvedValue({ data: [{ key: 'stats_start', value: '2027-02-01' }], error: null })
+    expect((await getSettings()).statsStart).toBe('2027-02-01')
+    select.mockResolvedValue({ data: [{ key: 'stats_start', value: 42 }], error: null })
+    expect((await getSettings()).statsStart).toBe('2026-12-01')
+  })
+
+  it('saveSettings enregistre stats_start', async () => {
+    upsert.mockResolvedValue({ error: null })
+    await saveSettings({ statsStart: '2027-01-01' })
+    expect(upsert).toHaveBeenCalledWith([{ key: 'stats_start', value: '2027-01-01' }])
+  })
+
   it('saveSettings écrit seulement les clés fournies', async () => {
     upsert.mockResolvedValue({ error: null })
     await saveSettings({ thresholds: { pct_orange: 2, pct_rouge: 5, pen_orange: 0.05, pen_rouge: 0.1 } })

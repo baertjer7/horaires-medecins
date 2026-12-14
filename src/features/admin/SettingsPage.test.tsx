@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS } from '../../domain/types'
@@ -40,6 +40,16 @@ async function renderPage() {
 const section = (name: string) => screen.getByRole('region', { name })
 
 describe('SettingsPage', () => {
+  it('le début des statistiques s’affiche (défaut 1/12/2026) et s’enregistre', async () => {
+    const user = await renderPage()
+    const sec = within(section('Début des statistiques'))
+    const field = sec.getByLabelText('Début des statistiques') as HTMLInputElement
+    expect(field.value).toBe('2026-12-01')
+    fireEvent.change(field, { target: { value: '2027-01-01' } })
+    await user.click(sec.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(settingsApi.saveSettings).toHaveBeenCalledWith({ statsStart: '2027-01-01' }))
+  })
+
   it('modifier le coefficient du lundi enregistre la nouvelle valeur (virgule décimale acceptée)', async () => {
     const user = await renderPage()
     const field = screen.getByLabelText('Lundi (jour)')

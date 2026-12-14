@@ -8,6 +8,7 @@ const KEYS = {
   coefficients: 'coefficients',
   holiday_overrides: 'holidayOverrides',
   thresholds: 'thresholds',
+  stats_start: 'statsStart',
 } as const satisfies Record<string, keyof Settings>
 
 type DbKey = keyof typeof KEYS
@@ -18,8 +19,14 @@ export async function getSettings(): Promise<Settings> {
   if (error) throw error
   const settings: Settings = structuredClone(DEFAULT_SETTINGS)
   for (const { key, value } of (data ?? []) as { key: string; value: unknown }[]) {
-    if (!(key in KEYS) || value === null || typeof value !== 'object') continue
+    if (!(key in KEYS)) continue
     const field = KEYS[key as DbKey]
+    if (field === 'statsStart') {
+      // Une simple date (chaîne JSON), pas un objet.
+      if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) settings.statsStart = value
+      continue
+    }
+    if (value === null || typeof value !== 'object') continue
     Object.assign(settings[field], value)
   }
   return settings

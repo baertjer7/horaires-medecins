@@ -13,8 +13,9 @@ export interface DoctorSheetProps {
   assignments: Assignment[]
   settings: Settings
   /** Périodes déjà utilisées par l'écran : l'année affichée et la même l'an dernier. */
-  period: Period
-  lastPeriod: Period
+  /** `null` : année entièrement antérieure à `stats_start` (affichée « — »). */
+  period: Period | null
+  lastPeriod: Period | null
   metrics: DoctorMetrics | undefined
   lastMetrics: DoctorMetrics | undefined
   onClose(): void
@@ -33,17 +34,22 @@ const card = 'overflow-x-auto rounded-[var(--radius-lg)] bg-[var(--color-surface
 type MonthRow = { month: number; m: DoctorMetrics | undefined }
 
 /** Métriques mois par mois d'un seul médecin, sur les mois de la période. */
-function monthlyRows(doctor: Doctor, year: number, period: Period, assignments: Assignment[], settings: Settings): MonthRow[] {
+function monthlyRows(doctor: Doctor, year: number, period: Period | null, assignments: Assignment[], settings: Settings): MonthRow[] {
   const out: MonthRow[] = []
+  if (!period) return out
+  const firstMonth = Number(period.from.slice(5, 7))
   const lastMonth = Number(period.to.slice(5, 7))
-  for (let month = 1; month <= lastMonth; month++) {
+  for (let month = firstMonth; month <= lastMonth; month++) {
     const key = `${year}-${String(month).padStart(2, '0')}`
     const monthEnd = `${key}-31`
     const m = computeEquity({
       assignments: assignments.filter((a) => a.date.startsWith(key)),
       doctors: [doctor],
       settings,
-      period: { from: `${key}-01`, to: monthEnd < period.to ? monthEnd : period.to },
+      period: {
+        from: `${key}-01` > period.from ? `${key}-01` : period.from,
+        to: monthEnd < period.to ? monthEnd : period.to,
+      },
     }).rows[0]
     out.push({ month, m })
   }
@@ -54,6 +60,9 @@ function Evolution({ title, rows, t, lang }: { title: string; rows: MonthRow[]; 
   return (
     <section aria-label={title}>
       <h3 className={sectionTitle}>{title}</h3>
+      {rows.length === 0 ? (
+        <p className="rounded-[var(--radius-lg)] bg-[var(--color-surface)] px-4 py-3 text-[15px] text-[var(--color-text-muted)]">—</p>
+      ) : (
       <div className={card}>
         <table className="w-full min-w-[26rem] border-collapse text-[14px]">
           <thead>
@@ -80,6 +89,7 @@ function Evolution({ title, rows, t, lang }: { title: string; rows: MonthRow[]; 
           </tbody>
         </table>
       </div>
+      )}
     </section>
   )
 }
@@ -167,8 +177,8 @@ export default function DoctorSheet({
         <section aria-label={t('stats.sheet.holidaysWorked')}>
           <h3 className={sectionTitle}>{t('stats.sheet.holidaysWorked')}</h3>
           <ul className="flex flex-col gap-1 rounded-[var(--radius-lg)] bg-[var(--color-surface)] px-4 py-3 text-[15px]">
-            <li>{year} : <span className="font-semibold">{metrics?.holidayCount ?? 0}</span></li>
-            <li>{year - 1} : <span className="font-semibold">{lastMetrics?.holidayCount ?? 0}</span></li>
+            <li>{year} : <span className="font-semibold">{period ? (metrics?.holidayCount ?? 0) : '—'}</span></li>
+            <li>{year - 1} : <span className="font-semibold">{lastPeriod ? (lastMetrics?.holidayCount ?? 0) : '—'}</span></li>
           </ul>
         </section>
 

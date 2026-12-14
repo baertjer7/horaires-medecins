@@ -149,6 +149,58 @@ function NumberSection<T extends object>({
   )
 }
 
+/** Premier jour compté dans toutes les statistiques (`stats_start`). */
+function StatsStartSection({ value, onSave }: { value: IsoDate; onSave(v: IsoDate): Promise<void> }) {
+  const t = useT()
+  const [draft, setDraft] = useState<string>(value)
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const id = useId()
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(draft)
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    if (!valid) return
+    setStatus('saving')
+    try {
+      await onSave(draft)
+      setStatus('saved')
+    } catch {
+      setStatus('error')
+    }
+  }
+
+  return (
+    <Section title={t('settings.statsStart.title')} hint={t('settings.statsStart.hint')}>
+      <form onSubmit={(e) => void save(e)}>
+        <div className={rowClass}>
+          <label htmlFor={id} className="flex-1">{t('settings.statsStart.label')}</label>
+          <input
+            id={id}
+            type="date"
+            value={draft}
+            onChange={(e) => {
+              setDraft(e.target.value)
+              setStatus('idle')
+            }}
+            className={dateInputClass}
+          />
+        </div>
+        <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+          <p
+            role={status === 'error' ? 'alert' : undefined}
+            className={`text-[13px] ${status === 'error' ? 'text-[var(--color-danger)]' : 'text-[var(--color-text-muted)]'}`}
+          >
+            {status === 'error' ? t('settings.saveError') : status === 'saved' ? t('settings.saved') : ''}
+          </p>
+          <button type="submit" disabled={!valid || status === 'saving'} className={actionClass}>
+            {t('common.save')}
+          </button>
+        </div>
+      </form>
+    </Section>
+  )
+}
+
 const POSTS: PostCode[] = ['J1', 'J2', 'J3', 'N1', 'N2']
 
 function hoursFields(t: TFunction, lang: Lang): FieldSpec[] {
@@ -540,6 +592,7 @@ export default function SettingsPage() {
             values={settings.coefficients}
             onSave={(v) => save('coefficients', v)}
           />
+          <StatsStartSection value={settings.statsStart} onSave={(v) => save('statsStart', v)} />
           <HolidaysSection overrides={settings.holidayOverrides} onChange={(v) => save('holidayOverrides', v)} />
           <SchoolHolidaysSection />
           <NumberSection

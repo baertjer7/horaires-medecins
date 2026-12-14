@@ -45,6 +45,8 @@ export interface Settings {
   coefficients: Coefficients
   holidayOverrides: { added: IsoDate[]; removed: IsoDate[] }
   thresholds: Thresholds
+  /** Premier jour compté dans toute statistique (les shifts antérieurs restent visibles au planning). */
+  statsStart: IsoDate
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -55,6 +57,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   holidayOverrides: { added: [], removed: [] },
   thresholds: { pct_orange: 3, pct_rouge: 6, pen_orange: 0.05, pen_rouge: 0.1 },
+  statsStart: '2026-12-01',
 }
 
 export interface LeaveRequest {

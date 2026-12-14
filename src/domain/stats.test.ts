@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, type Assignment, type Doctor, type PostCode } from './types'
-import { activeMonthsIn, computeEquity, deviationLevel, samePeriodLastYear } from './stats'
+import { activeMonthsIn, clipToStatsStart, computeEquity, deviationLevel, samePeriodLastYear, statsPeriod } from './stats'
 
 const doc = (id: string, over: Partial<Doctor> = {}): Doctor => ({
   id, displayName: id, shortName: id, color: '#000', role: 'utilisateur',
@@ -87,5 +87,53 @@ describe('samePeriodLastYear / deviationLevel', () => {
     expect(deviationLevel(4, 'pct', t)).toBe('orange')
     expect(deviationLevel(-7, 'pct', t)).toBe('rouge')
     expect(deviationLevel(0.02, 'pen', t)).toBe('neutre')
+  })
+})
+
+describe('statsPeriod / clipToStatsStart', () => {
+  const start = '2026-12-01'
+  it('commence au plus tard entre le 1er janvier et stats_start', () => {
+    expect(statsPeriod(2026, start)).toEqual({ from: '2026-12-01', to: '2026-12-31' })
+    expect(statsPeriod(2027, start)).toEqual({ from: '2027-01-01', to: '2027-12-31' })
+    expect(statsPeriod(2026, '2026-01-01')).toEqual({ from: '2026-01-01', to: '2026-12-31' })
+  })
+  it('une année entièrement antérieure donne null', () => {
+    expect(statsPeriod(2025, start)).toBeNull()
+  })
+  it('accepte une fin plus courte (aujourd’hui) et donne null si elle précède le début', () => {
+    expect(statsPeriod(2026, start, '2026-12-14')).toEqual({ from: '2026-12-01', to: '2026-12-14' })
+    expect(statsPeriod(2026, start, '2026-11-20')).toBeNull()
+  })
+  it('clipToStatsStart rogne une période, ou renvoie null', () => {
+    expect(clipToStatsStart({ from: '2026-11-01', to: '2026-12-14' }, start)).toEqual({ from: '2026-12-01', to: '2026-12-14' })
+    expect(clipToStatsStart({ from: '2025-12-01', to: '2025-12-14' }, start)).toBeNull()
+  })
+})
+
+describe('computeEquity et stats_start', () => {
+  const A = doc('A')
+  const period = statsPeriod(2026, '2026-12-01')
+  it('un shift du 15/11/2026 est exclu, celui du 5/12/2026 est compté', () => {
+    const a = [asg('2026-11-15', 'J1', 'A'), asg('2026-12-05', 'J1', 'A')]
+    const r = computeEquity({ assignments: a, doctors: [A], settings: S, period })
+    expect(row(r, 'A').posts).toBe(1)
+    expect(row(r, 'A').totalHours).toBe(12)
+  })
+  it('la moyenne mensuelle ne compte que les mois depuis stats_start', () => {
+    const a = [asg('2026-12-05', 'J1', 'A'), asg('2026-12-06', 'J1', 'A')]
+    const r = computeEquity({ assignments: a, doctors: [A], settings: S, period })
+    expect(row(r, 'A').activeMonths).toBe(1)
+    expect(row(r, 'A').monthlyAvgHours).toBe(24)
+  })
+  it('période nulle : une ligne par médecin interne, sans aucune valeur', () => {
+    const r = computeEquity({
+      assignments: [asg('2025-12-05', 'J1', 'A')],
+      doctors: [A, doc('E', { isExternal: true })],
+      settings: S,
+      period: null,
+    })
+    expect(r.rows).toHaveLength(1)
+    expect(row(r, 'A')).toMatchObject({ totalHours: 0, activeMonths: 0, monthlyAvgHours: null, pctNight: null })
+    expect(r.group.pctNight).toBeNull()
   })
 })

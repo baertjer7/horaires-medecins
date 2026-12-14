@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, type Assignment, type Doctor, type PostCode } from './types'
 import { candidateGap, indicatorFor, rankCandidates, upcomingHolidays } from './suggest'
 import { belgianHolidays } from './calendar'
+import { statsPeriod } from './stats'
 
 const doc = (id: string, over: Partial<Doctor> = {}): Doctor => ({
   id, displayName: id, shortName: id, color: '#000', role: 'utilisateur',
@@ -11,7 +12,8 @@ let n = 0
 const asg = (date: string, post: PostCode, doctorId: string | null): Assignment => ({
   id: String(n++), date, post, doctorId,
 })
-const S = DEFAULT_SETTINGS
+// Les tests historiques comptent depuis 2020 ; stats_start a son propre bloc en bas.
+const S = { ...DEFAULT_SETTINGS, statsStart: '2020-01-01' }
 const year = { from: '2027-01-01', to: '2027-12-31' }
 const H = belgianHolidays(2027, S.holidayOverrides)
 const base = {
@@ -138,5 +140,40 @@ describe('upcomingHolidays', () => {
       doctors: [doc('A', { endDate: '2027-06-30' })], settings: S, yearPeriod: year,
     })
     expect(r.every((h) => h.suggestedDoctorId === null)).toBe(true)
+  })
+})
+
+describe('stats_start dans les suggestions', () => {
+  const doctors = [doc('A'), doc('B')]
+  const start = '2026-12-01'
+  const input = {
+    lastYearAssignments: [] as Assignment[], validatedLeaves: [], desiderata: [],
+    settings: { ...S, statsStart: start },
+    yearPeriod: statsPeriod(2026, start),
+    date: '2026-12-12', post: 'J1' as PostCode, doctors,
+  }
+  it('un shift du 14/11/2026 ne compte pas, celui du 5/12/2026 compte', () => {
+    const assignments = [asg('2026-11-14', 'J1', 'A'), asg('2026-12-05', 'J1', 'B')]
+    const c = rankCandidates({ ...input, assignments })
+    expect(c.find((x) => x.doctorId === 'A')!.before).toBeNull()
+    expect(c.find((x) => x.doctorId === 'B')!.before).toBe(100)
+  })
+  it('sans période (année antérieure) : aucun écart calculable', () => {
+    const c = rankCandidates({ ...input, yearPeriod: null, assignments: [asg('2026-12-05', 'J1', 'B')] })
+    expect(c.every((x) => x.before === null)).toBe(true)
+  })
+  it('le titulaire d’un férié avant stats_start n’est pas retenu comme « l’an dernier »', () => {
+    const lastYear = [asg('2025-12-25', 'J1', 'A')]
+    const xmasOf = (l: ReturnType<typeof upcomingHolidays>) => l.find((h) => h.date === '2026-12-25')!
+    const xmas = xmasOf(upcomingHolidays({
+      from: '2026-12-14', months: 1, assignments: [], lastYearAssignments: lastYear,
+      doctors, settings: { ...S, statsStart: start }, yearPeriod: statsPeriod(2026, start),
+    }))
+    expect(xmas.lastYearDoctorIds).toEqual([])
+    const xmas2 = xmasOf(upcomingHolidays({
+      from: '2026-12-14', months: 1, assignments: [], lastYearAssignments: lastYear,
+      doctors, settings: { ...S, statsStart: '2025-01-01' }, yearPeriod: statsPeriod(2026, '2025-01-01'),
+    }))
+    expect(xmas2.lastYearDoctorIds).toEqual(['A'])
   })
 })

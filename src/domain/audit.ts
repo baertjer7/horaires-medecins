@@ -36,7 +36,7 @@ export const AUDIT_TABLES = [
   'alert_dismissals',
 ] as const
 
-const SETTING_KEYS = ['post_hours', 'coefficients', 'holiday_overrides', 'thresholds'] as const
+const SETTING_KEYS = ['post_hours', 'coefficients', 'holiday_overrides', 'thresholds', 'stats_start'] as const
 const DOCTOR_FIELDS = [
   'display_name',
   'short_name',

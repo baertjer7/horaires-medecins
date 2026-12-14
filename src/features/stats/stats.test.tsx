@@ -40,7 +40,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-14T12:00:00') })
   doctorsApi.listDoctors.mockResolvedValue([doc('alice'), doc('ext', { isExternal: true }), doc('bob', { fixedDays: true })])
-  settingsApi.getSettings.mockResolvedValue(DEFAULT_SETTINGS)
+  // Les tests historiques comptent depuis janvier 2026 ; le défaut (1/12/2026) a ses propres tests plus bas.
+  settingsApi.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, statsStart: '2026-01-01' })
   monthsApi.getPublishedMonths.mockResolvedValue(new Set(['2026-01', '2026-02']))
   planningApi.getAssignments.mockResolvedValue([...alicePosts, ...draft, ...external])
   leaveApi.getAllLeaves.mockResolvedValue([])
@@ -94,6 +95,7 @@ describe('StatsPage › Équité', () => {
       asg('2025-01-09', 'J1', 'alice'),
     ])
     monthsApi.getPublishedMonths.mockResolvedValue(new Set(['2026-01', '2026-02', '2025-01']))
+    settingsApi.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, statsStart: '2025-01-01' })
     render(<StatsPage />)
     const aliceRow = (await screen.findByRole('button', { name: 'alice' })).closest('tr')!
     await u.selectOptions(screen.getByLabelText('Vue'), 'comparaison')
@@ -152,6 +154,49 @@ describe('StatsPage › Fériés à venir', () => {
     expect(await screen.findByText('Réveillon de Noël')).toBeInTheDocument()
     expect(screen.getByText('Noël')).toBeInTheDocument()
     expect(screen.getAllByText(/Suggestion/).length).toBeGreaterThan(0)
+  })
+})
+
+describe('StatsPage › début des statistiques (défaut 1/12/2026)', () => {
+  beforeEach(() => {
+    settingsApi.getSettings.mockResolvedValue(DEFAULT_SETTINGS)
+    monthsApi.getPublishedMonths.mockResolvedValue(new Set(['2025-12', '2026-11', '2026-12']))
+  })
+
+  it('un shift du 15/11/2026 n’entre pas dans les stats 2026, celui du 5/12/2026 oui', async () => {
+    planningApi.getAssignments.mockResolvedValue([
+      asg('2026-11-15', 'N1', 'alice'),
+      asg('2026-12-05', 'J1', 'alice'),
+    ])
+    render(<StatsPage />)
+    const aliceRow = (await screen.findByRole('button', { name: 'alice' })).closest('tr')!
+    // Seul le shift de jour de décembre compte : 12 h, 0 % de nuits.
+    expect(within(aliceRow).getAllByText('12 h').length).toBeGreaterThan(0)
+    expect(within(aliceRow).queryByText('24 h')).not.toBeInTheDocument()
+    expect(within(aliceRow).getAllByText('0 %').length).toBeGreaterThan(0)
+  })
+
+  it('la comparaison avec 2025 affiche « — » : l’an dernier précède stats_start', async () => {
+    const u = user()
+    planningApi.getAssignments.mockResolvedValue([
+      asg('2025-12-05', 'J1', 'alice'),
+      asg('2026-12-05', 'J1', 'alice'),
+    ])
+    render(<StatsPage />)
+    const aliceRow = (await screen.findByRole('button', { name: 'alice' })).closest('tr')!
+    await u.selectOptions(screen.getByLabelText('Vue'), 'comparaison')
+    expect(within(aliceRow).getAllByText('l’an dernier : —').length).toBeGreaterThan(0)
+  })
+
+  it('l’année 2025 entière affiche « — » partout', async () => {
+    const u = user()
+    planningApi.getAssignments.mockResolvedValue([asg('2025-12-05', 'J1', 'alice')])
+    render(<StatsPage />)
+    await screen.findByRole('button', { name: 'alice' })
+    await u.selectOptions(screen.getByLabelText('Année'), '2025')
+    const aliceRow = screen.getByRole('button', { name: 'alice' }).closest('tr')!
+    expect(aliceRow.textContent).not.toMatch(/\d\s*h\b|%/)
+    expect(within(aliceRow).getAllByText('—').length).toBeGreaterThanOrEqual(5)
   })
 })
 
