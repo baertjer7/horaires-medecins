@@ -148,8 +148,16 @@ function Swatch({ color }: { color: string }) {
   )
 }
 
+/** « décembre 2026 » à partir d'une date AAAA-MM-JJ. */
+function lastMonthLabel(endDate: string): string {
+  const [y, m] = endDate.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+}
+
 function DoctorRow({ doctor, open, onToggle }: { doctor: AdminDoctor; open: boolean; onToggle(): void }) {
+  const departed = doctor.endDate !== null
   const details = [
+    departed ? `Parti · dernier mois : ${lastMonthLabel(doctor.endDate!)}` : null,
     doctor.shortName,
     doctor.isExternal ? 'extérieur' : ROLE_LABELS[doctor.role],
     doctor.email,
@@ -164,7 +172,7 @@ function DoctorRow({ doctor, open, onToggle }: { doctor: AdminDoctor; open: bool
     >
       <Swatch color={doctor.color} />
       <span className="flex min-w-0 flex-col">
-        <span>{doctor.displayName}</span>
+        <span className={departed ? 'text-[var(--color-danger)]' : undefined}>{doctor.displayName}</span>
         <span className="truncate text-sm text-[var(--color-text-muted)]">{details.join(' · ')}</span>
       </span>
     </button>
