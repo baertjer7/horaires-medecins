@@ -164,7 +164,6 @@ export async function cancelLeaveRequest(id: string): Promise<void> {
   }
 }
 
-
 /** Décision d'un admin ; l'auteur et l'heure de la décision sont posés par la base. */
 export async function decideLeave(id: string, status: 'valide' | 'refuse', comment?: string): Promise<void> {
   const { error } = await supabase

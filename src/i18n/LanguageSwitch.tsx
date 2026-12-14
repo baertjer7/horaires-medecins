@@ -3,12 +3,15 @@ import type { Lang } from './index'
 
 const LANGS: Lang[] = ['fr', 'nl']
 
-/** Sélecteur discret « FR | NL » : changement immédiat, mémorisé dans le navigateur. */
-export default function LanguageSwitch({ className = '' }: { className?: string }) {
+/**
+ * Sélecteur discret « FR | NL » : changement immédiat, mémorisé dans le navigateur.
+ * `className` porte aussi l'affichage (`flex` par défaut ; `hidden lg:flex` dans la barre latérale).
+ */
+export default function LanguageSwitch({ className = 'flex' }: { className?: string }) {
   const { lang, setLang } = useLang()
   const t = useT()
   return (
-    <div role="group" aria-label={t('lang.switch')} className={`flex items-center text-xs ${className}`}>
+    <div role="group" aria-label={t('lang.switch')} className={`items-center text-xs ${className}`}>
       {LANGS.map((l, i) => (
         <span key={l} className="flex items-center">
           {i > 0 && (

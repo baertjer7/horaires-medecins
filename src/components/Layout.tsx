@@ -23,23 +23,26 @@ function TabLink({ tab }: { tab: Tab }) {
     <NavLink
       to={tab.to}
       className={({ isActive }) =>
-        `flex flex-auto items-center justify-center whitespace-nowrap rounded-[var(--radius-md)] px-1 py-2 text-[13px] lg:flex-none lg:justify-start lg:gap-2 lg:px-3 lg:text-base ${
+        `flex flex-1 items-center justify-center rounded-[var(--radius-md)] px-1 py-2 text-sm lg:flex-none lg:px-3 lg:justify-start lg:text-base ${
           isActive
             ? 'font-semibold text-[var(--color-accent)] lg:bg-[var(--color-surface)]'
             : 'text-[var(--color-text-muted)]'
         }`
       }
     >
-      {/* Sur mobile, la pastille chevauche le coin du libellé sans prendre de place (4 onglets + FR | NL sur 360 px). */}
-      <span className="relative">
+      {/* Sur mobile, la pastille chevauche le coin du libellé sans prendre de place ; en ligne sur ordinateur. */}
+      <span className="relative whitespace-nowrap">
         {tab.label}
         {tab.badge ? (
-          <span
-            aria-label={t('nav.badge', { n: tab.badge })}
-            className="absolute -top-3.5 left-full -ml-1 min-w-4 rounded-full bg-[var(--color-badge)] px-1 text-center text-[10px] font-semibold leading-4 text-white lg:static lg:ml-2 lg:inline-block lg:min-w-5 lg:px-1.5 lg:text-xs lg:leading-5"
-          >
-            {tab.badge}
-          </span>
+          <>
+            <span
+              aria-hidden="true"
+              className="absolute -top-3.5 left-full -ml-1.5 min-w-4 rounded-full bg-[var(--color-badge)] px-1 text-center text-[10px] font-semibold leading-4 text-white lg:static lg:ml-2 lg:inline-block lg:min-w-5 lg:px-1.5 lg:text-xs lg:leading-5"
+            >
+              {tab.badge}
+            </span>
+            <span className="sr-only"> {t('nav.badge', { n: tab.badge })}</span>
+          </>
         ) : null}
       </span>
     </NavLink>
@@ -59,16 +62,20 @@ export default function Layout({ badges = {} }: { badges?: Badges }) {
   return (
     <div className="min-h-screen lg:pl-[var(--sidebar-width)]">
       <main className="pb-[calc(var(--nav-height)+var(--space-4))] lg:pb-0">
+        {/* Mobile : FR | NL dans un bandeau discret en haut du contenu (la barre d'onglets n'a pas la place). */}
+        <div className="flex justify-end px-4 pt-2 lg:hidden">
+          <LanguageSwitch />
+        </div>
         <Outlet />
       </main>
       <nav
         aria-label={t('nav.label')}
-        className="fixed inset-x-0 bottom-0 z-10 flex h-[var(--nav-height)] items-center gap-0.5 bg-[var(--color-surface)] px-1 shadow-[var(--shadow-soft)] lg:inset-y-0 lg:right-auto lg:h-auto lg:w-[var(--sidebar-width)] lg:flex-col lg:items-stretch lg:justify-start lg:gap-1 lg:p-4"
+        className="fixed inset-x-0 bottom-0 z-10 flex h-[var(--nav-height)] items-center gap-1 bg-[var(--color-surface)] px-2 shadow-[var(--shadow-soft)] lg:inset-y-0 lg:right-auto lg:h-auto lg:w-[var(--sidebar-width)] lg:flex-col lg:items-stretch lg:justify-start lg:gap-1 lg:p-4"
       >
         {tabs.map((tab) => (
           <TabLink key={tab.to} tab={tab} />
         ))}
-        <LanguageSwitch className="shrink-0 lg:mt-auto lg:px-3" />
+        <LanguageSwitch className="hidden lg:mt-auto lg:flex lg:px-3" />
       </nav>
     </div>
   )

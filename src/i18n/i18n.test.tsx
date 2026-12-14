@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -112,7 +112,15 @@ describe('sélecteur FR | NL', () => {
     expect(screen.getByRole('link', { name: /^Ruilen/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^Mijn verlof/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^Beheer/ })).toBeInTheDocument()
-    expect(screen.getByLabelText('2 te behandelen')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'NL — Nederlands' })).toHaveAttribute('aria-pressed', 'true')
+    // Pastille : le chiffre est masqué aux lecteurs d'écran, le lien est annoncé « Ruilen 2 te behandelen ».
+    const exchanges = screen.getByRole('link', { name: 'Ruilen 2 te behandelen' })
+    expect(within(exchanges).getByText('2')).toHaveAttribute('aria-hidden', 'true')
+    // FR | NL hors de la barre d'onglets sur mobile : un bandeau en haut du contenu, et la barre latérale (lg).
+    const nav = screen.getByRole('navigation', { name: 'Hoofdnavigatie' })
+    const inNav = within(nav).getByRole('group', { name: 'Taal' })
+    expect(inNav).toHaveClass('hidden', 'lg:flex')
+    const inMain = within(screen.getByRole('main')).getByRole('group', { name: 'Taal' })
+    expect(inMain.closest('.lg\\:hidden')).not.toBeNull()
+    expect(within(inMain).getByRole('button', { name: 'NL — Nederlands' })).toHaveAttribute('aria-pressed', 'true')
   })
 })

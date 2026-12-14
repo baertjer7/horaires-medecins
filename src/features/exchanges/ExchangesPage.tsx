@@ -22,7 +22,6 @@ import { describePost } from './postDescription'
 
 type TabKey = 'recues' | 'envoyees' | 'ouvertes' | 'historique'
 
-
 const pillClass =
   'rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors active:opacity-60 disabled:opacity-40'
 const primaryPill = `${pillClass} bg-[var(--color-accent)] text-white`

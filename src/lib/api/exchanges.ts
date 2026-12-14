@@ -82,7 +82,7 @@ const DB_ERRORS: Record<string, MessageKey> = {
 
 /** Clé du message à afficher pour une erreur des fonctions d'échange. */
 export function exchangeErrorKey(message: string | undefined | null): MessageKey {
-  return (message && DB_ERRORS[message]) || 'exchanges.error.generic'
+  return message && Object.hasOwn(DB_ERRORS, message) ? DB_ERRORS[message] : 'exchanges.error.generic'
 }
 
 async function call<T>(fn: string, args: Record<string, unknown>): Promise<T> {

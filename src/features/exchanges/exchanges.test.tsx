@@ -273,13 +273,26 @@ describe('Ruilen (néerlandais)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Deze shift is al overgenomen')
   })
 
-  it('« Verzonden » : status en Intrekken', async () => {
-    exchangesApi.listMyExchanges.mockResolvedValue([request({ requesterId: 'd0', post: mine })])
+  it('« Verzonden » : status, ontvangen aanbod, gerichte ruil en Intrekken', async () => {
+    exchangesApi.listMyExchanges.mockResolvedValue([
+      request({
+        requesterId: 'd0', kind: 'echange', post: mine,
+        offers: [{ id: 'o1', offererId: 'd2', offered: { id: 'c1', date: '2027-01-27', post: 'J3' }, status: 'proposee' }],
+      }),
+      request({
+        id: 'r2', requesterId: 'd0', kind: 'echange', mode: 'cible', targetDoctorId: 'd1', post: mine,
+        targetPost: { id: 'b1', date: '2027-01-25', post: 'N2' },
+      }),
+    ])
     renderNl(<ExchangesPage />)
     await userEvent.click(screen.getByRole('tab', { name: 'Verzonden' }))
-    expect(await screen.findByText('Uw Dagshift 1, woensdag 20 januari, overdracht aan iedereen')).toBeInTheDocument()
-    expect(screen.getByText('In behandeling')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Intrekken' })).toBeInTheDocument()
+    expect(await screen.findByText('Uw Dagshift 1, woensdag 20 januari, ruil voorgesteld aan iedereen')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Ontvangen aanbod' })).toHaveTextContent('Leroy biedt X-shift, woensdag 27 januari aan')
+    expect(
+      screen.getByText('Uw Dagshift 1, woensdag 20 januari in ruil voor de Nachtshift 2, maandag 25 januari van Bernard'),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText('Wacht op antwoord')).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: 'Intrekken' })).toHaveLength(2)
   })
 
   it('nieuwe aanvraag : Ruil / Overdracht, Gerichte aanvraag / Open aanvraag', async () => {
@@ -288,7 +301,9 @@ describe('Ruilen (néerlandais)', () => {
     expect(within(dialog).getByText('Mijn shift: Dagshift 1, woensdag 20 januari')).toBeInTheDocument()
     expect(within(dialog).getByRole('radio', { name: 'Ruil' })).toBeChecked()
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Overdracht' }))
-    expect(within(dialog).getByRole('combobox', { name: 'Collega' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('group', { name: 'Ontvanger' })).toBeInTheDocument()
+    const colleague = within(dialog).getByRole('combobox', { name: 'Collega' })
+    expect(within(colleague).getAllByRole('option')[0]).toHaveTextContent('Kies…')
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Open aanvraag' }))
     expect(within(dialog).getByText(/wie de shift als eerste overneemt/)).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Aanvraag verzenden' })).toBeEnabled()
@@ -310,6 +325,9 @@ describe('api échanges', () => {
     expect(nl('offre_indisponible')).toBe('Dit aanbod is niet meer beschikbaar')
     expect(fr('')).toBe('Opération impossible pour le moment. Réessayez.')
     expect(nl('message inconnu')).toBe('Deze bewerking is momenteel niet mogelijk. Probeer opnieuw.')
+    // Une clé héritée de Object.prototype n'est pas un code d'erreur.
+    expect(exchangeErrorKey('toString')).toBe('exchanges.error.generic')
+    expect(exchangeErrorKey('constructor')).toBe('exchanges.error.generic')
   })
 
   it('chaque refus des fonctions d’échange (migration 0002) a sa traduction', () => {
@@ -363,13 +381,14 @@ describe('pastilles des onglets', () => {
     ])
     renderShell()
     const tab = screen.getByRole('link', { name: /Échanges/ })
-    expect(await within(tab).findByLabelText('2 à traiter')).toHaveTextContent('2')
-    expect(within(screen.getByRole('link', { name: /Mes congés/ })).queryByLabelText(/à traiter/)).toBeNull()
+    expect(await within(tab).findByText('2 à traiter')).toBeInTheDocument()
+    expect(within(tab).getByText('2')).toHaveAttribute('aria-hidden', 'true')
+    expect(within(screen.getByRole('link', { name: /Mes congés/ })).queryByText(/à traiter/)).toBeNull()
 
     notificationsApi.listNotifications.mockResolvedValue([])
     await userEvent.click(tab)
     expect(await screen.findByText('Écran échanges')).toBeInTheDocument()
-    await waitFor(() => expect(within(tab).queryByLabelText(/à traiter/)).toBeNull())
+    await waitFor(() => expect(within(tab).queryByText(/à traiter/)).toBeNull())
     expect(notificationsApi.markRead).toHaveBeenCalledWith(['echange_demande'])
   })
 
@@ -380,7 +399,7 @@ describe('pastilles des onglets', () => {
     ])
     renderShell()
     const tab = screen.getByRole('link', { name: /Mes congés/ })
-    expect(await within(tab).findByLabelText('2 à traiter')).toBeInTheDocument()
+    expect(await within(tab).findByText('2 à traiter')).toBeInTheDocument()
   })
 
   it('un mois publié met une pastille sur Planning, lue à l’ouverture de Planning', async () => {
@@ -389,13 +408,13 @@ describe('pastilles des onglets', () => {
     ])
     renderShell('/echanges')
     const tab = screen.getByRole('link', { name: /Planning/ })
-    expect(await within(tab).findByLabelText('1 à traiter')).toHaveTextContent('1')
+    expect(await within(tab).findByText('1 à traiter')).toBeInTheDocument()
     expect(notificationsApi.markRead).not.toHaveBeenCalled()
 
     notificationsApi.listNotifications.mockResolvedValue([])
     await userEvent.click(tab)
     expect(await screen.findByText('Écran planning')).toBeInTheDocument()
-    await waitFor(() => expect(within(tab).queryByLabelText(/à traiter/)).toBeNull())
+    await waitFor(() => expect(within(tab).queryByText(/à traiter/)).toBeNull())
     expect(notificationsApi.markRead).toHaveBeenCalledWith(['mois_publie'])
   })
 })
