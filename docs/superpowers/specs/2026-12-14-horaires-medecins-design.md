@@ -133,15 +133,16 @@ Visuellement beau, minimaliste, dans l'esprit Apple : beaucoup d'espace, typogra
 | jour (J1) · nuit (N1) | jour (J2) · nuit (N2) | J3 |
 
 ```
-            Poste 1        Poste 2        9 h
-            jour   nuit    jour   nuit
- Lu 01      ALB    BER     COR    FAV     DEM
- Ma 02      BER    COR     ALB    DEM     GIL
+            Poste 1             Poste 2             9 h
+            jour      nuit      jour      nuit
+ Lu 01      Albert    Bernard   Corneil   Favre     Demoulin
 ```
 
-Chaque médecin est affiché par une **abréviation de 3 lettres** fixée par un admin (extérieurs compris) ; toucher une case montre le nom complet.
+Chaque médecin est affiché par son **nom de famille en entier**, en petite police qui se réduit automatiquement pour que le nom tienne dans la case. Ce « nom d'affichage » est **unique** dans l'équipe (extérieurs compris) : en cas d'homonymie, l'admin le distingue (ex. « Dupont M. »).
 
-**Mise en couleur** : chaque médecin a une couleur propre et fixe. Toucher une case colore **toutes les cases de ce médecin** dans le mois, dans sa couleur. Toucher un autre médecin remplace la mise en couleur ; toucher à nouveau la même case l'efface. Par défaut, à l'ouverture, ce sont les postes du médecin connecté qui sont colorés.
+**Mise en couleur** : chaque médecin a une couleur propre et fixe. Toucher une case colore **toutes les cases de ce médecin** dans le mois, dans sa couleur. Toucher un autre médecin **ajoute** sa couleur : on peut afficher de 0 à tous les médecins en même temps. Re-toucher un médecin coloré retire sa couleur. Par défaut, à l'ouverture, ce sont les postes du médecin connecté qui sont colorés.
+
+**Personnalisation du design** : la présentation (couleurs, polices, disposition) se modifie dans le code source, regroupée dans un seul fichier de thème ; il n'y a pas de préférences d'affichage dans l'app.
 
 
 - Les postes portant une alerte affichent un **point d'exclamation coloré**.
