@@ -12,6 +12,8 @@ import {
   toggleDesideratum,
 } from '../../lib/api/leave'
 import type { Campaign, CampaignKind, LeaveRequestDetail } from '../../lib/api/leave'
+import { errorKey, useLang, useT, weekdayShortNames } from '../../i18n'
+import type { MessageKey, TFunction } from '../../i18n'
 import {
   campaignLabel,
   currentMonth,
@@ -27,18 +29,6 @@ import type { YearMonth } from './shared'
 
 type ShownStatus = Exclude<LeaveRequest['status'], 'annule'>
 
-const STATUS_TEXT: Record<ShownStatus, string> = {
-  en_attente: 'demande en attente',
-  valide: 'congé validé',
-  refuse: 'congé refusé',
-}
-
-const STATUS_BADGE: Record<ShownStatus, string> = {
-  en_attente: 'En attente',
-  valide: 'Validé',
-  refuse: 'Refusé',
-}
-
 const STATUS_COLOR: Record<ShownStatus, string> = {
   en_attente: 'var(--color-leave-pending)',
   valide: 'var(--color-leave-valid)',
@@ -48,12 +38,10 @@ const STATUS_COLOR: Record<ShownStatus, string> = {
 /** Un congé validé l'emporte sur une demande, une demande sur un refus. */
 const STATUS_PRIORITY: ShownStatus[] = ['valide', 'en_attente', 'refuse']
 
-const WEEKDAYS_SHORT = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim']
-
-const PART_CHOICES: [string, Part[]][] = [
-  ['Jour', ['jour']],
-  ['Nuit', ['nuit']],
-  ['Les deux', ['jour', 'nuit']],
+const PART_CHOICES: [MessageKey, Part[]][] = [
+  ['leave.part.day', ['jour']],
+  ['leave.part.night', ['nuit']],
+  ['leave.part.both', ['jour', 'nuit']],
 ]
 
 const floatingClass =
@@ -62,10 +50,10 @@ const floatingClass =
 const statusStyle = (status: ShownStatus) => ({ '--status-color': STATUS_COLOR[status] }) as CSSProperties
 const tinted = 'bg-[color-mix(in_srgb,var(--status-color)_var(--leave-tint),transparent)]'
 
-function desiderataText(parts: Set<Part>): string | null {
-  if (parts.has('jour') && parts.has('nuit')) return 'desiderata jour et nuit'
-  if (parts.has('jour')) return 'desiderata jour'
-  if (parts.has('nuit')) return 'desiderata nuit'
+function desiderataText(parts: Set<Part>, t: TFunction): string | null {
+  if (parts.has('jour') && parts.has('nuit')) return t('leave.desiderata.both')
+  if (parts.has('jour')) return t('leave.desiderata.day')
+  if (parts.has('nuit')) return t('leave.desiderata.night')
   return null
 }
 
@@ -89,7 +77,9 @@ interface DayCellProps {
 }
 
 function DayCell({ date, status, parts, selected, onTap }: DayCellProps) {
-  const label = [longDate(date), status ? STATUS_TEXT[status] : null, desiderataText(parts)]
+  const { lang } = useLang()
+  const t = useT()
+  const label = [longDate(date, lang), status ? t(`leave.day.${status}`) : null, desiderataText(parts, t)]
     .filter(Boolean)
     .join(', ')
   return (
@@ -122,11 +112,12 @@ function DayCell({ date, status, parts, selected, onTap }: DayCellProps) {
 }
 
 function Legend() {
+  const t = useT()
   const items: [string, string][] = [
-    ['var(--color-leave-pending)', 'En attente'],
-    ['var(--color-leave-valid)', 'Validé'],
-    ['var(--color-leave-refused)', 'Refusé'],
-    ['var(--color-desideratum)', 'Desiderata (haut : jour, bas : nuit)'],
+    ['var(--color-leave-pending)', t('leave.status.en_attente')],
+    ['var(--color-leave-valid)', t('leave.status.valide')],
+    ['var(--color-leave-refused)', t('leave.status.refuse')],
+    ['var(--color-desideratum)', t('leave.legend.desiderata')],
   ]
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[var(--color-text-muted)]">
@@ -146,6 +137,8 @@ function Legend() {
 
 /** Calendrier personnel : congés et desiderata, demandes pendant les campagnes ouvertes. */
 export default function MyCalendarPage() {
+  const { lang } = useLang()
+  const t = useT()
   const [ym, setYm] = useState<YearMonth>(currentMonth)
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null)
   const [leaves, setLeaves] = useState<LeaveRequestDetail[]>([])
@@ -157,7 +150,7 @@ export default function MyCalendarPage() {
   const [withdrawing, setWithdrawing] = useState<LeaveRequestDetail | null>(null)
   const [desideratumDate, setDesideratumDate] = useState<IsoDate | null>(null)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<MessageKey | null>(null)
 
   const dates = useMemo(() => datesOfMonth(ym.year, ym.month), [ym])
   const monthFrom = dates[0]
@@ -168,7 +161,7 @@ export default function MyCalendarPage() {
     () =>
       getMyLeaves()
         .then(setLeaves)
-        .catch(() => setError('Impossible de charger vos congés. Réessayez.')),
+        .catch(() => setError('leave.loadError')),
     [],
   )
 
@@ -177,7 +170,7 @@ export default function MyCalendarPage() {
       .then(setCampaigns)
       .catch(() => {
         setCampaigns([])
-        setError('Impossible de charger les campagnes. Réessayez.')
+        setError('leave.campaignsLoadError')
       })
     void reloadLeaves()
   }, [reloadLeaves])
@@ -186,7 +179,7 @@ export default function MyCalendarPage() {
     let active = true
     getMyDesiderata(monthFrom, monthTo)
       .then((list) => active && setDesiderata({ key, list }))
-      .catch(() => active && setError('Impossible de charger vos desiderata. Réessayez.'))
+      .catch(() => active && setError('leave.desiderataLoadError'))
     return () => {
       active = false
     }
@@ -251,14 +244,14 @@ export default function MyCalendarPage() {
     setRange({ start, end })
   }
 
-  async function run(action: () => Promise<unknown>, failure: string) {
+  async function run(action: () => Promise<unknown>, failure: MessageKey) {
     setBusy(true)
     setError(null)
     try {
       await action()
       resetSelection()
-    } catch {
-      setError(failure)
+    } catch (e) {
+      setError(errorKey(e, failure))
     } finally {
       setBusy(false)
     }
@@ -269,7 +262,7 @@ export default function MyCalendarPage() {
     void run(async () => {
       await requestLeave(range.start, range.end)
       await reloadLeaves()
-    }, 'La demande n’a pas pu être enregistrée. Une campagne de congés ouverte doit couvrir toutes les dates.')
+    }, 'leave.requestError')
   }
 
   function withdraw() {
@@ -278,7 +271,7 @@ export default function MyCalendarPage() {
     void run(async () => {
       await cancelLeaveRequest(id)
       await reloadLeaves()
-    }, 'La demande n’a pas pu être retirée. Réessayez.')
+    }, 'leave.withdrawError')
   }
 
   /** Amène les desiderata de la date à `wanted` en basculant les parties qui diffèrent. */
@@ -291,7 +284,7 @@ export default function MyCalendarPage() {
       } finally {
         loadDesiderata()
       }
-    }, 'Le desiderata n’a pas pu être enregistré. Réessayez.')
+    }, 'leave.desiderataError')
   }
 
   function changeMonth(next: YearMonth) {
@@ -313,18 +306,18 @@ export default function MyCalendarPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 pb-40">
       <header className="pb-3 pt-11">
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight">Mes congés</h1>
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight">{t('leave.title')}</h1>
       </header>
 
       {openCampaigns.length > 0 && (
-        <section aria-label="Campagnes ouvertes" className="mb-4 flex flex-col gap-2">
+        <section aria-label={t('leave.openCampaigns')} className="mb-4 flex flex-col gap-2">
           {openCampaigns.map((c) => (
             <p
               key={c.id}
               className="rounded-[var(--radius-md)] bg-[var(--color-accent)]/10 px-4 py-2.5 text-[13px] text-[var(--color-accent)]"
             >
-              <span className="font-semibold">{campaignLabel(c)}</span>
-              {c.deadline && <span> · jusqu’au {numericDate(c.deadline)}</span>}
+              <span className="font-semibold">{campaignLabel(c, lang)}</span>
+              {c.deadline && <span> · {t('leave.deadline', { date: numericDate(c.deadline) })}</span>}
             </p>
           ))}
         </section>
@@ -335,7 +328,7 @@ export default function MyCalendarPage() {
       {modes.length > 1 && (
         <div
           role="radiogroup"
-          aria-label="Encoder"
+          aria-label={t('leave.encode')}
           className="mt-3 flex gap-0.5 rounded-[var(--radius-md)] bg-[var(--color-surface)] p-[3px]"
         >
           {modes.map((m) => (
@@ -350,7 +343,7 @@ export default function MyCalendarPage() {
               }}
               className="flex-1 rounded-[calc(var(--radius-md)-3px)] px-3 py-1.5 text-[13px] font-medium text-[var(--color-text-muted)] aria-checked:bg-[var(--color-bg)] aria-checked:text-[var(--color-text)] aria-checked:shadow-[var(--shadow-soft)]"
             >
-              {m === 'conges' ? 'Congés' : 'Desiderata'}
+              {t(`leave.kind.${m}`)}
             </button>
           ))}
         </div>
@@ -359,11 +352,7 @@ export default function MyCalendarPage() {
       <p className="mt-2 min-h-5 text-[13px] text-[var(--color-text-muted)]">
         {campaigns === null
           ? ''
-          : activeMode === null
-            ? 'Aucune campagne ouverte pour ce mois'
-            : activeMode === 'conges'
-              ? 'Touchez la date de début puis la date de fin.'
-              : 'Touchez une date pour poser un desiderata.'}
+          : t(activeMode === null ? 'leave.noCampaign' : `leave.hint.${activeMode}`)}
       </p>
 
       {error && (
@@ -371,12 +360,12 @@ export default function MyCalendarPage() {
           role="alert"
           className="mt-2 rounded-[var(--radius-md)] bg-[var(--color-danger)]/10 px-4 py-2.5 text-[13px] text-[var(--color-danger)]"
         >
-          {error}
+          {t(error)}
         </p>
       )}
 
       <div className="mt-3 grid grid-cols-7 gap-1">
-        {WEEKDAYS_SHORT.map((d) => (
+        {weekdayShortNames(lang).map((d) => (
           <span key={d} aria-hidden="true" className="pb-1 text-center text-[11px] text-[var(--color-text-muted)]">
             {d}
           </span>
@@ -407,11 +396,11 @@ export default function MyCalendarPage() {
 
       <section aria-labelledby="mes-demandes" className="mt-6 flex flex-col gap-2">
         <h2 id="mes-demandes" className="px-1 text-[13px] text-[var(--color-text-muted)]">
-          Mes demandes {ym.year}
+          {t('leave.myRequests', { year: ym.year })}
         </h2>
         {myYearLeaves.length === 0 ? (
           <p className="rounded-[var(--radius-lg)] bg-[var(--color-surface)] px-4 py-3 text-[15px] text-[var(--color-text-muted)]">
-            Aucune demande.
+            {t('leave.noRequests')}
           </p>
         ) : (
           <ul className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--color-surface)]">
@@ -421,11 +410,11 @@ export default function MyCalendarPage() {
                 className="flex items-start justify-between gap-3 border-b border-[var(--color-separator)] px-4 py-3 last:border-b-0"
               >
                 <span className="flex min-w-0 flex-col">
-                  <span className="text-[15px]">{capitalize(rangeLabel(l.startDate, l.endDate))}</span>
+                  <span className="text-[15px]">{capitalize(rangeLabel(l.startDate, l.endDate, lang))}</span>
                   {l.adminComment && <span className="text-[13px] text-[var(--color-text-muted)]">{l.adminComment}</span>}
                 </span>
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${tinted}`} style={statusStyle(l.status)}>
-                  {STATUS_BADGE[l.status]}
+                  {t(`leave.status.${l.status}`)}
                 </span>
               </li>
             ))}
@@ -435,10 +424,10 @@ export default function MyCalendarPage() {
 
       {rangeStart && (
         <FloatingPanel>
-          <p className="text-[15px]">Début : {longDate(rangeStart)}. Touchez la date de fin.</p>
+          <p className="text-[15px]">{t('leave.rangeStart', { date: longDate(rangeStart, lang) })}</p>
           <div className="flex gap-2">
             <button type="button" className={secondaryPill} onClick={resetSelection}>
-              Annuler
+              {t('common.cancel')}
             </button>
           </div>
         </FloatingPanel>
@@ -448,10 +437,10 @@ export default function MyCalendarPage() {
         <FloatingPanel>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy} className={primaryPill} onClick={submitRange}>
-              Demander ce congé {rangeLabel(range.start, range.end)}
+              {t('leave.ask', { range: rangeLabel(range.start, range.end, lang) })}
             </button>
             <button type="button" className={secondaryPill} onClick={resetSelection}>
-              Annuler
+              {t('common.cancel')}
             </button>
           </div>
         </FloatingPanel>
@@ -459,21 +448,23 @@ export default function MyCalendarPage() {
 
       {withdrawing && (
         <FloatingPanel>
-          <p className="text-[15px]">Demande en attente {rangeLabel(withdrawing.startDate, withdrawing.endDate)}.</p>
+          <p className="text-[15px]">
+            {t('leave.pending', { range: rangeLabel(withdrawing.startDate, withdrawing.endDate, lang) })}
+          </p>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy} className={primaryPill} onClick={withdraw}>
-              Retirer la demande
+              {t('leave.withdrawRequest')}
             </button>
             <button type="button" className={secondaryPill} onClick={resetSelection}>
-              Annuler
+              {t('common.cancel')}
             </button>
           </div>
         </FloatingPanel>
       )}
 
       {desideratumDate && desideratumParts && (
-        <FloatingPanel label={`Desiderata du ${longDate(desideratumDate)}`}>
-          <p className="text-[15px] font-medium">Desiderata du {longDate(desideratumDate)}</p>
+        <FloatingPanel label={t('leave.desiderataOf', { date: longDate(desideratumDate, lang) })}>
+          <p className="text-[15px] font-medium">{t('leave.desiderataOf', { date: longDate(desideratumDate, lang) })}</p>
           <div className="flex flex-wrap gap-2">
             {PART_CHOICES.map(([label, parts]) => (
               <button
@@ -483,16 +474,16 @@ export default function MyCalendarPage() {
                 className={primaryPill}
                 onClick={() => setParts(desideratumDate, parts)}
               >
-                {label}
+                {t(label)}
               </button>
             ))}
             {desideratumParts.size > 0 && (
               <button type="button" disabled={busy} className={secondaryPill} onClick={() => setParts(desideratumDate, [])}>
-                Retirer
+                {t('leave.removeDesiderata')}
               </button>
             )}
             <button type="button" className={secondaryPill} onClick={resetSelection}>
-              Annuler
+              {t('common.cancel')}
             </button>
           </div>
         </FloatingPanel>

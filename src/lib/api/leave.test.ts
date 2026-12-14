@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { LocalizedError } from '../../i18n'
 import {
   cancelLeaveRequest,
   createSchoolHoliday,
@@ -81,8 +82,20 @@ describe('retrait d’une demande de congé', () => {
     expect(leaveTable).not.toHaveBeenCalled()
   })
 
-  it('propage le refus de la base', async () => {
-    rpc.mockResolvedValue({ data: null, error: new Error('ne peut pas être retirée') })
-    await expect(cancelLeaveRequest('l1')).rejects.toThrow('ne peut pas être retirée')
+  it('propage une erreur inattendue de la base', async () => {
+    rpc.mockResolvedValue({ data: null, error: new Error('panne') })
+    await expect(cancelLeaveRequest('l1')).rejects.toThrow('panne')
+  })
+
+  it('traduit le refus métier de la base (clé du dictionnaire)', async () => {
+    rpc.mockResolvedValue({
+      data: null,
+      error: new Error(
+        'Cette demande ne peut pas être retirée (elle n’est plus en attente ou la campagne est fermée)',
+      ),
+    })
+    const error = await cancelLeaveRequest('l1').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(LocalizedError)
+    expect((error as LocalizedError).key).toBe('leave.notWithdrawable')
   })
 })

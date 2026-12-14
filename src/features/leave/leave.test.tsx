@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Doctor } from '../../domain/types'
 import { DEFAULT_SETTINGS } from '../../domain/types'
+import { I18nProvider, LocalizedError } from '../../i18n'
 import type { Campaign, LeaveRequestDetail } from '../../lib/api/leave'
 import PlanningPage from '../planning/PlanningPage'
 import CampaignsPage from './CampaignsPage'
@@ -216,6 +217,69 @@ describe('CampaignsPage', () => {
     expect(leaveApi.createCampaign).toHaveBeenCalledWith({
       kind: 'desiderata', firstMonth: '2027-04-01', lastMonth: '2027-06-01', deadline: '2027-02-15',
     })
+  })
+})
+
+describe('Mijn verlof (néerlandais)', () => {
+  const renderNl = (ui: React.ReactNode) => {
+    localStorage.setItem('langue', 'nl')
+    return render(
+      <I18nProvider>
+        <MemoryRouter>{ui}</MemoryRouter>
+      </I18nProvider>,
+    )
+  }
+
+  it('aanvraagronde, kalender en verlofaanvraag', async () => {
+    leaveApi.listCampaigns.mockResolvedValue([campaign({})])
+    leaveApi.getMyLeaves.mockResolvedValue([leave({ status: 'valide' })])
+    renderNl(<MyCalendarPage />)
+    expect(screen.getByRole('heading', { name: 'Mijn verlof' })).toBeInTheDocument()
+    expect(await screen.findByText('Verlof: januari tot maart 2027')).toBeInTheDocument()
+    expect(screen.getByText(/uiterste datum 31\/12\/2026/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Januari 2027' })).toBeInTheDocument()
+    expect(await day(/^maandag 11 januari, verlof goedgekeurd/)).toBeInTheDocument()
+    expect(screen.getByText('Goedgekeurd', { selector: 'li span' })).toBeInTheDocument()
+    await userEvent.click(await day(/^vrijdag 22 januari/))
+    expect(screen.getByText('Begin: vrijdag 22 januari. Tik op de einddatum.')).toBeInTheDocument()
+    await userEvent.click(await day(/^maandag 18 januari/))
+    await userEvent.click(screen.getByRole('button', { name: 'Dit verlof aanvragen van 18 januari tot 22 januari' }))
+    expect(leaveApi.requestLeave).toHaveBeenCalledWith('2027-01-18', '2027-01-22')
+  })
+
+  it('een geweigerde intrekking toont de vertaalde fout van de database', async () => {
+    leaveApi.listCampaigns.mockResolvedValue([campaign({})])
+    leaveApi.getMyLeaves.mockResolvedValue([leave({ startDate: '2027-01-18', endDate: '2027-01-19' })])
+    leaveApi.cancelLeaveRequest.mockRejectedValue(new LocalizedError('leave.notWithdrawable'))
+    renderNl(<MyCalendarPage />)
+    await userEvent.click(await day(/^maandag 18 januari, aanvraag in behandeling/))
+    await userEvent.click(screen.getByRole('button', { name: 'Aanvraag intrekken' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Deze aanvraag kan niet ingetrokken worden (ze is niet meer in behandeling of de aanvraagronde is gesloten)',
+    )
+  })
+
+  it('aanvraagrondes en verlof goedkeuren', async () => {
+    auth.value = { doctor: martin, isAdmin: true }
+    leaveApi.listCampaigns.mockResolvedValue([campaign({ kind: 'desiderata', status: 'verrouillee' })])
+    leaveApi.getAllLeaves.mockResolvedValue([leave({ doctorId: 'd1', startDate: '2027-01-18', endDate: '2027-01-20' })])
+    renderNl(
+      <>
+        <CampaignsPage />
+        <LeaveValidationPage />
+      </>,
+    )
+    const locked = await screen.findByRole('listitem', { name: 'Desiderata: januari tot maart 2027' })
+    expect(within(locked).getByText(/Vergrendeld/)).toBeInTheDocument()
+    expect(within(locked).getByRole('button', { name: 'Heropenen' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Uiterste datum')).toBeInTheDocument()
+
+    const request = await screen.findByRole('listitem', { name: 'Bernard, van 18 januari tot 20 januari' })
+    expect(within(request).getByText(/0 d goedgekeurd · 0 d in schoolvakanties · 0 keer geweigerd/)).toBeInTheDocument()
+    expect(within(request).getByRole('button', { name: 'Goedkeuren' })).toBeInTheDocument()
+    expect(within(request).getByRole('button', { name: 'Weigeren' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '19 januari: 1 afwezig' })).toBeInTheDocument()
+    expect(screen.getByText('Aanvragen in behandeling')).toBeInTheDocument()
   })
 })
 

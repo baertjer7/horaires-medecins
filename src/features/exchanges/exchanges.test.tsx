@@ -1,11 +1,13 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { readFileSync } from 'node:fs'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Assignment, Doctor } from '../../domain/types'
 import { DEFAULT_SETTINGS } from '../../domain/types'
 import { AppLayout } from '../../components/Layout'
-import { exchangeErrorMessage, onlyPublished } from '../../lib/api/exchanges'
+import { I18nProvider, translate } from '../../i18n'
+import { exchangeErrorKey, onlyPublished } from '../../lib/api/exchanges'
 import type { ExchangeRequest } from '../../lib/api/exchanges'
 import PlanningPage from '../planning/PlanningPage'
 import ExchangesPage from './ExchangesPage'
@@ -95,7 +97,7 @@ describe('NewRequestDialog', () => {
     )
   }
 
-  it('n’affiche le choix du poste en retour que pour « Échanger » + « À un collègue »', async () => {
+  it('n’affiche le choix du shift en retour que pour « Échanger » + « À un collègue »', async () => {
     exchangesApi.listUpcomingPosts.mockResolvedValue([{ id: 'b1', date: '2027-01-25', post: 'N2' }])
     renderDialog()
     const dialog = screen.getByRole('dialog', { name: 'Échanger ou céder' })
@@ -108,26 +110,26 @@ describe('NewRequestDialog', () => {
 
     await userEvent.selectOptions(colleague, 'd1')
     expect(exchangesApi.listUpcomingPosts).toHaveBeenCalledWith('d1')
-    const back = await within(dialog).findByRole('combobox', { name: 'Son poste en retour' })
+    const back = await within(dialog).findByRole('combobox', { name: 'Son shift en retour' })
     expect(within(back).getByRole('option', { name: 'Shift 2 nuit, lundi 25 janvier' })).toBeInTheDocument()
 
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Céder' }))
-    expect(within(dialog).queryByRole('combobox', { name: 'Son poste en retour' })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('combobox', { name: 'Son shift en retour' })).not.toBeInTheDocument()
 
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Échanger' }))
-    expect(within(dialog).getByRole('combobox', { name: 'Son poste en retour' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('combobox', { name: 'Son shift en retour' })).toBeInTheDocument()
 
     await userEvent.click(within(dialog).getByRole('radio', { name: 'À tous' }))
-    expect(within(dialog).queryByRole('combobox', { name: 'Son poste en retour' })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('combobox', { name: 'Son shift en retour' })).not.toBeInTheDocument()
     expect(within(dialog).queryByRole('combobox', { name: 'Collègue' })).not.toBeInTheDocument()
   })
 
-  it('envoie un échange ciblé avec le poste demandé en retour', async () => {
+  it('envoie un échange ciblé avec le shift demandé en retour', async () => {
     exchangesApi.listUpcomingPosts.mockResolvedValue([{ id: 'b1', date: '2027-01-25', post: 'N2' }])
     rpc.mockResolvedValue({ data: 'r9', error: null })
     renderDialog()
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Collègue' }), 'd1')
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Son poste en retour' }), 'b1')
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Son shift en retour' }), 'b1')
     await userEvent.click(screen.getByRole('button', { name: 'Envoyer la demande' }))
     expect(rpc).toHaveBeenCalledWith('create_exchange_request', {
       p_assignment_id: 'a1',
@@ -138,7 +140,7 @@ describe('NewRequestDialog', () => {
     })
   })
 
-  it('une cession à tous n’envoie ni collègue ni poste en retour', async () => {
+  it('une cession à tous n’envoie ni collègue ni shift en retour', async () => {
     rpc.mockResolvedValue({ data: 'r9', error: null })
     renderDialog()
     await userEvent.click(screen.getByRole('radio', { name: 'Céder' }))
@@ -163,7 +165,7 @@ describe('ExchangesPage', () => {
     )
   }
 
-  it('« Reprendre » une cession déjà reprise affiche « Ce poste a déjà été repris »', async () => {
+  it('« Reprendre » une cession déjà reprise affiche « Ce shift a déjà été repris »', async () => {
     exchangesApi.listOpenBroadcasts.mockResolvedValue([request({})])
     rpc.mockResolvedValue({ data: null, error: { message: 'deja_reprise' } })
     renderPage()
@@ -171,7 +173,7 @@ describe('ExchangesPage', () => {
     expect(await screen.findByText(/Bernard cède son Shift 1 nuit, vendredi 22 janvier/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Reprendre' }))
     expect(rpc).toHaveBeenCalledWith('take_cession', { p_request_id: 'r1' })
-    expect(await screen.findByRole('alert')).toHaveTextContent('Ce poste a déjà été repris')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ce shift a déjà été repris')
   })
 
   it('« Reçues » : Accepter une demande devenue caduque explique pourquoi', async () => {
@@ -190,7 +192,7 @@ describe('ExchangesPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Accepter' }))
     expect(rpc).toHaveBeenCalledWith('respond_exchange_request', { p_request_id: 'r1', p_accept: true })
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Ce poste a changé entre-temps, la demande n’est plus valable',
+      'Ce shift a changé entre-temps, la demande n’est plus valable',
     )
   })
 
@@ -211,13 +213,13 @@ describe('ExchangesPage', () => {
     expect(rpc).toHaveBeenCalledWith('withdraw_exchange_request', { p_request_id: 'r1' })
   })
 
-  it('« Proposer un de mes postes » sur un échange à tous', async () => {
+  it('« Proposer un de mes shifts » sur un échange à tous', async () => {
     exchangesApi.listOpenBroadcasts.mockResolvedValue([request({ kind: 'echange' })])
     exchangesApi.listUpcomingPosts.mockResolvedValue([mine])
     rpc.mockResolvedValue({ data: 'o1', error: null })
     renderPage()
     await userEvent.click(await screen.findByRole('tab', { name: 'Ouvertes à tous' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Proposer un de mes postes' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Proposer un de mes shifts' }))
     expect(exchangesApi.listUpcomingPosts).toHaveBeenCalledWith('d0')
     await userEvent.click(await screen.findByRole('button', { name: 'Shift 1 jour, mercredi 20 janvier' }))
     expect(rpc).toHaveBeenCalledWith('offer_on_request', { p_request_id: 'r1', p_offered_assignment_id: 'a1' })
@@ -242,18 +244,92 @@ describe('ExchangesPage', () => {
     expect(rpc).not.toHaveBeenCalled()
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Annuler l’échange' }))
     expect(rpc).toHaveBeenCalledWith('admin_cancel_exchange', { p_request_id: 'r1' })
-    expect(await screen.findByRole('alert')).toHaveTextContent('Les postes ont été modifiés depuis, corrigez à la main')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Les shifts ont été modifiés depuis, corrigez à la main')
+  })
+})
+
+describe('Ruilen (néerlandais)', () => {
+  function renderNl(ui: React.ReactNode) {
+    localStorage.setItem('langue', 'nl')
+    return render(
+      <I18nProvider>
+        <MemoryRouter>{ui}</MemoryRouter>
+      </I18nProvider>,
+    )
+  }
+
+  it('onglets, texte des aanvragen et erreur RPC traduite (« deja_reprise »)', async () => {
+    auth.value = { doctor: martin, isAdmin: true }
+    exchangesApi.listOpenBroadcasts.mockResolvedValue([request({})])
+    rpc.mockResolvedValue({ data: null, error: { message: 'deja_reprise' } })
+    renderNl(<ExchangesPage />)
+    expect(screen.getByRole('heading', { name: 'Ruilen' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Ontvangen' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Verzonden' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Geschiedenis' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Open aanvragen' }))
+    expect(await screen.findByText('Bernard draagt Nachtshift 1, vrijdag 22 januari over')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Overnemen' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Deze shift is al overgenomen')
+  })
+
+  it('« Verzonden » : status en Intrekken', async () => {
+    exchangesApi.listMyExchanges.mockResolvedValue([request({ requesterId: 'd0', post: mine })])
+    renderNl(<ExchangesPage />)
+    await userEvent.click(screen.getByRole('tab', { name: 'Verzonden' }))
+    expect(await screen.findByText('Uw Dagshift 1, woensdag 20 januari, overdracht aan iedereen')).toBeInTheDocument()
+    expect(screen.getByText('In behandeling')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Intrekken' })).toBeInTheDocument()
+  })
+
+  it('nieuwe aanvraag : Ruil / Overdracht, Gerichte aanvraag / Open aanvraag', async () => {
+    renderNl(<NewRequestDialog assignment={mine} doctors={doctors} meId="d0" onClose={vi.fn()} onCreated={vi.fn()} />)
+    const dialog = screen.getByRole('dialog', { name: 'Ruilen of overdragen' })
+    expect(within(dialog).getByText('Mijn shift: Dagshift 1, woensdag 20 januari')).toBeInTheDocument()
+    expect(within(dialog).getByRole('radio', { name: 'Ruil' })).toBeChecked()
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Overdracht' }))
+    expect(within(dialog).getByRole('combobox', { name: 'Collega' })).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Open aanvraag' }))
+    expect(within(dialog).getByText(/wie de shift als eerste overneemt/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Aanvraag verzenden' })).toBeEnabled()
   })
 })
 
 describe('api échanges', () => {
-  it('traduit les erreurs stables et relaie les autres messages', () => {
-    expect(exchangeErrorMessage('caduque')).toBe('Ce poste a changé entre-temps, la demande n’est plus valable')
-    expect(exchangeErrorMessage('deja_reprise')).toBe('Ce poste a déjà été repris')
-    expect(exchangeErrorMessage('modifie_depuis')).toBe('Les postes ont été modifiés depuis, corrigez à la main')
-    expect(exchangeErrorMessage('offre_indisponible')).toBe('Cette offre n’est plus disponible')
-    expect(exchangeErrorMessage('Ce poste est déjà passé')).toBe('Ce poste est déjà passé')
-    expect(exchangeErrorMessage('')).toBe('Opération impossible pour le moment. Réessayez.')
+  it('traduit les erreurs de la base à partir de leur code, en français et en néerlandais', () => {
+    const fr = (m: string) => translate('fr', exchangeErrorKey(m))
+    const nl = (m: string) => translate('nl', exchangeErrorKey(m))
+    expect(fr('caduque')).toBe('Ce shift a changé entre-temps, la demande n’est plus valable')
+    expect(fr('deja_reprise')).toBe('Ce shift a déjà été repris')
+    expect(fr('modifie_depuis')).toBe('Les shifts ont été modifiés depuis, corrigez à la main')
+    expect(fr('offre_indisponible')).toBe('Cette offre n’est plus disponible')
+    expect(fr('Ce poste est déjà passé')).toBe('Ce shift est déjà passé')
+    expect(nl('caduque')).toBe('Deze shift is intussen gewijzigd: de aanvraag is vervallen')
+    expect(nl('deja_reprise')).toBe('Deze shift is al overgenomen')
+    expect(nl('modifie_depuis')).toBe('De shifts zijn sindsdien gewijzigd: corrigeer ze manueel')
+    expect(nl('offre_indisponible')).toBe('Dit aanbod is niet meer beschikbaar')
+    expect(fr('')).toBe('Opération impossible pour le moment. Réessayez.')
+    expect(nl('message inconnu')).toBe('Deze bewerking is momenteel niet mogelijk. Probeer opnieuw.')
+  })
+
+  it('chaque refus des fonctions d’échange (migration 0002) a sa traduction', () => {
+    const sql = readFileSync('supabase/migrations/0002_echanges.sql', 'utf8')
+    const raised = [...new Set([...sql.matchAll(/raise exception '([^']+)'/g)].map((m) => m[1]))]
+    // Contrôles de cohérence que l'interface ne peut pas déclencher : message générique.
+    const internal = [
+      'Type de demande invalide',
+      'Mode de demande invalide',
+      'Une demande à la cantonade ne vise personne',
+      'Médecin sollicité manquant',
+      'Poste demandé en retour manquant',
+      'Une cession ne demande pas de poste en retour',
+      'Réponse manquante',
+    ]
+    expect(raised.length).toBeGreaterThan(20)
+    for (const message of raised) {
+      if (internal.includes(message)) expect(exchangeErrorKey(message), message).toBe('exchanges.error.generic')
+      else expect(exchangeErrorKey(message), message).not.toBe('exchanges.error.generic')
+    }
   })
 
   it('ne garde les demandes ouvertes que si le mois de leur poste est publié', () => {

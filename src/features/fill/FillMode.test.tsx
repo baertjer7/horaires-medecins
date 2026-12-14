@@ -158,7 +158,7 @@ describe('mode « Modifier » du Planning', () => {
     expect(select).toHaveValue('')
   })
 
-  it('en néerlandais : Bewerken, D1/X, menu des artsen et achterstand in ptn', async () => {
+  it('en néerlandais : Bewerken, D1/X, menu des artsen et achterstand in punten', async () => {
     localStorage.setItem('langue', 'nl')
     render(
       <I18nProvider>
@@ -182,9 +182,9 @@ describe('mode « Modifier » du Planning', () => {
         .map((o) => o.textContent)
     await waitFor(() =>
       expect(labels('Suggesties')).toEqual([
-        'Bernard (−33 ptn weekends)',
-        'Martin (−8 ptn weekends)',
-        'Leroy (+42 ptn weekends)',
+        'Bernard (−33 punten weekends)',
+        'Martin (−8 punten weekends)',
+        'Leroy (+42 punten weekends)',
       ]),
     )
     expect(labels('Toegelaten artsen')).toEqual(['Dupont'])

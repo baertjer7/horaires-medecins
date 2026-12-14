@@ -83,13 +83,32 @@ describe('connexion', () => {
         </MemoryRouter>
       </I18nProvider>,
     )
-    await userEvent.click(await screen.findByRole('button', { name: 'Nederlands' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'NL — Nederlands' }))
     expect(screen.getByRole('heading', { name: 'Aanmelden' })).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('E-mailadres'), 'a@b.be')
     await userEvent.type(screen.getByLabelText('Wachtwoord'), 'fout')
     await userEvent.click(screen.getByRole('button', { name: 'Aanmelden' }))
     expect(await screen.findByText('E-mailadres of wachtwoord onjuist')).toBeInTheDocument()
     expect(localStorage.getItem('langue')).toBe('nl')
+  })
+
+  it('le message d’erreur suit le changement de langue, détail compris', async () => {
+    auth.signInWithPassword.mockResolvedValue({ error: { message: 'boom' } })
+    render(
+      <I18nProvider>
+        <MemoryRouter initialEntries={['/connexion']}>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </MemoryRouter>
+      </I18nProvider>,
+    )
+    await userEvent.type(await screen.findByLabelText('E-mail'), 'a@b.be')
+    await userEvent.type(screen.getByLabelText('Mot de passe'), 'x')
+    await userEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Connexion impossible.*\(détail : boom\)/)
+    await userEvent.click(screen.getByRole('button', { name: 'NL — Nederlands' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/Aanmelden is momenteel niet mogelijk.*\(detail: boom\)/)
   })
 
   it('autre erreur → message générique', async () => {

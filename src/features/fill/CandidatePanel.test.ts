@@ -35,11 +35,11 @@ describe('optionLabel', () => {
 
 describe('en néerlandais', () => {
   it('achterstand, zwaarte en markeringen', () => {
-    expect(gapLabel(cand({}), 'nl')).toBe('−8 ptn nachten')
-    expect(gapLabel(cand({ before: 18 }), 'nl')).toBe('0 pt nachten')
+    expect(gapLabel(cand({}), 'nl')).toBe('−8 punten nachten')
+    expect(gapLabel(cand({ before: 18 }), 'nl')).toBe('0 punten nachten')
     expect(gapLabel(cand({ indicator: 'penibilite', before: 1.03, group: 1.15 }), 'nl')).toBe('−0,12 zwaarte')
     expect(optionLabel('Dupont', cand({ onLeave: true, alreadyThatDay: true }), 'nl')).toBe(
-      'Dupont (−8 ptn nachten) · verlof · al die dag',
+      'Dupont (−8 punten nachten) · verlof · al die dag',
     )
     expect(postTitle('2027-01-09', 'J3', 'nl')).toBe('zaterdag 9 januari — X-shift')
     expect(postTitle('2027-01-09', 'J2', 'fr')).toBe('samedi 9 janvier — Shift 2 jour')

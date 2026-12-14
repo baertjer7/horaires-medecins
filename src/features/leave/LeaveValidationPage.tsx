@@ -8,6 +8,8 @@ import type { Doctor, IsoDate, SchoolHoliday } from '../../domain/types'
 import { listDoctors } from '../../lib/api/doctors'
 import { adminCancelLeave, adminSetLeave, decideLeave, getAllLeaves, getSchoolHolidays } from '../../lib/api/leave'
 import type { LeaveRequestDetail } from '../../lib/api/leave'
+import { useLang, useT } from '../../i18n'
+import type { MessageKey, TFunction } from '../../i18n'
 import { currentMonth, dangerPill, dayMonth, MonthSwitcher, primaryPill, rangeLabel, secondaryPill } from './shared'
 import type { YearMonth } from './shared'
 
@@ -21,13 +23,19 @@ const countDays = (start: IsoDate, end: IsoDate) =>
 
 const overlaps = (l: LeaveRequestDetail, from: IsoDate, to: IsoDate) => l.startDate <= to && l.endDate >= from
 
-function metricsText(m: LeaveMetrics | undefined): string {
+function metricsText(m: LeaveMetrics | undefined, t: TFunction): string {
   const r = m ?? { validatedDays: 0, schoolHolidayDays: 0, refusedRequests: 0 }
-  return `${r.validatedDays} j validés · ${r.schoolHolidayDays} j en vacances scolaires · ${r.refusedRequests} refus`
+  return t('validation.metrics', {
+    validated: r.validatedDays,
+    school: r.schoolHolidayDays,
+    refused: r.refusedRequests,
+  })
 }
 
 /** « Absents par jour » : une barre par jour (congés validés + demandes en attente). */
 function AbsenceHistogram({ dates, leaves }: { dates: IsoDate[]; leaves: LeaveRequestDetail[] }) {
+  const { lang } = useLang()
+  const t = useT()
   const counts = dates.map((date) => {
     const here = leaves.filter((l) => l.startDate <= date && date <= l.endDate)
     const validated = new Set(here.filter((l) => l.status === 'valide').map((l) => l.doctorId))
@@ -37,16 +45,17 @@ function AbsenceHistogram({ dates, leaves }: { dates: IsoDate[]; leaves: LeaveRe
   const max = Math.max(1, ...counts.map((c) => c.validated + c.pending))
   return (
     <figure className="flex flex-col gap-2 rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-4">
-      <figcaption className="text-[15px] font-semibold">Absents par jour</figcaption>
+      <figcaption className="text-[15px] font-semibold">{t('validation.histogram')}</figcaption>
       <div className="flex h-[var(--histogram-height)] items-end gap-[2px]">
         {counts.map((c) => {
           const total = c.validated + c.pending
+          const date = dayMonth(c.date, lang)
           return (
             <div
               key={c.date}
               role="img"
-              aria-label={`${dayMonth(c.date)} : ${total} absent${total > 1 ? 's' : ''}`}
-              title={`${dayMonth(c.date)} : ${c.validated} validé(s), ${c.pending} en attente`}
+              aria-label={t(total > 1 ? 'validation.absent.other' : 'validation.absent.one', { date, n: total })}
+              title={t('validation.barTitle', { date, validated: c.validated, pending: c.pending })}
               className="flex h-full min-w-0 flex-1 flex-col justify-end"
             >
               <span
@@ -70,10 +79,10 @@ function AbsenceHistogram({ dates, leaves }: { dates: IsoDate[]; leaves: LeaveRe
       </div>
       <p className="flex gap-4 text-[12px] text-[var(--color-text-muted)]">
         <span className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[var(--color-leave-valid)]" /> Validés
+          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[var(--color-leave-valid)]" /> {t('validation.legend.validated')}
         </span>
         <span className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[var(--color-leave-pending)] opacity-60" /> En attente
+          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[var(--color-leave-pending)] opacity-60" /> {t('validation.legend.pending')}
         </span>
       </p>
     </figure>
@@ -93,30 +102,33 @@ function PendingRequest({
   busy: boolean
   onDecide(status: 'valide' | 'refuse', comment: string): void
 }) {
+  const { lang } = useLang()
+  const t = useT()
   const [comment, setComment] = useState('')
   const days = countDays(leave.startDate, leave.endDate)
+  const range = rangeLabel(leave.startDate, leave.endDate, lang)
   return (
-    <li aria-label={`${name}, ${rangeLabel(leave.startDate, leave.endDate)}`} className={cardItem}>
+    <li aria-label={`${name}, ${range}`} className={cardItem}>
       <div className="flex flex-col">
         <p className="text-[15px]">
-          <span className="font-semibold">{name}</span> · {rangeLabel(leave.startDate, leave.endDate)}{' '}
-          <span className="text-[var(--color-text-muted)]">({days} j)</span>
+          <span className="font-semibold">{name}</span> · {range}{' '}
+          <span className="text-[var(--color-text-muted)]">{t('validation.days', { n: days })}</span>
         </p>
-        <p className="text-[13px] text-[var(--color-text-muted)]">{metricsText(metrics)}</p>
+        <p className="text-[13px] text-[var(--color-text-muted)]">{metricsText(metrics, t)}</p>
       </div>
       <input
-        aria-label="Commentaire"
-        placeholder="Commentaire (facultatif)"
+        aria-label={t('validation.comment')}
+        placeholder={t('validation.commentPlaceholder')}
         value={comment}
         onChange={(e) => setComment(e.target.value)}
         className={`${inputClass} py-2 text-[15px]`}
       />
       <div className="flex gap-2">
         <button type="button" disabled={busy} className={primaryPill} onClick={() => onDecide('valide', comment)}>
-          Valider
+          {t('validation.validate')}
         </button>
         <button type="button" disabled={busy} className={secondaryPill} onClick={() => onDecide('refuse', comment)}>
-          Refuser
+          {t('validation.refuse')}
         </button>
       </div>
     </li>
@@ -125,6 +137,8 @@ function PendingRequest({
 
 /** Validation des congés (admins) : absents par jour, demandes à décider, encodage direct. */
 export default function LeaveValidationPage() {
+  const { lang } = useLang()
+  const t = useT()
   const [ym, setYm] = useState<YearMonth>(currentMonth)
   const [doctors, setDoctors] = useState<Doctor[]>([])
   const [schoolHolidays, setSchoolHolidays] = useState<SchoolHoliday[]>([])
@@ -134,14 +148,14 @@ export default function LeaveValidationPage() {
   const [newStart, setNewStart] = useState('')
   const [newEnd, setNewEnd] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<MessageKey | null>(null)
 
   const year = ym.year
 
   useEffect(() => {
     listDoctors()
       .then(setDoctors)
-      .catch(() => setError('Impossible de charger les médecins. Réessayez.'))
+      .catch(() => setError('validation.doctorsError'))
     // Sans vacances scolaires, les jours en vacances affichent 0 : la page reste utilisable.
     getSchoolHolidays()
       .then(setSchoolHolidays)
@@ -152,7 +166,7 @@ export default function LeaveValidationPage() {
     let active = true
     getAllLeaves(`${year}-01-01`, `${year}-12-31`)
       .then((list) => active && setYearLeaves({ year, list }))
-      .catch(() => active && setError('Impossible de charger les congés. Réessayez.'))
+      .catch(() => active && setError('validation.loadError'))
     return () => {
       active = false
     }
@@ -178,7 +192,7 @@ export default function LeaveValidationPage() {
   const name = (id: string) => doctors.find((d) => d.id === id)?.shortName ?? '?'
   const selectableDoctors = doctors.filter((d) => d.endDate === null || d.endDate >= monthFrom)
 
-  async function run(action: () => Promise<void>, failure: string) {
+  async function run(action: () => Promise<void>, failure: MessageKey) {
     setBusy(true)
     setError(null)
     try {
@@ -196,20 +210,20 @@ export default function LeaveValidationPage() {
     if (!newDoctor || !newStart) return
     const end = newEnd || newStart
     if (end < newStart) {
-      setError('La date de fin doit suivre la date de début.')
+      setError('validation.dateOrder')
       return
     }
     void run(async () => {
       await adminSetLeave(newDoctor, newStart, end)
       setNewStart('')
       setNewEnd('')
-    }, 'Le congé n’a pas pu être encodé. Réessayez.')
+    }, 'validation.encodeError')
   }
 
   return (
     <section aria-labelledby="validation" className="flex flex-col gap-3">
       <h2 id="validation" className="sr-only">
-        Validation des congés
+        {t('validation.title')}
       </h2>
       <MonthSwitcher
         ym={ym}
@@ -224,20 +238,20 @@ export default function LeaveValidationPage() {
           role="alert"
           className="rounded-[var(--radius-md)] bg-[var(--color-danger)]/10 px-4 py-2.5 text-[13px] text-[var(--color-danger)]"
         >
-          {error}
+          {t(error)}
         </p>
       )}
 
       {leaves === null ? (
-        <p className="px-1 text-[15px] text-[var(--color-text-muted)]">Chargement…</p>
+        <p className="px-1 text-[15px] text-[var(--color-text-muted)]">{t('common.loading')}</p>
       ) : (
         <>
           <AbsenceHistogram dates={dates} leaves={monthLeaves} />
 
-          <h3 className="px-1 pt-2 text-[13px] text-[var(--color-text-muted)]">Demandes en attente</h3>
+          <h3 className="px-1 pt-2 text-[13px] text-[var(--color-text-muted)]">{t('validation.pendingTitle')}</h3>
           {pending.length === 0 ? (
             <p className="rounded-[var(--radius-lg)] bg-[var(--color-surface)] px-4 py-3 text-[15px] text-[var(--color-text-muted)]">
-              Aucune demande en attente ce mois-ci.
+              {t('validation.noPending')}
             </p>
           ) : (
             <ul className={cardList}>
@@ -251,7 +265,7 @@ export default function LeaveValidationPage() {
                   onDecide={(status, comment) =>
                     void run(
                       () => decideLeave(l.id, status, comment),
-                      'La décision n’a pas pu être enregistrée. Réessayez.',
+                      'validation.decideError',
                     )
                   }
                 />
@@ -259,28 +273,28 @@ export default function LeaveValidationPage() {
             </ul>
           )}
 
-          <h3 className="px-1 pt-2 text-[13px] text-[var(--color-text-muted)]">Congés validés</h3>
+          <h3 className="px-1 pt-2 text-[13px] text-[var(--color-text-muted)]">{t('validation.validatedTitle')}</h3>
           {validated.length === 0 ? (
             <p className="rounded-[var(--radius-lg)] bg-[var(--color-surface)] px-4 py-3 text-[15px] text-[var(--color-text-muted)]">
-              Aucun congé validé ce mois-ci.
+              {t('validation.noValidated')}
             </p>
           ) : (
             <ul className={cardList}>
               {validated.map((l) => (
-                <li key={l.id} aria-label={`${name(l.doctorId)}, ${rangeLabel(l.startDate, l.endDate)}`} className={cardItem}>
+                <li key={l.id} aria-label={`${name(l.doctorId)}, ${rangeLabel(l.startDate, l.endDate, lang)}`} className={cardItem}>
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-[15px]">
-                      <span className="font-semibold">{name(l.doctorId)}</span> · {rangeLabel(l.startDate, l.endDate)}
+                      <span className="font-semibold">{name(l.doctorId)}</span> · {rangeLabel(l.startDate, l.endDate, lang)}
                     </p>
                     {confirmCancel !== l.id && (
                       <button type="button" disabled={busy} className={secondaryPill} onClick={() => setConfirmCancel(l.id)}>
-                        Annuler
+                        {t('common.cancel')}
                       </button>
                     )}
                   </div>
                   {confirmCancel === l.id && (
-                    <div role="alertdialog" aria-label="Annuler ce congé" className="flex flex-wrap items-center gap-2">
-                      <p className="text-[13px]">Le congé restera dans l’historique, marqué annulé.</p>
+                    <div role="alertdialog" aria-label={t('validation.cancelDialog')} className="flex flex-wrap items-center gap-2">
+                      <p className="text-[13px]">{t('validation.cancelExplain')}</p>
                       <button
                         type="button"
                         disabled={busy}
@@ -289,13 +303,13 @@ export default function LeaveValidationPage() {
                           void run(async () => {
                             await adminCancelLeave(l.id)
                             setConfirmCancel(null)
-                          }, 'Le congé n’a pas pu être annulé. Réessayez.')
+                          }, 'validation.cancelError')
                         }
                       >
-                        Annuler le congé
+                        {t('validation.cancelConfirm')}
                       </button>
                       <button type="button" className={secondaryPill} onClick={() => setConfirmCancel(null)}>
-                        Garder
+                        {t('common.keep')}
                       </button>
                     </div>
                   )}
@@ -308,15 +322,15 @@ export default function LeaveValidationPage() {
 
       <form
         onSubmit={addLeave}
-        aria-label="Encoder un congé"
+        aria-label={t('validation.encodeForm')}
         className="mt-2 flex flex-col gap-3 rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-4"
       >
-        <h3 className="text-[15px] font-semibold">Encoder un congé validé</h3>
+        <h3 className="text-[15px] font-semibold">{t('validation.encodeTitle')}</h3>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className={labelClass}>
-            Médecin
+            {t('validation.doctor')}
             <select required value={newDoctor} onChange={(e) => setNewDoctor(e.target.value)} className={inputClass}>
-              <option value="">Choisir…</option>
+              <option value="">{t('common.choose')}</option>
               {selectableDoctors.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.shortName}
@@ -325,11 +339,11 @@ export default function LeaveValidationPage() {
             </select>
           </label>
           <label className={labelClass}>
-            Du
+            {t('validation.from')}
             <input type="date" required value={newStart} onChange={(e) => setNewStart(e.target.value)} className={inputClass} />
           </label>
           <label className={labelClass}>
-            Au
+            {t('validation.to')}
             <input
               type="date"
               value={newEnd}
@@ -341,7 +355,7 @@ export default function LeaveValidationPage() {
         </div>
         <div>
           <button type="submit" disabled={busy || !newDoctor || !newStart} className={primaryPill}>
-            Encoder le congé
+            {t('validation.submit')}
           </button>
         </div>
       </form>

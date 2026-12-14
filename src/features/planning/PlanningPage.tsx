@@ -8,7 +8,7 @@ import { colorVar, todayIso } from '../../domain/doctors'
 import { DEFAULT_SETTINGS } from '../../domain/types'
 import type { Assignment, Desideratum, Doctor, LeaveRequest, Settings } from '../../domain/types'
 import NewRequestDialog from '../exchanges/NewRequestDialog'
-import { postLabel } from '../exchanges/postLabel'
+import { describePost } from '../exchanges/postDescription'
 import FillMode from '../fill/FillMode'
 import { listDismissedSignatures } from '../../lib/api/alerts'
 import { listDoctors } from '../../lib/api/doctors'
@@ -411,7 +411,7 @@ export default function PlanningPage() {
               >
                 <span>{t('planning.exchange')}</span>
                 <span aria-hidden="true" className="font-normal opacity-80">
-                  {postLabel(exchangeable, lang)}
+                  {describePost(exchangeable, lang)}
                 </span>
               </button>
             )

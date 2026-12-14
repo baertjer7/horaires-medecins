@@ -1,4 +1,5 @@
 import type { Desideratum, IsoDate, LeaveRequest, Part, SchoolHoliday } from '../../domain/types'
+import { LocalizedError } from '../../i18n'
 import { supabase } from '../supabase'
 import { fetchAllPages } from './paginate'
 
@@ -147,14 +148,22 @@ export async function requestLeave(start: IsoDate, end: IsoDate): Promise<void> 
   if (error) throw error
 }
 
+/** Début du refus de `withdraw_leave_request` (migration 0006). */
+const NOT_WITHDRAWABLE = 'Cette demande ne peut pas être retirée'
+
 /**
  * Retire sa propre demande en attente pendant la campagne ouverte : rien n'est supprimé,
  * le statut passe à « annule » (fonction en base, seule voie de retrait d'un médecin).
  */
 export async function cancelLeaveRequest(id: string): Promise<void> {
   const { error } = await supabase.rpc('withdraw_leave_request', { p_request_id: id })
-  if (error) throw error
+  if (error) {
+    // Refus métier de la fonction (migration 0006) : traduit côté client.
+    if (error.message?.startsWith(NOT_WITHDRAWABLE)) throw new LocalizedError('leave.notWithdrawable')
+    throw error
+  }
 }
+
 
 /** Décision d'un admin ; l'auteur et l'heure de la décision sont posés par la base. */
 export async function decideLeave(id: string, status: 'valide' | 'refuse', comment?: string): Promise<void> {

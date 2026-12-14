@@ -91,11 +91,11 @@ describe('sélecteur FR | NL', () => {
     )
     expect(screen.getByText('Se connecter')).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('fr-BE')
-    await userEvent.click(screen.getByRole('button', { name: 'Nederlands' }))
+    await userEvent.click(screen.getByRole('button', { name: 'NL — Nederlands' }))
     expect(screen.getByText('Aanmelden')).toBeInTheDocument()
     expect(localStorage.getItem('langue')).toBe('nl')
     expect(document.documentElement.lang).toBe('nl-BE')
-    expect(screen.getByRole('button', { name: 'Nederlands' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'NL — Nederlands' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('la barre de l’app en néerlandais', async () => {
@@ -113,6 +113,6 @@ describe('sélecteur FR | NL', () => {
     expect(screen.getByRole('link', { name: /^Mijn verlof/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^Beheer/ })).toBeInTheDocument()
     expect(screen.getByLabelText('2 te behandelen')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Nederlands' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'NL — Nederlands' })).toHaveAttribute('aria-pressed', 'true')
   })
 })

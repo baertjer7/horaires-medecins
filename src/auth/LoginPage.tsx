@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
 import { buttonClass, fieldClass } from '../components/ui'
 import { useT } from '../i18n'
+import type { Message } from '../i18n'
 import LanguageSwitch from '../i18n/LanguageSwitch'
 import { useAuth } from './AuthProvider'
 
@@ -10,7 +11,7 @@ export default function LoginPage() {
   const { doctor, loading, mustChangePassword, signIn } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Message | null>(null)
   const [busy, setBusy] = useState(false)
   const t = useT()
 
@@ -56,7 +57,7 @@ export default function LoginPage() {
         </label>
         {error && (
           <p role="alert" className="text-sm text-[var(--color-danger)]">
-            {error}
+            {t(error.key, error.params)}
           </p>
         )}
         <button type="submit" disabled={busy} className={buttonClass}>

@@ -1,5 +1,7 @@
 import { todayIso } from '../../domain/doctors'
 import type { IsoDate, PostCode } from '../../domain/types'
+import { LocalizedError } from '../../i18n'
+import type { MessageKey } from '../../i18n'
 import { supabase } from '../supabase'
 import { fetchAllPages } from './paginate'
 
@@ -44,24 +46,48 @@ export interface ExchangeRequest {
 
 // ─────────────────────────────────────────────────────────────── Erreurs
 
-const GENERIC_ERROR = 'Opération impossible pour le moment. Réessayez.'
-
-const STABLE_ERRORS: Record<string, string> = {
-  caduque: 'Ce poste a changé entre-temps, la demande n’est plus valable',
-  deja_reprise: 'Ce poste a déjà été repris',
-  modifie_depuis: 'Les postes ont été modifiés depuis, corrigez à la main',
-  offre_indisponible: 'Cette offre n’est plus disponible',
+/**
+ * Messages levés par les fonctions d'échange (migration 0002) → clés du dictionnaire.
+ * Les codes stables (`caduque`…) et les messages français sont traduits côté client ;
+ * un message inconnu (contrôle interne, panne) donne le message générique.
+ */
+const DB_ERRORS: Record<string, MessageKey> = {
+  caduque: 'exchanges.error.caduque',
+  deja_reprise: 'exchanges.error.dejaReprise',
+  modifie_depuis: 'exchanges.error.modifieDepuis',
+  offre_indisponible: 'exchanges.error.offreIndisponible',
+  'Ce poste est déjà passé': 'exchanges.error.past',
+  'Le mois de ce poste n’est pas publié': 'exchanges.error.notPublished',
+  'Cette demande n’est plus ouverte': 'exchanges.error.notOpen',
+  'Demande inconnue': 'exchanges.error.unknownRequest',
+  'Les médecins extérieurs ne participent pas aux échanges': 'exchanges.error.external',
+  'Accès refusé': 'exchanges.error.forbidden',
+  'Vous ne pouvez pas vous solliciter vous-même': 'exchanges.error.self',
+  'Médecin sollicité inconnu': 'exchanges.error.unknownDoctor',
+  'Poste inconnu': 'exchanges.error.unknownPost',
+  'Ce poste ne vous appartient pas': 'exchanges.error.notYourPost',
+  'Ce poste n’appartient pas au médecin sollicité': 'exchanges.error.notTargetsPost',
+  'Seul le médecin sollicité peut répondre': 'exchanges.error.onlyTarget',
+  'Cette demande n’accepte pas d’offre': 'exchanges.error.noOffers',
+  'Vous ne pouvez pas répondre à votre propre demande': 'exchanges.error.ownRequest',
+  'Ce poste est déjà proposé pour cette demande': 'exchanges.error.alreadyOffered',
+  'Offre inconnue': 'exchanges.error.unknownOffer',
+  'Seul le demandeur peut choisir une offre': 'exchanges.error.onlyRequesterChooses',
+  'Cette demande n’est pas une cession à la cantonade': 'exchanges.error.notOpenCession',
+  'Vous ne pouvez pas reprendre votre propre poste': 'exchanges.error.ownPost',
+  'Seul le demandeur peut retirer sa demande': 'exchanges.error.onlyRequesterWithdraws',
+  'Réservé aux admins': 'exchanges.error.adminOnly',
+  'Seul un échange conclu peut être annulé': 'exchanges.error.onlyConcluded',
 }
 
-/** Message affichable pour une erreur des fonctions d'échange (les messages français passent tels quels). */
-export function exchangeErrorMessage(message: string | undefined | null): string {
-  if (!message) return GENERIC_ERROR
-  return STABLE_ERRORS[message] ?? message
+/** Clé du message à afficher pour une erreur des fonctions d'échange. */
+export function exchangeErrorKey(message: string | undefined | null): MessageKey {
+  return (message && DB_ERRORS[message]) || 'exchanges.error.generic'
 }
 
 async function call<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args)
-  if (error) throw new Error(exchangeErrorMessage(error.message))
+  if (error) throw new LocalizedError(exchangeErrorKey(error.message))
   return data as T
 }
 

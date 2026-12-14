@@ -16,18 +16,12 @@ import {
   withdrawExchangeRequest,
 } from '../../lib/api/exchanges'
 import type { ExchangeRequest, ExchangeStatus, PostRef } from '../../lib/api/exchanges'
-import { postLabel } from './postLabel'
+import { errorKey, useLang, useT } from '../../i18n'
+import type { MessageKey } from '../../i18n'
+import { describePost } from './postDescription'
 
 type TabKey = 'recues' | 'envoyees' | 'ouvertes' | 'historique'
 
-const STATUS_LABELS: Record<ExchangeStatus, string> = {
-  ouverte: 'En attente',
-  conclue: 'Conclu',
-  refusee: 'Refusée',
-  retiree: 'Retirée',
-  caduque: 'Caduque',
-  annulee: 'Annulée par un admin',
-}
 
 const pillClass =
   'rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors active:opacity-60 disabled:opacity-40'
@@ -42,6 +36,7 @@ interface Lists {
 }
 
 function Card({ text, status, children }: { text: string; status?: ExchangeStatus; children?: ReactNode }) {
+  const t = useT()
   return (
     <li className="flex flex-col gap-2.5 rounded-[var(--radius-lg)] bg-[var(--color-surface)] px-4 py-3">
       <div className="flex items-start justify-between gap-3">
@@ -54,7 +49,7 @@ function Card({ text, status, children }: { text: string; status?: ExchangeStatu
                 : 'bg-[var(--color-cell)] text-[var(--color-text-muted)]'
             }`}
           >
-            {STATUS_LABELS[status]}
+            {t(`exchanges.status.${status}`)}
           </span>
         )}
       </div>
@@ -69,11 +64,13 @@ function Empty({ children }: { children: ReactNode }) {
 
 export default function ExchangesPage() {
   const { doctor: me, isAdmin } = useAuth()
+  const { lang } = useLang()
+  const t = useT()
   const myId = me?.id ?? null
   const [tab, setTab] = useState<TabKey>('recues')
   const [doctors, setDoctors] = useState<Doctor[]>([])
   const [lists, setLists] = useState<Lists | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<MessageKey | null>(null)
   const [busy, setBusy] = useState(false)
   const [offering, setOffering] = useState<{ requestId: string; posts: PostRef[] | null } | null>(null)
   const [confirmCancel, setConfirmCancel] = useState<string | null>(null)
@@ -88,7 +85,7 @@ export default function ExchangesPage() {
       ])
       setLists({ mine, broadcasts, history })
     } catch {
-      setError('Impossible de charger les échanges. Réessayez.')
+      setError('exchanges.loadError')
     }
   }, [myId, isAdmin])
 
@@ -106,7 +103,7 @@ export default function ExchangesPage() {
   const names = useMemo(() => new Map(doctors.map((d) => [d.id, d.shortName])), [doctors])
   const name = (id: string | null) => (id ? (names.get(id) ?? '?') : '?')
 
-  /** Lance une action ; en cas d'échec, son message (déjà traduit) s'affiche. Rechargement dans tous les cas. */
+  /** Lance une action ; en cas d'échec, son message traduit s'affiche. Rechargement dans tous les cas. */
   async function run(action: () => Promise<unknown>) {
     setBusy(true)
     setError(null)
@@ -115,7 +112,7 @@ export default function ExchangesPage() {
       setOffering(null)
       setConfirmCancel(null)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Opération impossible pour le moment. Réessayez.')
+      setError(errorKey(e, 'exchanges.error.generic'))
     } finally {
       await reload()
       setBusy(false)
@@ -131,16 +128,17 @@ export default function ExchangesPage() {
       setOffering((o) => (o?.requestId === requestId ? { requestId, posts } : o))
     } catch {
       setOffering(null)
-      setError('Impossible de charger vos postes. Réessayez.')
+      setError('exchanges.myPostsError')
     }
   }
 
   const tabs: [TabKey, string][] = [
-    ['recues', 'Reçues'],
-    ['envoyees', 'Envoyées'],
-    ['ouvertes', 'Ouvertes à tous'],
-    ...(isAdmin ? ([['historique', 'Historique']] as [TabKey, string][]) : []),
+    ['recues', t('exchanges.tab.received')],
+    ['envoyees', t('exchanges.tab.sent')],
+    ['ouvertes', t('exchanges.tab.open')],
+    ...(isAdmin ? ([['historique', t('exchanges.tab.history')]] as [TabKey, string][]) : []),
   ]
+  const post = (p: PostRef | null) => describePost(p, lang)
 
   // ─────────────────────────────────────────── Textes
 
@@ -148,35 +146,40 @@ export default function ExchangesPage() {
     const from = name(r.requesterId)
     if (r.mode === 'cible') {
       return r.kind === 'echange'
-        ? `${from} vous propose son ${postLabel(r.post)} contre votre ${postLabel(r.targetPost)}`
-        : `${from} vous propose de reprendre son ${postLabel(r.post)}`
+        ? t('exchanges.received.targetedExchange', { from, post: post(r.post), back: post(r.targetPost) })
+        : t('exchanges.received.targetedCession', { from, post: post(r.post) })
     }
     return r.takenPost
-      ? `Échange avec ${from} : son ${postLabel(r.post)} contre votre ${postLabel(r.takenPost)}`
-      : `Vous avez repris le ${postLabel(r.post)} de ${from}`
+      ? t('exchanges.received.concludedExchange', { from, post: post(r.post), back: post(r.takenPost) })
+      : t('exchanges.received.taken', { from, post: post(r.post) })
   }
 
   function sentText(r: ExchangeRequest): string {
+    const mine = post(r.post)
+    const target = name(r.targetDoctorId)
     const base =
       r.mode === 'cible'
         ? r.kind === 'echange'
-          ? `Votre ${postLabel(r.post)} contre le ${postLabel(r.targetPost)} de ${name(r.targetDoctorId)}`
-          : `Votre ${postLabel(r.post)}, proposé à ${name(r.targetDoctorId)}`
+          ? t('exchanges.sent.targetedExchange', { post: mine, back: post(r.targetPost), name: target })
+          : t('exchanges.sent.targetedCession', { post: mine, name: target })
         : r.kind === 'echange'
-          ? `Votre ${postLabel(r.post)}, échange proposé à tous`
-          : `Votre ${postLabel(r.post)}, cédé à tous`
-    return r.status === 'conclue' && r.takerId ? `${base} — repris par ${name(r.takerId)}` : base
+          ? t('exchanges.sent.openExchange', { post: mine })
+          : t('exchanges.sent.openCession', { post: mine })
+    return r.status === 'conclue' && r.takerId ? t('exchanges.sent.takenBy', { text: base, name: name(r.takerId) }) : base
   }
 
   function broadcastText(r: ExchangeRequest): string {
-    return r.kind === 'echange'
-      ? `${name(r.requesterId)} cherche un échange pour son ${postLabel(r.post)}`
-      : `${name(r.requesterId)} cède son ${postLabel(r.post)}`
+    return t(r.kind === 'echange' ? 'exchanges.open.exchange' : 'exchanges.open.cession', {
+      name: name(r.requesterId),
+      post: post(r.post),
+    })
   }
 
   function historyText(r: ExchangeRequest): string {
-    const back = r.takenPost ? ` contre ${postLabel(r.takenPost)}` : ''
-    return `${name(r.requesterId)} → ${name(r.takerId)} : ${postLabel(r.post)}${back}`
+    const params = { from: name(r.requesterId), to: name(r.takerId), post: post(r.post) }
+    return r.takenPost
+      ? t('exchanges.history.lineBack', { ...params, back: post(r.takenPost) })
+      : t('exchanges.history.line', params)
   }
 
   // ─────────────────────────────────────────── Onglets
@@ -185,7 +188,7 @@ export default function ExchangesPage() {
     const list = all.filter(
       (r) => (r.mode === 'cible' && r.targetDoctorId === myId) || (r.takerId === myId && r.requesterId !== myId),
     )
-    if (list.length === 0) return <Empty>Aucune demande reçue.</Empty>
+    if (list.length === 0) return <Empty>{t('exchanges.empty.received')}</Empty>
     return (
       <ul className="flex flex-col gap-2">
         {list.map((r) => (
@@ -198,7 +201,7 @@ export default function ExchangesPage() {
                   className={primaryPill}
                   onClick={() => void run(() => respondExchangeRequest(r.id, true))}
                 >
-                  Accepter
+                  {t('exchanges.accept')}
                 </button>
                 <button
                   type="button"
@@ -206,7 +209,7 @@ export default function ExchangesPage() {
                   className={secondaryPill}
                   onClick={() => void run(() => respondExchangeRequest(r.id, false))}
                 >
-                  Refuser
+                  {t('exchanges.refuse')}
                 </button>
               </div>
             )}
@@ -218,7 +221,7 @@ export default function ExchangesPage() {
 
   function renderSent(all: ExchangeRequest[]) {
     const list = all.filter((r) => r.requesterId === myId)
-    if (list.length === 0) return <Empty>Aucune demande envoyée.</Empty>
+    if (list.length === 0) return <Empty>{t('exchanges.empty.sent')}</Empty>
     return (
       <ul className="flex flex-col gap-2">
         {list.map((r) => {
@@ -226,11 +229,11 @@ export default function ExchangesPage() {
           return (
             <Card key={r.id} text={sentText(r)} status={r.status}>
               {offers.length > 0 && (
-                <ul aria-label="Offres reçues" className="flex flex-col divide-y divide-[var(--color-separator)]">
+                <ul aria-label={t('exchanges.offers')} className="flex flex-col divide-y divide-[var(--color-separator)]">
                   {offers.map((o) => (
                     <li key={o.id} className="flex items-center justify-between gap-3 py-2">
                       <span className="text-[13px]">
-                        {name(o.offererId)} propose son {postLabel(o.offered)}
+                        {t('exchanges.offerLine', { name: name(o.offererId), post: post(o.offered) })}
                       </span>
                       <button
                         type="button"
@@ -238,7 +241,7 @@ export default function ExchangesPage() {
                         className={primaryPill}
                         onClick={() => void run(() => chooseOffer(o.id))}
                       >
-                        Accepter
+                        {t('exchanges.accept')}
                       </button>
                     </li>
                   ))}
@@ -252,7 +255,7 @@ export default function ExchangesPage() {
                     className={secondaryPill}
                     onClick={() => void run(() => withdrawExchangeRequest(r.id))}
                   >
-                    Retirer
+                    {t('exchanges.withdraw')}
                   </button>
                 </div>
               )}
@@ -265,7 +268,7 @@ export default function ExchangesPage() {
 
   function renderBroadcasts(all: ExchangeRequest[]) {
     const list = all.filter((r) => r.requesterId !== myId)
-    if (list.length === 0) return <Empty>Aucune demande ouverte à tous.</Empty>
+    if (list.length === 0) return <Empty>{t('exchanges.empty.open')}</Empty>
     return (
       <ul className="flex flex-col gap-2">
         {list.map((r) => {
@@ -276,7 +279,7 @@ export default function ExchangesPage() {
             <Card key={r.id} text={broadcastText(r)}>
               {myOffers.map((o) => (
                 <p key={o.id} className="text-[13px] text-[var(--color-text-muted)]">
-                  Vous proposez : {postLabel(o.offered)}
+                  {t('exchanges.youOffer', { post: post(o.offered) })}
                 </p>
               ))}
               {r.kind === 'cession' ? (
@@ -287,16 +290,16 @@ export default function ExchangesPage() {
                     className={primaryPill}
                     onClick={() => void run(() => takeCession(r.id))}
                   >
-                    Reprendre
+                    {t('exchanges.take')}
                   </button>
                 </div>
               ) : picking ? (
                 <div className="flex flex-col gap-1.5">
-                  <p className="text-[13px] text-[var(--color-text-muted)]">Choisissez le poste à proposer :</p>
+                  <p className="text-[13px] text-[var(--color-text-muted)]">{t('exchanges.choosePost')}</p>
                   {picking.posts === null ? (
-                    <p className="text-[13px] text-[var(--color-text-muted)]">Chargement…</p>
+                    <p className="text-[13px] text-[var(--color-text-muted)]">{t('common.loading')}</p>
                   ) : picking.posts.filter((p) => !offeredIds.has(p.id)).length === 0 ? (
-                    <p className="text-[13px] text-[var(--color-text-muted)]">Aucun poste à venir à proposer.</p>
+                    <p className="text-[13px] text-[var(--color-text-muted)]">{t('exchanges.noUpcoming')}</p>
                   ) : (
                     <ul className="flex flex-col gap-1">
                       {picking.posts
@@ -309,7 +312,7 @@ export default function ExchangesPage() {
                               className="w-full rounded-[var(--radius-md)] bg-[var(--color-bg)] px-3 py-2 text-left text-[15px] active:opacity-60 disabled:opacity-40"
                               onClick={() => void run(() => offerOnRequest(r.id, p.id))}
                             >
-                              {postLabel(p)}
+                              {post(p)}
                             </button>
                           </li>
                         ))}
@@ -317,7 +320,7 @@ export default function ExchangesPage() {
                   )}
                   <div>
                     <button type="button" className={secondaryPill} onClick={() => setOffering(null)}>
-                      Fermer
+                      {t('common.close')}
                     </button>
                   </div>
                 </div>
@@ -329,7 +332,7 @@ export default function ExchangesPage() {
                     className={primaryPill}
                     onClick={() => void startOffer(r.id)}
                   >
-                    Proposer un de mes postes
+                    {t('exchanges.offerMine')}
                   </button>
                 </div>
               )}
@@ -341,14 +344,14 @@ export default function ExchangesPage() {
   }
 
   function renderHistory(list: ExchangeRequest[]) {
-    if (list.length === 0) return <Empty>Aucun échange conclu.</Empty>
+    if (list.length === 0) return <Empty>{t('exchanges.empty.history')}</Empty>
     return (
       <ul className="flex flex-col gap-2">
         {list.map((r) => (
           <Card key={r.id} text={historyText(r)}>
             {confirmCancel === r.id ? (
-              <div role="alertdialog" aria-label="Annuler cet échange" className="flex flex-col gap-2">
-                <p className="text-[13px]">Les postes reviendront à leurs titulaires d’avant l’échange.</p>
+              <div role="alertdialog" aria-label={t('exchanges.cancel.dialog')} className="flex flex-col gap-2">
+                <p className="text-[13px]">{t('exchanges.cancel.explain')}</p>
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -356,10 +359,10 @@ export default function ExchangesPage() {
                     className={dangerPill}
                     onClick={() => void run(() => adminCancelExchange(r.id))}
                   >
-                    Annuler l’échange
+                    {t('exchanges.cancel.confirm')}
                   </button>
                   <button type="button" className={secondaryPill} onClick={() => setConfirmCancel(null)}>
-                    Garder
+                    {t('common.keep')}
                   </button>
                 </div>
               </div>
@@ -371,7 +374,7 @@ export default function ExchangesPage() {
                   className={secondaryPill}
                   onClick={() => setConfirmCancel(r.id)}
                 >
-                  Annuler
+                  {t('common.cancel')}
                 </button>
               </div>
             )}
@@ -391,12 +394,12 @@ export default function ExchangesPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 pb-6">
       <header className="pb-3 pt-11">
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight">Échanges</h1>
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight">{t('exchanges.title')}</h1>
       </header>
 
       <div
         role="tablist"
-        aria-label="Demandes"
+        aria-label={t('exchanges.tabs')}
         className="mb-4 flex gap-0.5 overflow-x-auto rounded-[var(--radius-md)] bg-[var(--color-surface)] p-[3px] [scrollbar-width:none]"
       >
         {tabs.map(([key, label]) => (
@@ -419,13 +422,13 @@ export default function ExchangesPage() {
 
       {error && (
         <p role="alert" className="mb-3 rounded-[var(--radius-md)] bg-[var(--color-danger)]/10 px-4 py-2.5 text-[13px] text-[var(--color-danger)]">
-          {error}
+          {t(error)}
         </p>
       )}
 
       <div role="tabpanel">
         {lists === null ? (
-          <p className="px-4 py-12 text-center text-[var(--color-text-muted)]">Chargement…</p>
+          <p className="px-4 py-12 text-center text-[var(--color-text-muted)]">{t('common.loading')}</p>
         ) : (
           renderTab(lists)
         )}

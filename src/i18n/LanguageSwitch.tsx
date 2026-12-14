@@ -12,17 +12,18 @@ export default function LanguageSwitch({ className = '' }: { className?: string 
       {LANGS.map((l, i) => (
         <span key={l} className="flex items-center">
           {i > 0 && (
-            <span aria-hidden="true" className="px-0.5 text-[var(--color-text-muted)]">
+            <span aria-hidden="true" className="text-[var(--color-text-muted)]">
               |
             </span>
           )}
+          {/* Nom accessible « NL — Nederlands » : il commence par le texte visible (commande vocale). */}
           <button
             type="button"
             lang={l}
-            aria-label={t(`lang.${l}`)}
+            aria-label={`${l.toUpperCase()} — ${t(`lang.${l}`)}`}
             aria-pressed={lang === l}
             onClick={() => setLang(l)}
-            className={`rounded px-1 py-0.5 ${
+            className={`flex min-h-8 min-w-6 items-center justify-center rounded px-0.5 ${
               lang === l ? 'font-semibold text-[var(--color-text)]' : 'text-[var(--color-text-muted)]'
             }`}
           >

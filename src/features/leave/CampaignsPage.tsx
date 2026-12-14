@@ -3,25 +3,29 @@ import type { FormEvent } from 'react'
 import { fieldClass } from '../../components/ui'
 import { createCampaign, listCampaigns, setCampaignStatus } from '../../lib/api/leave'
 import type { Campaign, CampaignKind, CampaignStatus } from '../../lib/api/leave'
+import { useLang, useT } from '../../i18n'
+import type { MessageKey } from '../../i18n'
 import { campaignLabel, numericDate, primaryPill, secondaryPill } from './shared'
 
 const labelClass = 'flex flex-col gap-1 text-[13px] text-[var(--color-text-muted)]'
 
 /** Campagnes de congés et de desiderata (admins) : ouvrir, verrouiller, rouvrir. */
 export default function CampaignsPage() {
+  const { lang } = useLang()
+  const t = useT()
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null)
   const [kind, setKind] = useState<CampaignKind>('conges')
   const [firstMonth, setFirstMonth] = useState('')
   const [lastMonth, setLastMonth] = useState('')
   const [deadline, setDeadline] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<MessageKey | null>(null)
 
   const reload = useCallback(
     () =>
       listCampaigns()
         .then(setCampaigns)
-        .catch(() => setError('Impossible de charger les campagnes. Réessayez.')),
+        .catch(() => setError('leave.campaignsLoadError')),
     [],
   )
 
@@ -36,7 +40,7 @@ export default function CampaignsPage() {
       await setCampaignStatus(id, status)
       await reload()
     } catch {
-      setError('Le statut de la campagne n’a pas pu être modifié. Réessayez.')
+      setError('campaigns.statusError')
     } finally {
       setBusy(false)
     }
@@ -47,7 +51,7 @@ export default function CampaignsPage() {
     const last = lastMonth || firstMonth
     if (!firstMonth) return
     if (last < firstMonth) {
-      setError('Le dernier mois doit suivre le premier.')
+      setError('campaigns.monthOrder')
       return
     }
     setBusy(true)
@@ -64,7 +68,7 @@ export default function CampaignsPage() {
       setDeadline('')
       await reload()
     } catch {
-      setError('La campagne n’a pas pu être créée. Réessayez.')
+      setError('campaigns.createError')
     } finally {
       setBusy(false)
     }
@@ -73,7 +77,7 @@ export default function CampaignsPage() {
   return (
     <section aria-labelledby="campagnes" className="flex flex-col gap-3">
       <h2 id="campagnes" className="px-1 text-[20px] font-semibold">
-        Campagnes
+        {t('campaigns.title')}
       </h2>
 
       {error && (
@@ -81,15 +85,15 @@ export default function CampaignsPage() {
           role="alert"
           className="rounded-[var(--radius-md)] bg-[var(--color-danger)]/10 px-4 py-2.5 text-[13px] text-[var(--color-danger)]"
         >
-          {error}
+          {t(error)}
         </p>
       )}
 
       {campaigns === null ? (
-        <p className="px-1 text-[15px] text-[var(--color-text-muted)]">Chargement…</p>
+        <p className="px-1 text-[15px] text-[var(--color-text-muted)]">{t('common.loading')}</p>
       ) : campaigns.length === 0 ? (
         <p className="rounded-[var(--radius-lg)] bg-[var(--color-surface)] px-4 py-3 text-[15px] text-[var(--color-text-muted)]">
-          Aucune campagne.
+          {t('campaigns.empty')}
         </p>
       ) : (
         <ul className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--color-surface)]">
@@ -98,14 +102,14 @@ export default function CampaignsPage() {
             return (
               <li
                 key={c.id}
-                aria-label={campaignLabel(c)}
+                aria-label={campaignLabel(c, lang)}
                 className="flex items-center justify-between gap-3 border-b border-[var(--color-separator)] px-4 py-3 last:border-b-0"
               >
                 <span className="flex min-w-0 flex-col">
-                  <span className="text-[15px]">{campaignLabel(c)}</span>
+                  <span className="text-[15px]">{campaignLabel(c, lang)}</span>
                   <span className="text-[13px] text-[var(--color-text-muted)]">
-                    {open ? 'Ouverte' : 'Verrouillée'}
-                    {c.deadline && ` · jusqu’au ${numericDate(c.deadline)}`}
+                    {t(open ? 'campaigns.open' : 'campaigns.locked')}
+                    {c.deadline && ` · ${t('leave.deadline', { date: numericDate(c.deadline) })}`}
                   </span>
                 </span>
                 <button
@@ -114,7 +118,7 @@ export default function CampaignsPage() {
                   className={open ? secondaryPill : primaryPill}
                   onClick={() => void changeStatus(c.id, open ? 'verrouillee' : 'ouverte')}
                 >
-                  {open ? 'Verrouiller' : 'Rouvrir'}
+                  {t(open ? 'campaigns.lock' : 'campaigns.reopen')}
                 </button>
               </li>
             )
@@ -124,24 +128,24 @@ export default function CampaignsPage() {
 
       <form
         onSubmit={(e) => void submit(e)}
-        aria-label="Nouvelle campagne"
+        aria-label={t('campaigns.new')}
         className="flex flex-col gap-3 rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-4"
       >
-        <h3 className="text-[15px] font-semibold">Nouvelle campagne</h3>
+        <h3 className="text-[15px] font-semibold">{t('campaigns.new')}</h3>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={labelClass}>
-            Type
+            {t('campaigns.type')}
             <select
               value={kind}
               onChange={(e) => setKind(e.target.value as CampaignKind)}
               className={`${fieldClass} bg-[var(--color-bg)] text-[var(--color-text)]`}
             >
-              <option value="conges">Congés</option>
-              <option value="desiderata">Desiderata</option>
+              <option value="conges">{t('leave.kind.conges')}</option>
+              <option value="desiderata">{t('leave.kind.desiderata')}</option>
             </select>
           </label>
           <label className={labelClass}>
-            Date limite
+            {t('campaigns.deadline')}
             <input
               type="date"
               value={deadline}
@@ -150,7 +154,7 @@ export default function CampaignsPage() {
             />
           </label>
           <label className={labelClass}>
-            Premier mois
+            {t('campaigns.firstMonth')}
             <input
               type="month"
               required
@@ -160,7 +164,7 @@ export default function CampaignsPage() {
             />
           </label>
           <label className={labelClass}>
-            Dernier mois
+            {t('campaigns.lastMonth')}
             <input
               type="month"
               value={lastMonth}
@@ -171,7 +175,7 @@ export default function CampaignsPage() {
         </div>
         <div>
           <button type="submit" disabled={busy || !firstMonth} className={primaryPill}>
-            Ouvrir la campagne
+            {t('campaigns.submit')}
           </button>
         </div>
       </form>

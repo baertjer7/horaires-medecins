@@ -4,6 +4,7 @@ import { Navigate } from 'react-router-dom'
 import { buttonClass, fieldClass } from '../components/ui'
 import { supabase } from '../lib/supabase'
 import { useT } from '../i18n'
+import type { Message } from '../i18n'
 import { useAuth } from './AuthProvider'
 
 const MIN_LENGTH = 8
@@ -12,7 +13,7 @@ export default function ChangePasswordPage() {
   const { mustChangePassword, refresh } = useAuth()
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Message | null>(null)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
   const t = useT()
@@ -22,11 +23,11 @@ export default function ChangePasswordPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     if (password.length < MIN_LENGTH) {
-      setError(t('password.tooShort', { n: MIN_LENGTH }))
+      setError({ key: 'password.tooShort', params: { n: MIN_LENGTH } })
       return
     }
     if (password !== confirm) {
-      setError(t('password.mismatch'))
+      setError({ key: 'password.mismatch' })
       return
     }
     setBusy(true)
@@ -36,7 +37,7 @@ export default function ChangePasswordPage() {
       ? { error: null }
       : await supabase.rpc('mark_password_changed')
     if (updateError || markError) {
-      setError(t('password.failed'))
+      setError({ key: 'password.failed' })
       setBusy(false)
       return
     }
@@ -74,7 +75,7 @@ export default function ChangePasswordPage() {
         </label>
         {error && (
           <p role="alert" className="text-sm text-[var(--color-danger)]">
-            {error}
+            {t(error.key, error.params)}
           </p>
         )}
         <button type="submit" disabled={busy} className={buttonClass}>

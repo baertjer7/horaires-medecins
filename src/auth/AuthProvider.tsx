@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Doctor } from '../domain/types'
-import { useT } from '../i18n'
+import type { Message } from '../i18n'
 import { getMyDoctor } from '../lib/api/doctors'
 import { supabase } from '../lib/supabase'
 
@@ -10,7 +10,8 @@ interface AuthValue {
   isAdmin: boolean
   mustChangePassword: boolean
   loading: boolean
-  signIn(email: string, password: string): Promise<string | null>
+  /** `null` si la connexion a réussi, sinon le message d'erreur (clé traduite à l'affichage). */
+  signIn(email: string, password: string): Promise<Message | null>
   signOut(): Promise<void>
   /** Relit le profil du médecin connecté (après changement de mot de passe). */
   refresh(): Promise<void>
@@ -22,7 +23,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [doctor, setDoctor] = useState<Doctor | null>(null)
   const [mustChangePassword, setMustChangePassword] = useState(false)
   const [loading, setLoading] = useState(true)
-  const t = useT()
 
   const refresh = useCallback(async () => {
     const { data } = await supabase.auth.getSession()
@@ -65,17 +65,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refresh])
 
   const signIn = useCallback(
-    async (email: string, password: string) => {
+    async (email: string, password: string): Promise<Message | null> => {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) {
         return error.message === 'Invalid login credentials'
-          ? t('login.invalid')
-          : t('login.unavailable', { detail: error.message })
+          ? { key: 'login.invalid' }
+          : { key: 'login.unavailable', params: { detail: error.message } }
       }
       await refresh()
       return null
     },
-    [refresh, t],
+    [refresh],
   )
 
   const signOut = useCallback(async () => {

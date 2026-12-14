@@ -1,8 +1,9 @@
 import { weekday } from '../../domain/calendar'
 import { todayIso } from '../../domain/doctors'
 import type { IsoDate } from '../../domain/types'
+import { monthNames, translate, useLang, useT, weekdayNames } from '../../i18n'
+import type { Lang } from '../../i18n'
 import type { Campaign } from '../../lib/api/leave'
-import { MONTH_NAMES, WEEKDAYS } from '../planning/MonthGrid'
 
 /** Éléments communs aux écrans de congés : mois affiché, libellés, boutons. */
 
@@ -25,30 +26,35 @@ export function currentMonth(): YearMonth {
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-/** « 18 janvier » */
-export const dayMonth = (date: IsoDate) => `${Number(date.slice(8))} ${MONTH_NAMES[Number(date.slice(5, 7)) - 1]}`
+const monthName = (date: IsoDate, lang: Lang) => monthNames(lang)[Number(date.slice(5, 7)) - 1]
 
-/** « lundi 18 janvier » */
-export const longDate = (date: IsoDate) => `${WEEKDAYS[weekday(date) - 1]} ${dayMonth(date)}`
+/** « 18 janvier » / « 18 januari » */
+export const dayMonth = (date: IsoDate, lang: Lang) => `${Number(date.slice(8))} ${monthName(date, lang)}`
+
+/** « lundi 18 janvier » / « maandag 18 januari » */
+export const longDate = (date: IsoDate, lang: Lang) => `${weekdayNames(lang)[weekday(date) - 1]} ${dayMonth(date, lang)}`
 
 /** « 31/12/2026 » */
 export const numericDate = (date: IsoDate) => `${date.slice(8)}/${date.slice(5, 7)}/${date.slice(0, 4)}`
 
-/** « du 18 janvier au 22 janvier » (« le 18 janvier » pour un seul jour). */
-export const rangeLabel = (start: IsoDate, end: IsoDate) =>
-  start === end ? `le ${dayMonth(start)}` : `du ${dayMonth(start)} au ${dayMonth(end)}`
+/** « du 18 janvier au 22 janvier » (« le 18 janvier » pour un seul jour) ; « van … tot … » / « op … ». */
+export const rangeLabel = (start: IsoDate, end: IsoDate, lang: Lang) =>
+  start === end
+    ? translate(lang, 'leave.range.single', { date: dayMonth(start, lang) })
+    : translate(lang, 'leave.range.span', { start: dayMonth(start, lang), end: dayMonth(end, lang) })
 
-const monthLabel = (first: IsoDate) => `${MONTH_NAMES[Number(first.slice(5, 7)) - 1]} ${first.slice(0, 4)}`
+const monthLabel = (first: IsoDate, lang: Lang) => `${monthName(first, lang)} ${first.slice(0, 4)}`
 
-/** « Congés : janvier à mars 2027 » */
-export function campaignLabel(c: Campaign): string {
-  const kind = c.kind === 'conges' ? 'Congés' : 'Desiderata'
+/** « Congés : janvier à mars 2027 » / « Verlof: januari tot maart 2027 » */
+export function campaignLabel(c: Campaign, lang: Lang): string {
+  const kind = translate(lang, c.kind === 'conges' ? 'leave.kind.conges' : 'leave.kind.desiderata')
+  const range = (from: string, to: string) => translate(lang, 'leave.campaign.months', { from, to })
   let months: string
-  if (c.firstMonth === c.lastMonth) months = monthLabel(c.firstMonth)
+  if (c.firstMonth === c.lastMonth) months = monthLabel(c.firstMonth, lang)
   else if (c.firstMonth.slice(0, 4) === c.lastMonth.slice(0, 4))
-    months = `${MONTH_NAMES[Number(c.firstMonth.slice(5, 7)) - 1]} à ${monthLabel(c.lastMonth)}`
-  else months = `${monthLabel(c.firstMonth)} à ${monthLabel(c.lastMonth)}`
-  return `${kind} : ${months}`
+    months = range(monthName(c.firstMonth, lang), monthLabel(c.lastMonth, lang))
+  else months = range(monthLabel(c.firstMonth, lang), monthLabel(c.lastMonth, lang))
+  return translate(lang, 'leave.campaign', { kind, months })
 }
 
 const pillClass =
@@ -78,18 +84,20 @@ export function MonthSwitcher({
   onChange(ym: YearMonth): void
   level?: 1 | 2
 }) {
-  const title = `${capitalize(MONTH_NAMES[ym.month - 1])} ${ym.year}`
+  const { lang } = useLang()
+  const t = useT()
+  const title = `${capitalize(monthNames(lang)[ym.month - 1])} ${ym.year}`
   const Heading = level === 1 ? 'h1' : 'h2'
   return (
     <div className="flex items-center justify-between gap-2">
       <Heading className={level === 1 ? 'text-[28px] font-bold leading-tight tracking-tight' : 'text-[20px] font-semibold'}>
         {title}
       </Heading>
-      <nav aria-label="Changer de mois" className="flex items-center gap-1">
-        <button type="button" aria-label="Mois précédent" className={chevronClass} onClick={() => onChange(shift(ym, -1))}>
+      <nav aria-label={t('planning.changeMonth')} className="flex items-center gap-1">
+        <button type="button" aria-label={t('planning.previousMonth')} className={chevronClass} onClick={() => onChange(shift(ym, -1))}>
           <Chevron direction="left" />
         </button>
-        <button type="button" aria-label="Mois suivant" className={chevronClass} onClick={() => onChange(shift(ym, 1))}>
+        <button type="button" aria-label={t('planning.nextMonth')} className={chevronClass} onClick={() => onChange(shift(ym, 1))}>
           <Chevron direction="right" />
         </button>
       </nav>

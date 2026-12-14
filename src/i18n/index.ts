@@ -26,6 +26,33 @@ export function translate(lang: Lang, key: MessageKey, params?: Params): string 
   return text.replace(/\{(\w+)\}/g, (match, name: string) => (name in params ? String(params[name]) : match))
 }
 
+/** Message à afficher, gardé sous forme de clé : il suit un changement de langue. */
+export interface Message {
+  key: MessageKey
+  params?: Params
+}
+
+/**
+ * Erreur dont le texte est une clé du dictionnaire (traduite à l'affichage).
+ * `message` reste le texte français, pour les journaux et les outils.
+ */
+export class LocalizedError extends Error {
+  readonly key: MessageKey
+  readonly params?: Params
+
+  constructor(key: MessageKey, params?: Params) {
+    super(translate('fr', key, params))
+    this.name = 'LocalizedError'
+    this.key = key
+    this.params = params
+  }
+}
+
+/** Clé d'une erreur traduisible, sinon `fallback`. */
+export function errorKey(error: unknown, fallback: MessageKey): MessageKey {
+  return error instanceof LocalizedError ? error.key : fallback
+}
+
 /** Langue du navigateur : le premier code français ou néerlandais décide ; par défaut le français. */
 export function detectLang(languages: readonly string[]): Lang {
   for (const code of languages) {
