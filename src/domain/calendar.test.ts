@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest'
+import {
+  addDays, belgianHolidays, datesOfMonth, easterSunday, isHolidayPost, isWeekendPost, partOf, postHours, weekday,
+} from './calendar'
+import { DEFAULT_SETTINGS } from './types'
+
+const none = { added: [], removed: [] }
+
+describe('easterSunday', () => {
+  it('calcule Pâques', () => {
+    expect(easterSunday(2026)).toBe('2026-04-05')
+    expect(easterSunday(2027)).toBe('2027-03-28')
+    expect(easterSunday(2028)).toBe('2028-04-16')
+  })
+})
+
+describe('belgianHolidays', () => {
+  it('contient 12 dates pour 2027', () => {
+    const h = belgianHolidays(2027, none)
+    expect(h.size).toBe(12)
+    for (const d of ['2027-03-29', '2027-05-06', '2027-05-17', '2027-12-24', '2027-12-31']) expect(h.has(d)).toBe(true)
+    expect(h.get('2027-12-25')).toBe('Noël')
+    expect(h.get('2027-12-24')).toBe('Réveillon de Noël')
+  })
+  it('applique les retraits et ajouts', () => {
+    expect(belgianHolidays(2027, { added: [], removed: ['2027-12-24'] }).size).toBe(11)
+    expect(belgianHolidays(2027, { added: ['2027-07-11'], removed: [] }).has('2027-07-11')).toBe(true)
+  })
+  it("ignore les ajouts/retraits d'une autre année", () => {
+    expect(belgianHolidays(2027, { added: ['2028-07-11'], removed: ['2028-12-24'] }).size).toBe(12)
+  })
+})
+
+describe('classification', () => {
+  it('weekend', () => {
+    expect(isWeekendPost('2027-01-08', 'N1')).toBe(true)
+    expect(isWeekendPost('2027-01-08', 'J1')).toBe(false)
+    expect(isWeekendPost('2027-01-09', 'J3')).toBe(true)
+    expect(isWeekendPost('2027-01-10', 'N2')).toBe(true)
+    expect(isWeekendPost('2027-01-11', 'J1')).toBe(false)
+  })
+  it('weekday, partOf, postHours', () => {
+    expect(weekday('2027-01-11')).toBe(1)
+    expect(weekday('2027-01-10')).toBe(7)
+    expect(partOf('J3')).toBe('jour')
+    expect(partOf('N2')).toBe('nuit')
+    expect(postHours('J3', DEFAULT_SETTINGS)).toBe(9)
+  })
+  it('frontières', () => {
+    const h = belgianHolidays(2027, none)
+    expect(isHolidayPost('2027-12-31', 'N1', h)).toBe(true)
+    expect(isHolidayPost('2027-12-30', 'N1', h)).toBe(false)
+    expect(isWeekendPost('2027-01-29', 'N2')).toBe(true)
+    expect(addDays('2027-01-29', 0).slice(0, 7)).toBe('2027-01')
+  })
+})
+
+describe('dates', () => {
+  it('datesOfMonth et addDays', () => {
+    expect(datesOfMonth(2028, 2)).toHaveLength(29)
+    expect(datesOfMonth(2027, 2)).toHaveLength(28)
+    expect(datesOfMonth(2027, 12)[30]).toBe('2027-12-31')
+    expect(addDays('2027-12-31', 1)).toBe('2028-01-01')
+    expect(addDays('2027-03-01', -1)).toBe('2027-02-28')
+  })
+})

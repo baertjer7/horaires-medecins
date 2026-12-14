@@ -1,0 +1,94 @@
+import type { IsoDate, Part, PostCode, Settings } from './types'
+
+const pad = (n: number): string => String(n).padStart(2, '0')
+
+function toUtc(date: IsoDate): Date {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d))
+}
+
+function fromUtc(dt: Date): IsoDate {
+  return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`
+}
+
+export function addDays(date: IsoDate, n: number): IsoDate {
+  const dt = toUtc(date)
+  dt.setUTCDate(dt.getUTCDate() + n)
+  return fromUtc(dt)
+}
+
+/** Dimanche de Pâques (algorithme grégorien anonyme / Meeus). */
+export function easterSunday(year: number): IsoDate {
+  const a = year % 19
+  const b = Math.floor(year / 100)
+  const c = year % 100
+  const d = Math.floor(b / 4)
+  const e = b % 4
+  const f = Math.floor((b + 8) / 25)
+  const g = Math.floor((b - f + 1) / 3)
+  const h = (19 * a + b - d - g + 15) % 30
+  const i = Math.floor(c / 4)
+  const k = c % 4
+  const l = (32 + 2 * e + 2 * i - h - k) % 7
+  const m = Math.floor((a + 11 * h + 22 * l) / 451)
+  const month = Math.floor((h + l - 7 * m + 114) / 31)
+  const day = ((h + l - 7 * m + 114) % 31) + 1
+  return `${year}-${pad(month)}-${pad(day)}`
+}
+
+export function belgianHolidays(
+  year: number,
+  overrides: Settings['holidayOverrides'],
+): Map<IsoDate, string> {
+  const easter = easterSunday(year)
+  const fixed = (md: string): IsoDate => `${year}-${md}`
+  const entries: [IsoDate, string][] = [
+    [fixed('01-01'), "Jour de l'An"],
+    [addDays(easter, 1), 'Lundi de Pâques'],
+    [fixed('05-01'), 'Fête du Travail'],
+    [addDays(easter, 39), 'Ascension'],
+    [addDays(easter, 50), 'Lundi de Pentecôte'],
+    [fixed('07-21'), 'Fête nationale'],
+    [fixed('08-15'), 'Assomption'],
+    [fixed('11-01'), 'Toussaint'],
+    [fixed('11-11'), 'Armistice'],
+    [fixed('12-25'), 'Noël'],
+    [fixed('12-24'), 'Réveillon de Noël'],
+    [fixed('12-31'), 'Réveillon du Nouvel An'],
+  ]
+  const map = new Map<IsoDate, string>(entries)
+  const prefix = `${year}-`
+  for (const d of overrides.removed) if (d.startsWith(prefix)) map.delete(d)
+  for (const d of overrides.added) if (d.startsWith(prefix) && !map.has(d)) map.set(d, 'Jour férié')
+  return map
+}
+
+export function partOf(post: PostCode): Part {
+  return post.startsWith('N') ? 'nuit' : 'jour'
+}
+
+/** 1 = lundi … 7 = dimanche, calculé en UTC. */
+export function weekday(date: IsoDate): 1 | 2 | 3 | 4 | 5 | 6 | 7 {
+  const d = toUtc(date).getUTCDay()
+  return (d === 0 ? 7 : d) as 1 | 2 | 3 | 4 | 5 | 6 | 7
+}
+
+/** Week-end = N du vendredi, J et N du samedi, J et N du dimanche. */
+export function isWeekendPost(date: IsoDate, post: PostCode): boolean {
+  const wd = weekday(date)
+  return wd >= 6 || (wd === 5 && partOf(post) === 'nuit')
+}
+
+/** Férié : jour et nuit de la date (la nuit d'une date D commence le soir de D). */
+export function isHolidayPost(date: IsoDate, _post: PostCode, holidays: Map<IsoDate, string>): boolean {
+  return holidays.has(date)
+}
+
+export function postHours(post: PostCode, settings: Settings): number {
+  return settings.postHours[post]
+}
+
+export function datesOfMonth(year: number, month: number): IsoDate[] {
+  const days = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  return Array.from({ length: days }, (_, i) => `${year}-${pad(month)}-${pad(i + 1)}`)
+}
