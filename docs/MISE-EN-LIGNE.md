@@ -103,7 +103,7 @@ Dans le dépôt GitHub `horaires-medecins` :
 
 ## 7. La sauvegarde quotidienne
 
-Le dépôt privé `horaires-medecins-sauvegardes` contient un robot qui copie chaque nuit toutes les données (Excel, CSV, JSON). Le contenu de ce dépôt est préparé : l'assistant qui a construit l'application le publiera sur la branche `main` du dépôt de sauvegarde au moment de la mise en ligne. Vous n'avez rien à copier.
+Le dépôt privé `horaires-medecins-sauvegardes` contient un robot qui copie chaque nuit toutes les données (Excel, CSV, JSON). Vérifiez d'abord que la branche `main` de ce dépôt contient bien le dossier `scripts` et le fichier `.github/workflows/sauvegarde.yml` (ils y sont placés lors de la mise en ligne). Vous n'avez rien à copier vous-même.
 
 Il reste à donner au robot ses deux secrets, dans le dépôt **horaires-medecins-sauvegardes** :
 

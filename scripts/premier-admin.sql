@@ -19,7 +19,7 @@ begin
   end if;
 
   insert into public.doctors (user_id, display_name, short_name, color, email, role, must_change_password)
-  values (v_user_id, v_nom, v_nom_court, '#e57373', lower(trim(v_email)), 'admin2', false)
+  values (v_user_id, v_nom, v_nom_court, '1', lower(trim(v_email)), 'admin2', false)
   on conflict (user_id) do update
     set role = 'admin2', email = excluded.email;
 

@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { afterEach } from 'vitest'
 import App from './App'
 
 vi.mock('./lib/supabase', () => ({
@@ -12,6 +13,10 @@ vi.mock('./lib/supabase', () => ({
 vi.mock('./lib/api/doctors', () => ({ getMyDoctor: vi.fn(), listDoctors: vi.fn() }))
 
 describe('App', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it('sans session, affiche la page de connexion', async () => {
     render(<App />)
     expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
@@ -24,6 +29,5 @@ describe('App', () => {
     render(<App />)
     expect(screen.getByRole('heading', { name: 'Application mal configurée' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Connexion' })).not.toBeInTheDocument()
-    vi.unstubAllEnvs()
   })
 })
