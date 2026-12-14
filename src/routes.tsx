@@ -10,6 +10,7 @@ import CampaignsPage from './features/leave/CampaignsPage'
 import LeaveValidationPage from './features/leave/LeaveValidationPage'
 import MyCalendarPage from './features/leave/MyCalendarPage'
 import PlanningPage from './features/planning/PlanningPage'
+import StatsPage from './features/stats/StatsPage'
 
 // Pages provisoires : remplacées par les vraies pages dans les tâches suivantes.
 function Placeholder({ title }: { title: string }) {
@@ -30,7 +31,6 @@ function LeaveAdminPage() {
 }
 
 const adminPages: [string, string][] = [
-  ['statistiques', 'Statistiques'],
   ['reglages', 'Réglages'],
   ['journal', 'Journal et export'],
 ]
@@ -51,6 +51,7 @@ export default function AppRoutes() {
             {adminPages.map(([path, title]) => (
               <Route key={path} path={`/gestion/${path}`} element={<Placeholder title={title} />} />
             ))}
+            <Route path="/gestion/statistiques" element={<StatsPage />} />
             <Route path="/gestion/alertes" element={<AlertsPage />} />
             <Route path="/gestion/medecins" element={<DoctorsPage />} />
             <Route path="/gestion/conges" element={<LeaveAdminPage />} />

@@ -1,0 +1,163 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_SETTINGS } from '../../domain/types'
+import type { Assignment, Doctor, LeaveRequest, PostCode } from '../../domain/types'
+import StatsPage from './StatsPage'
+
+const doctorsApi = vi.hoisted(() => ({ listDoctors: vi.fn() }))
+const settingsApi = vi.hoisted(() => ({ getSettings: vi.fn() }))
+const monthsApi = vi.hoisted(() => ({ getPublishedMonths: vi.fn() }))
+const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn() }))
+const leaveApi = vi.hoisted(() => ({ getAllLeaves: vi.fn(), getSchoolHolidays: vi.fn() }))
+
+vi.mock('../../lib/api/doctors', () => doctorsApi)
+vi.mock('../../lib/api/settings', () => settingsApi)
+vi.mock('../../lib/api/months', () => monthsApi)
+vi.mock('../../lib/api/planning', () => planningApi)
+vi.mock('../../lib/api/leave', () => leaveApi)
+
+const doc = (id: string, over: Partial<Doctor> = {}): Doctor => ({
+  id, displayName: id, shortName: id, color: '1', role: 'utilisateur',
+  isExternal: false, fixedDays: false, startDate: '2020-01-01', endDate: null, ...over,
+})
+let n = 0
+const asg = (date: string, post: PostCode, doctorId: string): Assignment => ({
+  id: `a${n++}`, date, post, doctorId,
+})
+
+// Dix postes de 12 h pour Alice en 2026 : 5 nuits, 5 jours → 120 h, 50 % de nuits.
+// Mois de janvier et février : publiés ; mars : jamais pris en compte (en préparation).
+const alicePosts: Assignment[] = [
+  ...['2026-01-05', '2026-01-06', '2026-01-07', '2026-01-08', '2026-01-09'].map((d) => asg(d, 'N1', 'alice')),
+  ...['2026-02-02', '2026-02-03', '2026-02-04', '2026-02-05', '2026-02-06'].map((d) => asg(d, 'J1', 'alice')),
+]
+const draft = [asg('2026-03-02', 'N1', 'alice'), asg('2026-03-03', 'N1', 'alice')]
+const external = [asg('2026-01-12', 'J1', 'ext')]
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-14T12:00:00') })
+  doctorsApi.listDoctors.mockResolvedValue([doc('alice'), doc('ext', { isExternal: true }), doc('bob', { fixedDays: true })])
+  settingsApi.getSettings.mockResolvedValue(DEFAULT_SETTINGS)
+  monthsApi.getPublishedMonths.mockResolvedValue(new Set(['2026-01', '2026-02']))
+  planningApi.getAssignments.mockResolvedValue([...alicePosts, ...draft, ...external])
+  leaveApi.getAllLeaves.mockResolvedValue([])
+  leaveApi.getSchoolHolidays.mockResolvedValue([])
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+const user = () => userEvent.setup({ advanceTimers: () => undefined })
+
+describe('StatsPage › Équité', () => {
+  it('affiche le % en grand et les heures en petit, sans les mois non publiés', async () => {
+    render(<StatsPage />)
+    const aliceRow = (await screen.findByRole('button', { name: 'alice' })).closest('tr')!
+    expect(within(aliceRow).getAllByText('50 %').length).toBeGreaterThan(0)
+    // 5 nuits de 12 h ; mars (préparation) est exclu, donc 120 h au total.
+    expect(within(aliceRow).getByText('60 h')).toBeInTheDocument()
+    expect(within(aliceRow).getByText('120 h')).toBeInTheDocument()
+  })
+
+  it('la ligne Groupe n’affiche que des pourcentages, jamais d’heures', async () => {
+    render(<StatsPage />)
+    await screen.findByRole('button', { name: 'alice' })
+    const groupRow = screen.getByRole('rowheader', { name: 'Groupe' }).closest('tr')!
+    expect(within(groupRow).getByText('50 %')).toBeInTheDocument()
+    expect(groupRow.textContent).not.toMatch(/\d\s*h\b/)
+  })
+
+  it('n’affiche jamais un médecin extérieur', async () => {
+    render(<StatsPage />)
+    await screen.findByRole('button', { name: 'alice' })
+    expect(screen.queryByText('ext')).not.toBeInTheDocument()
+  })
+
+  it('un médecin sans heure affiche « — » et non NaN', async () => {
+    render(<StatsPage />)
+    const bobRow = (await screen.findByRole('button', { name: 'bob' })).closest('tr')!
+    expect(bobRow.textContent).not.toMatch(/NaN/)
+    expect(within(bobRow).getAllByText('—').length).toBeGreaterThanOrEqual(4)
+  })
+
+  it('la vue comparaison montre cette année, l’an dernier et l’écart', async () => {
+    const u = user()
+    planningApi.getAssignments.mockResolvedValue([
+      ...alicePosts,
+      asg('2025-01-06', 'N1', 'alice'),
+      asg('2025-01-07', 'J1', 'alice'),
+      asg('2025-01-08', 'J1', 'alice'),
+      asg('2025-01-09', 'J1', 'alice'),
+    ])
+    monthsApi.getPublishedMonths.mockResolvedValue(new Set(['2026-01', '2026-02', '2025-01']))
+    render(<StatsPage />)
+    const aliceRow = (await screen.findByRole('button', { name: 'alice' })).closest('tr')!
+    await u.selectOptions(screen.getByLabelText('Vue'), 'comparaison')
+    // 50 % cette année, 25 % l'an dernier : écart +25.
+    expect(within(aliceRow).getAllByText('l’an dernier : 25 % (+25)').length).toBe(1)
+  })
+
+  it('un clic sur un nom ouvre la fiche, avec « Jours fixes »', async () => {
+    const u = user()
+    render(<StatsPage />)
+    await u.click(await screen.findByRole('button', { name: 'bob' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Fiche de bob' })
+    expect(within(dialog).getByText('Jours fixes')).toBeInTheDocument()
+    expect(within(dialog).getByText('Répartition de la semaine')).toBeInTheDocument()
+    await u.click(within(dialog).getByRole('button', { name: 'Fermer' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('la fiche détaille les nuits par jour de la semaine', async () => {
+    const u = user()
+    render(<StatsPage />)
+    await u.click(await screen.findByRole('button', { name: 'alice' }))
+    const dialog = await screen.findByRole('dialog')
+    const monday = within(dialog).getByRole('rowheader', { name: 'Lundi' }).closest('tr')!
+    // Lundi 5/1 N1 (12 h) et lundi 2/2 J1 (12 h) sur 120 h : 10 % jour, 10 % nuit.
+    expect(within(monday).getAllByText('10 %')).toHaveLength(2)
+  })
+})
+
+describe('StatsPage › Congés', () => {
+  it('liste les congés validés et refusés', async () => {
+    const u = user()
+    const leaves: LeaveRequest[] = [
+      { id: 'l1', doctorId: 'alice', startDate: '2026-02-16', endDate: '2026-02-20', status: 'valide' },
+      { id: 'l2', doctorId: 'alice', startDate: '2026-07-01', endDate: '2026-07-03', status: 'refuse' },
+    ]
+    leaveApi.getAllLeaves.mockResolvedValue(leaves)
+    leaveApi.getSchoolHolidays.mockResolvedValue([{ label: 'Carnaval', startDate: '2026-02-16', endDate: '2026-02-22' }])
+    render(<StatsPage />)
+    await u.click(await screen.findByRole('tab', { name: 'Congés' }))
+    const row = (await screen.findByRole('rowheader', { name: 'alice' })).closest('tr')!
+    expect(within(row).getAllByText('5 j')).toHaveLength(2)
+    // Tous ses jours validés tombent en vacances scolaires ; ratio : 5 j contre une moyenne de 2,5 j.
+    expect(within(row).getByText('200 %')).toBeInTheDocument()
+    expect(within(row).getAllByText('100 %').length).toBeGreaterThan(0)
+    expect(within(row).getByText('dont 0 en vacances')).toBeInTheDocument()
+    expect(screen.queryByText('ext')).not.toBeInTheDocument()
+  })
+})
+
+describe('StatsPage › Fériés à venir', () => {
+  it('liste les fériés des six prochains mois', async () => {
+    const u = user()
+    render(<StatsPage />)
+    await u.click(await screen.findByRole('tab', { name: 'Fériés à venir' }))
+    expect(await screen.findByText('Réveillon de Noël')).toBeInTheDocument()
+    expect(screen.getByText('Noël')).toBeInTheDocument()
+    expect(screen.getAllByText(/Suggestion/).length).toBeGreaterThan(0)
+  })
+})
+
+describe('StatsPage › erreur', () => {
+  it('affiche un message si le chargement échoue', async () => {
+    doctorsApi.listDoctors.mockRejectedValue(new Error('x'))
+    render(<StatsPage />)
+    expect(await screen.findByText(/Impossible de charger les statistiques/)).toBeInTheDocument()
+  })
+})

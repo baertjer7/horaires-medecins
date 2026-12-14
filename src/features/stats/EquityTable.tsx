@@ -1,0 +1,172 @@
+import { fmtDelta, fmtHours, fmtPct, fmtScore } from '../../domain/format'
+import { deviationLevel } from '../../domain/stats'
+import type { DoctorMetrics, GroupMetrics } from '../../domain/stats'
+import type { Doctor, Thresholds } from '../../domain/types'
+
+export type EquityView = 'annee' | 'moyenne' | 'comparaison'
+
+export interface EquityData {
+  rows: DoctorMetrics[]
+  group: GroupMetrics
+}
+
+export interface EquityTableProps {
+  doctors: Doctor[]
+  data: EquityData
+  /** Même période l'an dernier ; utilisé par la vue « comparaison ». */
+  previous: EquityData
+  view: EquityView
+  thresholds: Thresholds
+  onSelectDoctor(doctorId: string): void
+}
+
+/** Une cellule : valeur principale, absolu en heures, niveau d'écart au groupe. */
+interface Cell {
+  main: string
+  small: string | null
+  /** Valeur de l'an dernier, en vue comparaison (déjà formatée, avec l'écart). */
+  last?: string
+  level: 'neutre' | 'orange' | 'rouge'
+}
+
+type Column = {
+  key: string
+  label: string
+  /** Valeur de comparaison et de lecture pour un médecin (null si non calculable). */
+  value(r: DoctorMetrics, g: GroupMetrics): number | null
+  groupValue(g: GroupMetrics): number | null
+  kind: 'pct' | 'pen'
+  format(v: number | null): string
+  deltaDigits: number
+  /** Heures absolues (jamais pour la ligne Groupe). */
+  hours?(r: DoctorMetrics): number
+}
+
+/** Part de la charge du médecin par rapport à la moyenne du groupe (heures par mois actif). */
+const totalPct = (r: DoctorMetrics, g: GroupMetrics): number | null =>
+  r.totalHours > 0 && r.monthlyAvgHours !== null && g.monthlyAvgHours
+    ? (r.monthlyAvgHours / g.monthlyAvgHours) * 100
+    : null
+
+const COLUMNS: Column[] = [
+  { key: 'nuits', label: 'Nuits', value: (r) => r.pctNight, groupValue: (g) => g.pctNight, kind: 'pct', format: fmtPct, deltaDigits: 0, hours: (r) => r.nightHours },
+  { key: 'weekends', label: 'Week-ends', value: (r) => r.pctWeekend, groupValue: (g) => g.pctWeekend, kind: 'pct', format: fmtPct, deltaDigits: 0, hours: (r) => r.weekendHours },
+  { key: 'feries', label: 'Fériés', value: (r) => r.pctHoliday, groupValue: (g) => g.pctHoliday, kind: 'pct', format: fmtPct, deltaDigits: 0, hours: (r) => r.holidayHours },
+  { key: 'penibilite', label: 'Pénibilité', value: (r) => r.penibilite, groupValue: (g) => g.penibilite, kind: 'pen', format: fmtScore, deltaDigits: 2 },
+  { key: 'total', label: 'Total', value: (r, g) => totalPct(r, g), groupValue: (g) => (g.monthlyAvgHours ? 100 : null), kind: 'pct', format: fmtPct, deltaDigits: 0, hours: (r) => r.totalHours },
+]
+
+const levelStyle: Record<Cell['level'], string> = {
+  neutre: '',
+  orange: 'bg-[color-mix(in_srgb,var(--color-alert)_var(--deviation-tint),transparent)]',
+  rouge: 'bg-[color-mix(in_srgb,var(--color-danger)_var(--deviation-tint),transparent)]',
+}
+
+function buildCell(
+  col: Column,
+  row: DoctorMetrics,
+  group: GroupMetrics,
+  prev: { row: DoctorMetrics | undefined; group: GroupMetrics },
+  view: EquityView,
+  thresholds: Thresholds,
+): Cell {
+  const perMonth = view === 'moyenne'
+  const v = col.value(row, group)
+  const g = col.groupValue(group)
+  const level = v === null || g === null ? 'neutre' : deviationLevel(v - g, col.kind, thresholds)
+  const main = col.format(v)
+  let small: string | null = null
+  if (col.hours && v !== null) {
+    const h = col.hours(row)
+    small = fmtHours(perMonth && row.activeMonths > 0 ? h / row.activeMonths : h)
+    if (perMonth) small += ' / mois'
+  }
+  const cell: Cell = { main, small, level }
+  if (view === 'comparaison') {
+    const pv = prev.row ? col.value(prev.row, prev.group) : null
+    cell.last = pv === null ? '—' : col.format(pv)
+    if (pv !== null && v !== null) cell.last += ` (${fmtDelta(v - pv, col.deltaDigits)})`
+  }
+  return cell
+}
+
+function CellView({ cell }: { cell: Cell }) {
+  return (
+    <td className={`px-3 py-2 text-right align-top ${levelStyle[cell.level]}`}>
+      <span className="block text-[17px] font-semibold tabular-nums">{cell.main}</span>
+      {cell.small && <span className="block text-[12px] tabular-nums text-[var(--color-text-muted)]">{cell.small}</span>}
+      {cell.last !== undefined && (
+        <span className="block text-[12px] tabular-nums text-[var(--color-text-muted)]">
+          l’an dernier : {cell.last}
+        </span>
+      )}
+    </td>
+  )
+}
+
+/** Tableau d'équité : un médecin par ligne, le groupe en dernier (en % seulement). */
+export default function EquityTable({ doctors, data, previous, view, thresholds, onSelectDoctor }: EquityTableProps) {
+  const byId = new Map(doctors.map((d) => [d.id, d]))
+  // Les externes ne sont jamais affichés, même si des données les concernaient.
+  const rows = data.rows
+    .filter((r) => byId.has(r.doctorId) && !byId.get(r.doctorId)!.isExternal)
+    .sort((a, b) => byId.get(a.doctorId)!.shortName.localeCompare(byId.get(b.doctorId)!.shortName, 'fr'))
+  const prevRows = new Map(previous.rows.map((r) => [r.doctorId, r]))
+
+  return (
+    <div className="overflow-x-auto rounded-[var(--radius-lg)] bg-[var(--color-surface)]">
+      <table className="w-full min-w-[34rem] border-collapse text-[15px]">
+        <thead>
+          <tr className="text-left text-[13px] text-[var(--color-text-muted)]">
+            <th scope="col" className="sticky left-0 bg-[var(--color-surface)] px-3 py-2 font-medium">Médecin</th>
+            {COLUMNS.map((c) => (
+              <th key={c.key} scope="col" className="px-3 py-2 text-right font-medium">{c.label}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const doctor = byId.get(r.doctorId)!
+            return (
+              <tr key={r.doctorId} className="border-t border-[var(--color-separator)]">
+                <th scope="row" className="sticky left-0 bg-[var(--color-surface)] px-3 py-2 text-left align-top font-medium">
+                  <button
+                    type="button"
+                    onClick={() => onSelectDoctor(r.doctorId)}
+                    className="text-left text-[var(--color-accent)] active:opacity-60"
+                  >
+                    {doctor.shortName}
+                  </button>
+                </th>
+                {COLUMNS.map((c) => (
+                  <CellView
+                    key={c.key}
+                    cell={buildCell(c, r, data.group, { row: prevRows.get(r.doctorId), group: previous.group }, view, thresholds)}
+                  />
+                ))}
+              </tr>
+            )
+          })}
+          <tr className="border-t border-[var(--color-separator)] text-[var(--color-text-muted)]">
+            <th scope="row" className="sticky left-0 bg-[var(--color-surface)] px-3 py-2 text-left font-medium">Groupe</th>
+            {COLUMNS.map((c) => {
+              const g = c.groupValue(data.group)
+              const pg = c.groupValue(previous.group)
+              return (
+                <td key={c.key} className="px-3 py-2 text-right align-top">
+                  <span className="block text-[17px] font-semibold tabular-nums">{c.format(g)}</span>
+                  {view === 'comparaison' && (
+                    <span className="block text-[12px] tabular-nums">
+                      l’an dernier : {c.format(pg)}
+                      {g !== null && pg !== null && ` (${fmtDelta(g - pg, c.deltaDigits)})`}
+                    </span>
+                  )}
+                </td>
+              )
+            })}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  )
+}

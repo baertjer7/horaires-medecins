@@ -1,0 +1,93 @@
+import { useEffect, useMemo, useState } from 'react'
+import { fmtPct, fmtScore } from '../../domain/format'
+import { computeLeaveStats } from '../../domain/leaveStats'
+import type { Doctor, LeaveRequest, SchoolHoliday } from '../../domain/types'
+import { getAllLeaves, getSchoolHolidays } from '../../lib/api/leave'
+
+const days = (n: number) => `${n} j`
+const avgDays = (n: number | null) => (n === null ? '—' : `${fmtScore(n)} j`)
+const thClass = 'px-3 py-2 text-right font-medium'
+
+/** Congés de l'année : validés, part en vacances scolaires, refus, ratio au groupe. */
+export default function LeaveStatsTable({ year, doctors }: { year: number; doctors: Doctor[] }) {
+  const [leaves, setLeaves] = useState<LeaveRequest[] | null>(null)
+  const [holidays, setHolidays] = useState<SchoolHoliday[]>([])
+  const [error, setError] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    setLeaves(null)
+    setError(false)
+    Promise.all([getAllLeaves(`${year}-01-01`, `${year}-12-31`), getSchoolHolidays()])
+      .then(([l, h]) => {
+        if (!active) return
+        setLeaves(l)
+        setHolidays(h)
+      })
+      .catch(() => active && setError(true))
+    return () => {
+      active = false
+    }
+  }, [year])
+
+  const stats = useMemo(
+    () => (leaves ? computeLeaveStats({ year, leaves, doctors, schoolHolidays: holidays }) : null),
+    [year, leaves, doctors, holidays],
+  )
+
+  if (error) return <p className="py-12 text-center text-[var(--color-danger)]">Impossible de charger les congés. Réessayez.</p>
+  if (!stats) return <p className="py-12 text-center text-[var(--color-text-muted)]">Chargement…</p>
+
+  const byId = new Map(doctors.map((d) => [d.id, d]))
+  const rows = stats.rows
+    .filter((r) => byId.has(r.doctorId))
+    .sort((a, b) => byId.get(a.doctorId)!.shortName.localeCompare(byId.get(b.doctorId)!.shortName, 'fr'))
+
+  return (
+    <div className="overflow-x-auto rounded-[var(--radius-lg)] bg-[var(--color-surface)]">
+      <table className="w-full min-w-[34rem] border-collapse text-[15px]">
+        <thead>
+          <tr className="text-left text-[13px] text-[var(--color-text-muted)]">
+            <th scope="col" className="sticky left-0 bg-[var(--color-surface)] px-3 py-2 font-medium">Médecin</th>
+            <th scope="col" className={thClass}>Congés validés</th>
+            <th scope="col" className={thClass}>dont vacances scolaires</th>
+            <th scope="col" className={thClass}>Demandes refusées</th>
+            <th scope="col" className={thClass}>Ratio au groupe</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.doctorId} className="border-t border-[var(--color-separator)]">
+              <th scope="row" className="sticky left-0 bg-[var(--color-surface)] px-3 py-2 text-left font-medium">
+                {byId.get(r.doctorId)!.shortName}
+              </th>
+              <td className="px-3 py-2 text-right tabular-nums">{days(r.validatedDays)}</td>
+              <td className="px-3 py-2 text-right tabular-nums">
+                <span className="block font-semibold">{fmtPct(r.pctSchoolHoliday)}</span>
+                <span className="block text-[12px] text-[var(--color-text-muted)]">{days(r.schoolHolidayDays)}</span>
+              </td>
+              <td className="px-3 py-2 text-right tabular-nums">
+                <span className="block">{r.refusedRequests}</span>
+                <span className="block text-[12px] text-[var(--color-text-muted)]">
+                  dont {r.refusedInSchoolHoliday} en vacances
+                </span>
+              </td>
+              <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                {r.ratioToGroup === null ? '—' : fmtPct(r.ratioToGroup * 100)}
+              </td>
+            </tr>
+          ))}
+          <tr className="border-t border-[var(--color-separator)] text-[var(--color-text-muted)]">
+            <th scope="row" className="sticky left-0 bg-[var(--color-surface)] px-3 py-2 text-left font-medium">Groupe</th>
+            <td className="px-3 py-2 text-right tabular-nums">{avgDays(stats.group.validatedDays)}</td>
+            <td className="px-3 py-2 text-right font-semibold tabular-nums">{fmtPct(stats.group.pctSchoolHoliday)}</td>
+            <td className="px-3 py-2 text-right tabular-nums">
+              {stats.group.refusedRequests === null ? '—' : fmtScore(stats.group.refusedRequests)}
+            </td>
+            <td className="px-3 py-2 text-right tabular-nums">{stats.group.validatedDays ? '100 %' : '—'}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  )
+}

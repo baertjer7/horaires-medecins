@@ -30,3 +30,17 @@ export async function setMonthStatus(year: number, month: number, status: MonthS
   )
   if (error) throw error
 }
+
+/** Mois « AAAA-MM » publiés ou clôturés entre deux années incluses (les seuls comptés dans les statistiques). */
+export async function getPublishedMonths(fromYear: number, toYear: number): Promise<Set<string>> {
+  const { data, error } = await supabase
+    .from('months')
+    .select('year, month')
+    .in('status', ['publie', 'cloture'])
+    .gte('year', fromYear)
+    .lte('year', toYear)
+  if (error) throw error
+  return new Set(
+    (data as { year: number; month: number }[]).map((r) => `${r.year}-${String(r.month).padStart(2, '0')}`),
+  )
+}

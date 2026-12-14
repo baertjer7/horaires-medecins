@@ -55,6 +55,9 @@
   --calendar-cell-height: 48px;
   --histogram-height: 96px;
 
+  /* Statistiques : part de la couleur d'alerte dans le fond d'une cellule écartée. */
+  --deviation-tint: 22%;
+
   /* Palette de 16 teintes pour les médecins. */
   --doctor-1: #e57373;
   --doctor-2: #f06292;
