@@ -8,27 +8,19 @@ import { getMonth } from '../../lib/api/months'
 import type { MonthInfo } from '../../lib/api/months'
 import { getAssignments } from '../../lib/api/planning'
 import { getSettings } from '../../lib/api/settings'
-import { MONTH_NAMES } from './MonthGrid'
+import { fmtBrusselsDate, holidayName, monthNames, postLabel, translate, useLang, useT, weekdayTinyNames } from '../../i18n'
+import type { Lang } from '../../i18n'
 
-/** Colonnes de la version imprimée : une par poste. */
+/** Colonnes de la version imprimée : une par shift. */
 export const PRINT_POSTS: PostCode[] = ['J1', 'J2', 'J3', 'N1', 'N2']
-const WEEKDAYS_SHORT = ['lu', 'ma', 'me', 'je', 've', 'sa', 'di']
 
-/** Date et heure du serveur ou du jour, en JJ/MM/AAAA, fuseau Europe/Brussels. */
-function fmtBrusselsDate(date: Date): string {
-  return new Intl.DateTimeFormat('fr-BE', {
-    timeZone: 'Europe/Brussels',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(date)
-}
-
-function statusLine(info: MonthInfo): string {
+function statusLine(info: MonthInfo, lang: Lang): string {
   if (info.status === 'cloture') {
-    return info.closedAt ? `Clôturé le ${fmtBrusselsDate(new Date(info.closedAt))}` : 'Clôturé'
+    return info.closedAt
+      ? translate(lang, 'print.closedOn', { date: fmtBrusselsDate(new Date(info.closedAt), lang) })
+      : translate(lang, 'month.closed')
   }
-  return 'Publié, non clôturé'
+  return translate(lang, 'print.publishedNotClosed')
 }
 
 export default function PrintPage() {
@@ -41,6 +33,8 @@ export default function PrintPage() {
   const [doctors, setDoctors] = useState<Doctor[]>([])
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [error, setError] = useState(false)
+  const { lang } = useLang()
+  const t = useT()
 
   useEffect(() => {
     if (!validMonth) return
@@ -84,21 +78,21 @@ export default function PrintPage() {
 
   const back = (
     <Link to="/planning" className="print:hidden text-[15px] text-[var(--color-accent)] active:opacity-60">
-      ‹ Planning
+      {t('print.back')}
     </Link>
   )
 
   if (!validMonth) {
-    return <Message back={back} text="Ce mois n’existe pas." />
+    return <Message back={back} text={t('print.invalidMonth')} />
   }
   if (error) {
-    return <Message back={back} text="Impossible de charger le planning. Réessayez." danger />
+    return <Message back={back} text={t('planning.loadError')} danger />
   }
   if (!info) {
-    return <Message back={back} text="Chargement…" />
+    return <Message back={back} text={t('common.loading')} />
   }
   if (info.status === 'preparation') {
-    return <Message back={back} text="Ce mois n’est pas encore publié : il ne peut pas être imprimé." />
+    return <Message back={back} text={t('print.notPublished')} />
   }
 
   return (
@@ -110,16 +104,16 @@ export default function PrintPage() {
           onClick={() => window.print()}
           className="rounded-full bg-[var(--color-accent)] px-4 py-1.5 text-[15px] font-medium text-white active:opacity-80"
         >
-          Imprimer / PDF
+          {t('print.print')}
         </button>
       </div>
 
       <header className="mb-3">
         <h1 className="text-[22px] font-bold leading-tight tracking-tight">
-          Planning {MONTH_NAMES[month - 1]} {year} — {statusLine(info)}
+          {t('print.title', { month: monthNames(lang)[month - 1], year, status: statusLine(info, lang) })}
         </h1>
         {info.correctedAfterClose && (
-          <p className="text-[13px] font-medium text-[var(--color-holiday-text)]">Corrigé après clôture</p>
+          <p className="text-[13px] font-medium text-[var(--color-holiday-text)]">{t('month.correctedAfterClose')}</p>
         )}
       </header>
 
@@ -127,11 +121,11 @@ export default function PrintPage() {
         <thead>
           <tr className="text-[12px] font-semibold">
             <th scope="col" className="w-[4.5rem] py-1 text-left">
-              <span className="sr-only">Date</span>
+              <span className="sr-only">{t('common.date')}</span>
             </th>
             {PRINT_POSTS.map((p) => (
               <th key={p} scope="col" className="py-1">
-                {p}
+                {postLabel(p, lang)}
               </th>
             ))}
           </tr>
@@ -139,9 +133,10 @@ export default function PrintPage() {
         <tbody>
           {dates.map((date) => {
             const wd = weekday(date)
-            const holiday = holidays.get(date)
+            const holidayLabel = holidays.get(date)
+            const holiday = holidayLabel && holidayName(holidayLabel, lang)
             const kind = holiday ? 'ferie' : wd >= 6 ? 'weekend' : 'semaine'
-            const label = `${WEEKDAYS_SHORT[wd - 1]} ${date.slice(8)}/${date.slice(5, 7)}`
+            const label = `${weekdayTinyNames(lang)[wd - 1]} ${date.slice(8)}/${date.slice(5, 7)}`
             return (
               <tr
                 key={date}
@@ -173,7 +168,7 @@ export default function PrintPage() {
       </table>
 
       <footer className="mt-3 text-[11px] text-[var(--color-text-muted)]">
-        Imprimé le {fmtBrusselsDate(new Date())}
+        {t('print.printedOn', { date: fmtBrusselsDate(new Date(), lang) })}
       </footer>
     </div>
   )

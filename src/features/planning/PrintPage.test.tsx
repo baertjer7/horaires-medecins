@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Assignment, Doctor } from '../../domain/types'
 import { DEFAULT_SETTINGS } from '../../domain/types'
+import { I18nProvider } from '../../i18n'
 import PrintPage from './PrintPage'
 
 const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn() }))
@@ -77,9 +78,29 @@ describe('PrintPage', () => {
     await screen.findByRole('heading', { level: 1 })
     const rows = screen.getAllByRole('row')
     expect(rows).toHaveLength(29) // en-tête + 28 jours
-    expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Date', 'J1', 'J2', 'J3', 'N1', 'N2'])
+    expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Date', 'J1', 'J2', 'X', 'N1', 'N2'])
     expect(within(rows[1]).getByRole('rowheader')).toHaveTextContent('lu 01/02')
     expect(rows[6]).toHaveAttribute('data-kind', 'weekend') // sa 06/02
+  })
+
+  it('en néerlandais : codes D1 D2 X N1 N2, dagen en status', async () => {
+    localStorage.setItem('langue', 'nl')
+    render(
+      <I18nProvider>
+        <MemoryRouter initialEntries={['/imprimer/2027/2']}>
+          <Routes>
+            <Route path="/imprimer/:year/:month" element={<PrintPage />} />
+          </Routes>
+        </MemoryRouter>
+      </I18nProvider>,
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'Planning februari 2027 — Afgesloten op 01/03/2027' }),
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Datum', 'D1', 'D2', 'X', 'N1', 'N2'])
+    expect(within(screen.getAllByRole('row')[1]).getByRole('rowheader')).toHaveTextContent('ma 01/02')
+    expect(screen.getByRole('button', { name: 'Afdrukken / PDF' })).toBeInTheDocument()
+    expect(screen.getByText(/^Afgedrukt op /)).toBeInTheDocument()
   })
 
   it('affiche les noms, externes compris', async () => {

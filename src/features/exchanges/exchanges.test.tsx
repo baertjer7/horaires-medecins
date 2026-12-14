@@ -99,7 +99,7 @@ describe('NewRequestDialog', () => {
     exchangesApi.listUpcomingPosts.mockResolvedValue([{ id: 'b1', date: '2027-01-25', post: 'N2' }])
     renderDialog()
     const dialog = screen.getByRole('dialog', { name: 'Échanger ou céder' })
-    expect(within(dialog).getByText(/Poste 1 jour, mercredi 20 janvier/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Shift 1 jour, mercredi 20 janvier/)).toBeInTheDocument()
 
     // Collègues : ni soi-même, ni les extérieurs.
     const colleague = within(dialog).getByRole('combobox', { name: 'Collègue' })
@@ -109,7 +109,7 @@ describe('NewRequestDialog', () => {
     await userEvent.selectOptions(colleague, 'd1')
     expect(exchangesApi.listUpcomingPosts).toHaveBeenCalledWith('d1')
     const back = await within(dialog).findByRole('combobox', { name: 'Son poste en retour' })
-    expect(within(back).getByRole('option', { name: 'Poste 2 nuit, lundi 25 janvier' })).toBeInTheDocument()
+    expect(within(back).getByRole('option', { name: 'Shift 2 nuit, lundi 25 janvier' })).toBeInTheDocument()
 
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Céder' }))
     expect(within(dialog).queryByRole('combobox', { name: 'Son poste en retour' })).not.toBeInTheDocument()
@@ -168,7 +168,7 @@ describe('ExchangesPage', () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'deja_reprise' } })
     renderPage()
     await userEvent.click(await screen.findByRole('tab', { name: 'Ouvertes à tous' }))
-    expect(await screen.findByText(/Bernard cède son Poste 1 nuit, vendredi 22 janvier/)).toBeInTheDocument()
+    expect(await screen.findByText(/Bernard cède son Shift 1 nuit, vendredi 22 janvier/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Reprendre' }))
     expect(rpc).toHaveBeenCalledWith('take_cession', { p_request_id: 'r1' })
     expect(await screen.findByRole('alert')).toHaveTextContent('Ce poste a déjà été repris')
@@ -184,7 +184,7 @@ describe('ExchangesPage', () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'caduque' } })
     renderPage()
     expect(
-      await screen.findByText(/Bernard vous propose son Poste 1 nuit, vendredi 22 janvier contre votre Poste 1 jour, mercredi 20 janvier/),
+      await screen.findByText(/Bernard vous propose son Shift 1 nuit, vendredi 22 janvier contre votre Shift 1 jour, mercredi 20 janvier/),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Refuser' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Accepter' }))
@@ -204,7 +204,7 @@ describe('ExchangesPage', () => {
     rpc.mockResolvedValue({ data: null, error: null })
     renderPage()
     await userEvent.click(await screen.findByRole('tab', { name: 'Envoyées' }))
-    expect(await screen.findByText(/Leroy propose son 9 h, mercredi 27 janvier/)).toBeInTheDocument()
+    expect(await screen.findByText(/Leroy propose son X-shift, mercredi 27 janvier/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Accepter' }))
     expect(rpc).toHaveBeenCalledWith('choose_offer', { p_offer_id: 'o1' })
     await userEvent.click(screen.getByRole('button', { name: 'Retirer' }))
@@ -219,7 +219,7 @@ describe('ExchangesPage', () => {
     await userEvent.click(await screen.findByRole('tab', { name: 'Ouvertes à tous' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Proposer un de mes postes' }))
     expect(exchangesApi.listUpcomingPosts).toHaveBeenCalledWith('d0')
-    await userEvent.click(await screen.findByRole('button', { name: 'Poste 1 jour, mercredi 20 janvier' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Shift 1 jour, mercredi 20 janvier' }))
     expect(rpc).toHaveBeenCalledWith('offer_on_request', { p_request_id: 'r1', p_offered_assignment_id: 'a1' })
   })
 
@@ -237,7 +237,7 @@ describe('ExchangesPage', () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'modifie_depuis' } })
     renderPage()
     await userEvent.click(await screen.findByRole('tab', { name: 'Historique' }))
-    expect(await screen.findByText(/Bernard → Leroy : Poste 1 nuit, vendredi 22 janvier/)).toBeInTheDocument()
+    expect(await screen.findByText(/Bernard → Leroy : Shift 1 nuit, vendredi 22 janvier/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
     expect(rpc).not.toHaveBeenCalled()
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Annuler l’échange' }))
@@ -344,7 +344,7 @@ describe('Planning → « Échanger / Céder »', () => {
     renderPlanning()
     await screen.findByRole('heading', { name: 'Janvier 2027' })
     const row = screen.getByRole('row', { name: 'mercredi 20 janvier' })
-    await userEvent.click(within(row).getByRole('button', { name: 'Poste 1 jour : Martin' }))
+    await userEvent.click(within(row).getByRole('button', { name: 'Shift 1 jour : Martin' }))
     await userEvent.click(screen.getByRole('button', { name: 'Échanger / Céder' }))
     expect(screen.getByRole('dialog', { name: 'Échanger ou céder' })).toBeInTheDocument()
   })
@@ -354,11 +354,11 @@ describe('Planning → « Échanger / Céder »', () => {
     const { unmount } = renderPlanning()
     await screen.findByRole('heading', { name: 'Janvier 2027' })
     await userEvent.click(
-      within(screen.getByRole('row', { name: 'mardi 5 janvier' })).getByRole('button', { name: 'Poste 1 jour : Martin' }),
+      within(screen.getByRole('row', { name: 'mardi 5 janvier' })).getByRole('button', { name: 'Shift 1 jour : Martin' }),
     )
     expect(screen.queryByRole('button', { name: 'Échanger / Céder' })).not.toBeInTheDocument()
     await userEvent.click(
-      within(screen.getByRole('row', { name: 'jeudi 21 janvier' })).getByRole('button', { name: 'Poste 1 nuit : Bernard' }),
+      within(screen.getByRole('row', { name: 'jeudi 21 janvier' })).getByRole('button', { name: 'Shift 1 nuit : Bernard' }),
     )
     expect(screen.queryByRole('button', { name: 'Échanger / Céder' })).not.toBeInTheDocument()
     unmount()
@@ -367,7 +367,7 @@ describe('Planning → « Échanger / Céder »', () => {
     renderPlanning()
     await screen.findByText('Clôturé')
     await userEvent.click(
-      within(screen.getByRole('row', { name: 'mercredi 20 janvier' })).getByRole('button', { name: 'Poste 1 jour : Martin' }),
+      within(screen.getByRole('row', { name: 'mercredi 20 janvier' })).getByRole('button', { name: 'Shift 1 jour : Martin' }),
     )
     expect(screen.queryByRole('button', { name: 'Échanger / Céder' })).not.toBeInTheDocument()
   })

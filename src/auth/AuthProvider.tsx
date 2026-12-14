@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Doctor } from '../domain/types'
+import { useT } from '../i18n'
 import { getMyDoctor } from '../lib/api/doctors'
 import { supabase } from '../lib/supabase'
 
@@ -21,6 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [doctor, setDoctor] = useState<Doctor | null>(null)
   const [mustChangePassword, setMustChangePassword] = useState(false)
   const [loading, setLoading] = useState(true)
+  const t = useT()
 
   const refresh = useCallback(async () => {
     const { data } = await supabase.auth.getSession()
@@ -67,13 +69,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) {
         return error.message === 'Invalid login credentials'
-          ? 'E-mail ou mot de passe incorrect'
-          : `Connexion impossible pour le moment. Réessayez dans un instant. (détail : ${error.message})`
+          ? t('login.invalid')
+          : t('login.unavailable', { detail: error.message })
       }
       await refresh()
       return null
     },
-    [refresh],
+    [refresh, t],
   )
 
   const signOut = useCallback(async () => {

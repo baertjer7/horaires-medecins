@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
 import { buttonClass, fieldClass } from '../components/ui'
+import { useT } from '../i18n'
+import LanguageSwitch from '../i18n/LanguageSwitch'
 import { useAuth } from './AuthProvider'
 
 export default function LoginPage() {
@@ -10,6 +12,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const t = useT()
 
   if (!loading && doctor) {
     return <Navigate to={mustChangePassword ? '/mot-de-passe' : '/planning'} replace />
@@ -24,10 +27,13 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 p-6">
-      <h1 className="text-3xl font-semibold">Connexion</h1>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-3xl font-semibold">{t('login.title')}</h1>
+        <LanguageSwitch />
+      </div>
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1 text-sm text-[var(--color-text-muted)]">
-          E-mail
+          {t('login.email')}
           <input
             type="email"
             autoComplete="username"
@@ -38,7 +44,7 @@ export default function LoginPage() {
           />
         </label>
         <label className="flex flex-col gap-1 text-sm text-[var(--color-text-muted)]">
-          Mot de passe
+          {t('login.password')}
           <input
             type="password"
             autoComplete="current-password"
@@ -54,10 +60,10 @@ export default function LoginPage() {
           </p>
         )}
         <button type="submit" disabled={busy} className={buttonClass}>
-          Se connecter
+          {t('login.submit')}
         </button>
         <p className="text-center text-sm text-[var(--color-text-muted)]">
-          Mot de passe oublié ? Demandez à un admin.
+          {t('login.forgot')}
         </p>
       </form>
     </main>

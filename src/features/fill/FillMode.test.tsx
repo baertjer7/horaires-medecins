@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Assignment, Doctor, LeaveRequest } from '../../domain/types'
 import { DEFAULT_SETTINGS } from '../../domain/types'
+import { I18nProvider } from '../../i18n'
 import PlanningPage from '../planning/PlanningPage'
 import FillMode from './FillMode'
 
@@ -118,8 +119,8 @@ describe('mode « Modifier » du Planning', () => {
   it('hors mode « Modifier », toucher une case colore le médecin sans ouvrir de panneau', async () => {
     renderPage()
     await screen.findByRole('table')
-    await userEvent.click(post('dimanche 3 janvier', 'Poste 1 jour : Bernard'))
-    expect(post('dimanche 3 janvier', 'Poste 1 jour : Bernard')).toHaveAttribute('data-highlighted', 'true')
+    await userEvent.click(post('dimanche 3 janvier', 'Shift 1 jour : Bernard'))
+    expect(post('dimanche 3 janvier', 'Shift 1 jour : Bernard')).toHaveAttribute('data-highlighted', 'true')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.queryByText('Fériés à venir')).not.toBeInTheDocument()
   })
@@ -136,7 +137,7 @@ describe('mode « Modifier » du Planning', () => {
   it('toucher un samedi vide → menu déroulant : suggestions avec leur retard, extérieurs à part', async () => {
     renderPage()
     await enterEditMode()
-    await userEvent.click(post('samedi 9 janvier', 'Poste 2 jour : vide'))
+    await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
     const panel = await screen.findByRole('dialog', { name: /samedi 9 janvier/ })
     const select = await within(panel).findByRole('combobox', { name: 'Médecin du shift' })
     const labels = (group: string) =>
@@ -157,11 +158,44 @@ describe('mode « Modifier » du Planning', () => {
     expect(select).toHaveValue('')
   })
 
+  it('en néerlandais : Bewerken, D1/X, menu des artsen et achterstand in ptn', async () => {
+    localStorage.setItem('langue', 'nl')
+    render(
+      <I18nProvider>
+        <MemoryRouter>
+          <PlanningPage />
+        </MemoryRouter>
+      </I18nProvider>,
+    )
+    await screen.findByRole('heading', { name: 'Januari 2027' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Bewerken' }))
+    expect(screen.getByRole('button', { name: 'Klaar' })).toBeInTheDocument()
+    expect(screen.getByText('Komende feestdagen')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Maand afsluiten' })).toBeInTheDocument()
+    await userEvent.click(post('zaterdag 9 januari', 'Dagshift 2: leeg'))
+    const panel = await screen.findByRole('dialog', { name: 'zaterdag 9 januari — Dagshift 2' })
+    expect(within(panel).getByText('Lege shift')).toBeInTheDocument()
+    const select = await within(panel).findByRole('combobox', { name: 'Arts voor de shift' })
+    const labels = (group: string) =>
+      within(within(select).getByRole('group', { name: group }))
+        .getAllByRole('option')
+        .map((o) => o.textContent)
+    await waitFor(() =>
+      expect(labels('Suggesties')).toEqual([
+        'Bernard (−33 ptn weekends)',
+        'Martin (−8 ptn weekends)',
+        'Leroy (+42 ptn weekends)',
+      ]),
+    )
+    expect(labels('Toegelaten artsen')).toEqual(['Dupont'])
+    expect(within(select).getByRole('option', { name: 'Leeg laten' })).toBeInTheDocument()
+  })
+
   it('pénibilité : écart de score à deux décimales, virgule décimale', async () => {
     renderPage()
     await enterEditMode()
     // Mardi 12 janvier, jour : pas férié, pas week-end, pas nuit → pénibilité.
-    await userEvent.click(post('mardi 12 janvier', 'Poste 1 jour : vide'))
+    await userEvent.click(post('mardi 12 janvier', 'Shift 1 jour : vide'))
     const panel = await screen.findByRole('dialog', { name: /mardi 12 janvier/ })
     const option = await within(panel).findByRole('option', { name: /^Bernard \(/ })
     expect(option.textContent).toMatch(/^Bernard \([−+]\d,\d{2} pénibilité\)$/)
@@ -170,27 +204,27 @@ describe('mode « Modifier » du Planning', () => {
   it('choisir un candidat attribue le poste, recalcule et signale « déjà ce jour » + alerte', async () => {
     renderPage()
     await enterEditMode()
-    await userEvent.click(post('samedi 9 janvier', 'Poste 2 jour : vide'))
+    await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
     let panel = await screen.findByRole('dialog')
     await userEvent.selectOptions(await within(panel).findByRole('combobox'), 'd1')
     expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-09', 'J2', 'd1')
-    expect(post('samedi 9 janvier', 'Poste 2 jour : Bernard')).toBeInTheDocument()
+    expect(post('samedi 9 janvier', 'Shift 2 jour : Bernard')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     // Recalcul en mémoire : Bernard est maintenant à 40 % et déjà de garde ce jour.
-    await userEvent.click(post('samedi 9 janvier', 'Poste 1 jour : vide'))
+    await userEvent.click(post('samedi 9 janvier', 'Shift 1 jour : vide'))
     panel = await screen.findByRole('dialog')
     const option = await within(panel).findByRole('option', { name: /^Bernard/ })
     expect(option.textContent).toBe('Bernard (−23 pts week-ends) · déjà ce jour')
     await userEvent.selectOptions(within(panel).getByRole('combobox'), option)
-    expect(within(post('samedi 9 janvier', 'Poste 1 jour : Bernard')).getByLabelText('Alerte à contrôler')).toBeInTheDocument()
+    expect(within(post('samedi 9 janvier', 'Shift 1 jour : Bernard')).getByLabelText('Alerte à contrôler')).toBeInTheDocument()
     expect(planningApi.getAssignments).toHaveBeenCalledTimes(3) // mois + année + an dernier, aucun rechargement
   })
 
   it('un médecin extérieur peut être attribué depuis le menu', async () => {
     renderPage()
     await enterEditMode()
-    await userEvent.click(post('samedi 9 janvier', 'Poste 2 jour : vide'))
+    await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
     const panel = await screen.findByRole('dialog')
     await userEvent.selectOptions(await within(panel).findByRole('combobox'), 'x1')
     expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-09', 'J2', 'x1')
@@ -199,7 +233,7 @@ describe('mode « Modifier » du Planning', () => {
   it('le titulaire actuel est présélectionné', async () => {
     renderPage()
     await enterEditMode()
-    await userEvent.click(post('lundi 4 janvier', 'Poste 1 jour : Martin'))
+    await userEvent.click(post('lundi 4 janvier', 'Shift 1 jour : Martin'))
     const panel = await screen.findByRole('dialog')
     await waitFor(() => expect(within(panel).getByRole('combobox')).toHaveValue('d0'))
   })
@@ -207,22 +241,22 @@ describe('mode « Modifier » du Planning', () => {
   it('« Laisser vide » vide le poste', async () => {
     renderPage()
     await enterEditMode()
-    await userEvent.click(post('lundi 4 janvier', 'Poste 1 jour : Martin'))
+    await userEvent.click(post('lundi 4 janvier', 'Shift 1 jour : Martin'))
     const panel = await screen.findByRole('dialog')
     await userEvent.selectOptions(await within(panel).findByRole('combobox'), '')
     expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-04', 'J1', null)
-    expect(post('lundi 4 janvier', 'Poste 1 jour : vide')).toBeInTheDocument()
+    expect(post('lundi 4 janvier', 'Shift 1 jour : vide')).toBeInTheDocument()
   })
 
   it('erreur à l’enregistrement → la case revient à son état et un message s’affiche', async () => {
     planningApi.setAssignment.mockRejectedValue(new Error('boom'))
     renderPage()
     await enterEditMode()
-    await userEvent.click(post('samedi 9 janvier', 'Poste 2 jour : vide'))
+    await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
     const panel = await screen.findByRole('dialog')
     await userEvent.selectOptions(await within(panel).findByRole('combobox'), 'd2')
     expect(await screen.findByText('L’attribution n’a pas pu être enregistrée. Réessayez.')).toBeInTheDocument()
-    expect(post('samedi 9 janvier', 'Poste 2 jour : vide')).toBeInTheDocument()
+    expect(post('samedi 9 janvier', 'Shift 2 jour : vide')).toBeInTheDocument()
   })
 
   it('« Clôturer le mois » demande confirmation puis appelle setMonthStatus(…, \'cloture\')', async () => {
@@ -304,7 +338,7 @@ describe('FillMode (congés et desiderata)', () => {
   it('choisir un médecin en congé est permis : attribution créée et alerte affichée', async () => {
     const leave: LeaveRequest = { id: 'l1', doctorId: 'd1', startDate: '2027-01-08', endDate: '2027-01-10', status: 'valide' }
     render(<Harness leaves={[leave]} />)
-    await userEvent.click(post('samedi 9 janvier', 'Poste 2 jour : vide'))
+    await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
     const panel = await screen.findByRole('dialog')
     const select = await within(panel).findByRole('combobox')
     // Un médecin en congé reste proposé, avec son marqueur, et passe en fin de suggestions.
@@ -312,7 +346,7 @@ describe('FillMode (congés et desiderata)', () => {
     expect(options[options.length - 1].textContent).toMatch(/^Bernard .* · congé$/)
     await userEvent.selectOptions(select, 'd1')
     expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-09', 'J2', 'd1')
-    expect(within(post('samedi 9 janvier', 'Poste 2 jour : Bernard')).getByLabelText('Alerte à contrôler')).toBeInTheDocument()
+    expect(within(post('samedi 9 janvier', 'Shift 2 jour : Bernard')).getByLabelText('Alerte à contrôler')).toBeInTheDocument()
   })
 })
 
@@ -342,7 +376,7 @@ describe('FillMode (menu complet)', () => {
   it('3 suggestions en tête avec « (−x pts nuits) », puis tous les autres par ordre alphabétique', async () => {
     render(<Harness />)
     // Mardi 12 janvier, nuit : indicateur « nuits ».
-    await userEvent.click(post('mardi 12 janvier', 'Poste 1 nuit : vide'))
+    await userEvent.click(post('mardi 12 janvier', 'Shift 1 nuit : vide'))
     const panel = await screen.findByRole('dialog')
     const select = await within(panel).findByRole('combobox')
     const group = (name: string) =>
@@ -385,7 +419,7 @@ describe('FillMode (période et projection)', () => {
 
   it('médecins hors période listés avec suffixe, attribuables ; titulaire hors période présélectionné', async () => {
     render(<Harness list0={[...base, a('2027-01-12', 'J1', 'd5')]} />)
-    await userEvent.click(post('samedi 9 janvier', 'Poste 2 jour : vide'))
+    await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
     let panel = await screen.findByRole('dialog')
     let select = await within(panel).findByRole('combobox')
     await waitFor(() => expect(within(select).getByRole('option', { name: 'Arrivé · pas encore arrivé' })).toBeInTheDocument())
@@ -394,7 +428,7 @@ describe('FillMode (période et projection)', () => {
     expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-09', 'J2', 'd6')
 
     // Titulaire hors période (interne) : présélectionné ; externe hors période : « (hors période) ».
-    await userEvent.click(post('mardi 12 janvier', 'Poste 1 jour : Arrivé'))
+    await userEvent.click(post('mardi 12 janvier', 'Shift 1 jour : Arrivé'))
     panel = await screen.findByRole('dialog')
     select = await within(panel).findByRole('combobox')
     await waitFor(() => expect(select).toHaveValue('d5'))
@@ -402,7 +436,7 @@ describe('FillMode (période et projection)', () => {
 
   it('externe titulaire hors période : proposé et présélectionné', async () => {
     render(<Harness list0={[...base, a('2027-01-12', 'J1', 'x2')]} />)
-    await userEvent.click(post('mardi 12 janvier', 'Poste 1 jour : Invité'))
+    await userEvent.click(post('mardi 12 janvier', 'Shift 1 jour : Invité'))
     const select = await within(await screen.findByRole('dialog')).findByRole('combobox')
     await waitFor(() => expect(select).toHaveValue('x2'))
     expect(within(select).getByRole('option', { name: 'Invité (hors période)' })).toBeInTheDocument()
@@ -410,7 +444,7 @@ describe('FillMode (période et projection)', () => {
 
   it('la projection du titulaire s’affiche sous le menu', async () => {
     render(<Harness list0={base} />)
-    await userEvent.click(post('lundi 4 janvier', 'Poste 1 jour : Martin'))
+    await userEvent.click(post('lundi 4 janvier', 'Shift 1 jour : Martin'))
     const panel = await screen.findByRole('dialog')
     expect(await within(panel).findByText(/^Martin — pénibilité [\d,]+ → [\d,]+ \(groupe [\d,]+\)$/)).toBeInTheDocument()
   })
@@ -423,7 +457,7 @@ describe('Planning : corrections de la vue', () => {
     renderPage()
     await screen.findByRole('table')
     expect(planningApi.getAssignments).toHaveBeenCalledWith('2026-12-31', '2027-02-01')
-    expect(within(post('vendredi 1 janvier', 'Poste 1 jour : Leroy')).getByLabelText('Alerte à contrôler')).toBeInTheDocument()
+    expect(within(post('vendredi 1 janvier', 'Shift 1 jour : Leroy')).getByLabelText('Alerte à contrôler')).toBeInTheDocument()
   })
 
   it('glisser sur la barre des médecins colorés ne change pas de mois ; glisser sur la grille, oui', async () => {
@@ -444,13 +478,13 @@ describe('Planning : corrections de la vue', () => {
     auth.value = { doctor: null, isAdmin: false }
     const view = renderPage()
     await screen.findByRole('table')
-    expect(post('lundi 4 janvier', 'Poste 1 jour : Martin')).toHaveAttribute('data-highlighted', 'false')
+    expect(post('lundi 4 janvier', 'Shift 1 jour : Martin')).toHaveAttribute('data-highlighted', 'false')
     auth.value = { doctor: martin, isAdmin: false }
     view.rerender(
       <MemoryRouter>
         <PlanningPage />
       </MemoryRouter>,
     )
-    expect(post('lundi 4 janvier', 'Poste 1 jour : Martin')).toHaveAttribute('data-highlighted', 'true')
+    expect(post('lundi 4 janvier', 'Shift 1 jour : Martin')).toHaveAttribute('data-highlighted', 'true')
   })
 })

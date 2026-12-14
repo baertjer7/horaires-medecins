@@ -5,6 +5,8 @@ import { belgianHolidays, datesOfMonth, weekday } from '../../domain/calendar'
 import { colorVar, todayIso } from '../../domain/doctors'
 import { DEFAULT_SETTINGS } from '../../domain/types'
 import type { Assignment, Doctor, IsoDate, LeaveRequest, PostCode, Settings } from '../../domain/types'
+import { holidayName, monthNames, postName, useLang, useT, weekdayNames, weekdayShortNames } from '../../i18n'
+import type { MessageKey } from '../../i18n'
 
 export type EmptyPost = { date: IsoDate; post: PostCode }
 
@@ -24,26 +26,23 @@ export interface MonthGridProps {
   holidayOverrides?: Settings['holidayOverrides']
 }
 
-export const MONTH_NAMES = [
-  'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-  'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
-]
-export const WEEKDAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
-const WEEKDAYS_SHORT = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim']
+/** Noms français : repris par les écrans encore en français seulement (échanges, congés, gestion). */
+export const MONTH_NAMES = monthNames('fr')
+export const WEEKDAYS = weekdayNames('fr')
 
 export const POST_LABELS: Record<PostCode, string> = {
-  J1: 'Poste 1 jour',
-  N1: 'Poste 1 nuit',
-  J2: 'Poste 2 jour',
-  N2: 'Poste 2 nuit',
-  J3: '9 h',
+  J1: postName('J1', 'fr'),
+  N1: postName('N1', 'fr'),
+  J2: postName('J2', 'fr'),
+  N2: postName('N2', 'fr'),
+  J3: postName('J3', 'fr'),
 }
 
 /** Les 3 colonnes de la grille et leurs sous-cases. */
-const COLUMNS: { title: string; subtitle: string; posts: PostCode[] }[] = [
-  { title: 'Poste 1', subtitle: 'jour · nuit', posts: ['J1', 'N1'] },
-  { title: 'Poste 2', subtitle: 'jour · nuit', posts: ['J2', 'N2'] },
-  { title: '9 h', subtitle: 'jour', posts: ['J3'] },
+const COLUMNS: { title: MessageKey; subtitle: MessageKey; posts: PostCode[] }[] = [
+  { title: 'grid.shift1', subtitle: 'grid.dayNight', posts: ['J1', 'N1'] },
+  { title: 'grid.shift2', subtitle: 'grid.dayNight', posts: ['J2', 'N2'] },
+  { title: 'grid.xshift', subtitle: 'grid.day', posts: ['J3'] },
 ]
 
 const GRID_COLUMNS = 'grid grid-cols-[var(--grid-date-width)_minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)] gap-1'
@@ -106,13 +105,15 @@ interface PostButtonProps {
 }
 
 function PostButton({ date, post, assignment, doctor, highlighted, alert, dense, onPostClick }: PostButtonProps) {
+  const { lang } = useLang()
+  const t = useT()
   const name = assignment?.doctorId ? (doctor?.shortName ?? '?') : ''
   const style = highlighted && doctor ? ({ '--cell-color': colorVar(doctor.color), '--cell-ink': `var(--doctor-${doctor.color}-ink)` } as CSSProperties) : undefined
   const night = post.startsWith('N')
   return (
     <button
       type="button"
-      aria-label={`${POST_LABELS[post]} : ${name || 'vide'}`}
+      aria-label={t('grid.post', { post: postName(post, lang), name: name || t('grid.empty') })}
       data-highlighted={highlighted ? 'true' : 'false'}
       style={style}
       onClick={() => onPostClick?.(assignment ?? { date, post })}
@@ -126,7 +127,7 @@ function PostButton({ date, post, assignment, doctor, highlighted, alert, dense,
       {alert && (
         <span
           role="img"
-          aria-label="Alerte à contrôler"
+          aria-label={t('grid.alert')}
           className="absolute right-[3px] top-[3px] flex h-3 w-3 items-center justify-center rounded-full bg-[var(--color-alert)] text-[8px] font-bold leading-none text-white"
         >
           !
@@ -158,27 +159,33 @@ export default function MonthGrid({
   const alerted = useMemo(() => new Set(alerts.flatMap((a) => a.assignmentIds)), [alerts])
   const validLeaves = useMemo(() => leaves.filter((l) => l.status === 'valide'), [leaves])
   const today = todayIso()
+  const { lang } = useLang()
+  const t = useT()
+  const months = monthNames(lang)
+  const weekdays = weekdayNames(lang)
+  const weekdaysShort = weekdayShortNames(lang)
 
   return (
-    <div role="table" aria-label={`Planning de ${MONTH_NAMES[month - 1]} ${year}`} className="px-2 sm:px-4">
+    <div role="table" aria-label={t('grid.label', { month: months[month - 1], year })} className="px-2 sm:px-4">
       <div
         role="row"
         className={`${GRID_COLUMNS} sticky top-0 z-10 -mx-2 bg-[var(--color-bar)] px-2 py-2 [backdrop-filter:var(--blur-bar)] sm:-mx-4 sm:px-4`}
       >
         <span role="columnheader">
-          <span className="sr-only">Date</span>
+          <span className="sr-only">{t('common.date')}</span>
         </span>
         {COLUMNS.map((c) => (
           <span key={c.title} role="columnheader" className="flex flex-col items-center leading-tight">
-            <span className="text-[13px] font-semibold">{c.title}</span>
-            <span className="text-[10px] text-[var(--color-text-muted)]">{c.subtitle}</span>
+            <span className="text-[13px] font-semibold">{t(c.title)}</span>
+            <span className="text-[10px] text-[var(--color-text-muted)]">{t(c.subtitle)}</span>
           </span>
         ))}
       </div>
       <div role="rowgroup" className="flex flex-col gap-1 pb-2">
         {dates.map((date) => {
           const wd = weekday(date)
-          const holiday = holidays.get(date)
+          const holidayLabel = holidays.get(date)
+          const holiday = holidayLabel && holidayName(holidayLabel, lang)
           const kind: RowKind = holiday ? 'ferie' : wd >= 6 ? 'weekend' : 'semaine'
           const day = Number(date.slice(8))
           const isToday = date === today
@@ -189,7 +196,7 @@ export default function MonthGrid({
             <div
               key={date}
               role="row"
-              aria-label={`${WEEKDAYS[wd - 1]} ${day} ${MONTH_NAMES[month - 1]}`}
+              aria-label={`${weekdays[wd - 1]} ${day} ${months[month - 1]}`}
               aria-current={isToday ? 'date' : undefined}
               data-kind={kind}
               className={`${GRID_COLUMNS} -mx-1 rounded-[var(--radius-md)] px-1 py-0.5 ${ROW_BACKGROUND[kind]}`}
@@ -204,7 +211,7 @@ export default function MonthGrid({
                     holiday ? 'text-[var(--color-holiday-text)]' : 'text-[var(--color-text-muted)]'
                   }`}
                 >
-                  {WEEKDAYS_SHORT[wd - 1]}
+                  {weekdaysShort[wd - 1]}
                 </span>
                 <span
                   className={`mt-0.5 flex h-6 w-6 items-center justify-center rounded-full text-[15px] tabular-nums ${
@@ -244,7 +251,7 @@ export default function MonthGrid({
               {(holiday || onLeave.length > 0) && (
                 <p className="col-start-2 col-end-5 flex gap-2 truncate px-1 pb-0.5 text-[11px] leading-tight text-[var(--color-text-muted)]">
                   {holiday && <span className="text-[var(--color-holiday-text)]">{holiday}</span>}
-                  {onLeave.length > 0 && <span className="truncate">En congé : {onLeave.join(', ')}</span>}
+                  {onLeave.length > 0 && <span className="truncate">{t('grid.onLeave', { names: onLeave.join(', ') })}</span>}
                 </p>
               )}
             </div>

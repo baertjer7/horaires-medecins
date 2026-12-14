@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Doctor } from '../domain/types'
+import { I18nProvider } from '../i18n'
 import AppRoutes from '../routes'
 import { AuthProvider } from './AuthProvider'
 
@@ -67,6 +68,28 @@ describe('connexion', () => {
     await userEvent.type(screen.getByLabelText('Mot de passe'), 'faux')
     await userEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
     expect(await screen.findByText('E-mail ou mot de passe incorrect')).toBeInTheDocument()
+  })
+
+  it('« FR | NL » sur la page de connexion : passe en néerlandais, messages compris', async () => {
+    auth.signInWithPassword.mockResolvedValue({
+      error: { message: 'Invalid login credentials' },
+    })
+    render(
+      <I18nProvider>
+        <MemoryRouter initialEntries={['/connexion']}>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </MemoryRouter>
+      </I18nProvider>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Nederlands' }))
+    expect(screen.getByRole('heading', { name: 'Aanmelden' })).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('E-mailadres'), 'a@b.be')
+    await userEvent.type(screen.getByLabelText('Wachtwoord'), 'fout')
+    await userEvent.click(screen.getByRole('button', { name: 'Aanmelden' }))
+    expect(await screen.findByText('E-mailadres of wachtwoord onjuist')).toBeInTheDocument()
+    expect(localStorage.getItem('langue')).toBe('nl')
   })
 
   it('autre erreur → message générique', async () => {

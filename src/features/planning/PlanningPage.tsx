@@ -17,7 +17,9 @@ import { getMonth } from '../../lib/api/months'
 import type { MonthInfo } from '../../lib/api/months'
 import { getAssignments } from '../../lib/api/planning'
 import { getSettings } from '../../lib/api/settings'
-import MonthGrid, { MONTH_NAMES } from './MonthGrid'
+import { monthNames, useLang, useT } from '../../i18n'
+import type { MessageKey } from '../../i18n'
+import MonthGrid from './MonthGrid'
 import type { EmptyPost } from './MonthGrid'
 
 interface YearMonth {
@@ -65,10 +67,10 @@ function monthFromParam(param: string | null): YearMonth {
   return m ? { year: Number(m[1]), month: Number(m[2]) } : currentMonth()
 }
 
-function statusLabel(info: MonthInfo): string {
-  if (info.status === 'preparation') return 'En préparation'
-  if (info.status === 'publie') return 'Publié'
-  return info.correctedAfterClose ? 'Corrigé après clôture' : 'Clôturé'
+function statusKey(info: MonthInfo): MessageKey {
+  if (info.status === 'preparation') return 'month.preparation'
+  if (info.status === 'publie') return 'month.published'
+  return info.correctedAfterClose ? 'month.correctedAfterClose' : 'month.closed'
 }
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -106,9 +108,10 @@ function HighlightBar({
   onRemove(id: string): void
   onClear(): void
 }) {
+  const t = useT()
   return (
     <section
-      aria-label="Médecins colorés"
+      aria-label={t('planning.highlighted')}
       className="fixed inset-x-3 bottom-[calc(var(--nav-height)+var(--space-2))] z-20 flex items-center gap-2 rounded-full bg-[var(--color-bar)] py-1.5 pl-2 pr-1.5 shadow-[var(--shadow-soft)] [backdrop-filter:var(--blur-bar)] lg:bottom-[var(--space-4)] lg:left-[calc(var(--sidebar-width)+var(--space-4))] lg:right-[var(--space-4)] lg:mx-auto lg:max-w-2xl"
     >
       <ul className="flex min-w-0 flex-1 gap-1 overflow-x-auto pr-3 [mask-image:linear-gradient(to_right,#000_calc(100%-16px),transparent)] [scrollbar-width:none]">
@@ -116,7 +119,7 @@ function HighlightBar({
           <li key={d.id} className="shrink-0">
             <button
               type="button"
-              title={`Retirer ${d.shortName}`}
+              title={t('planning.removeHighlight', { name: d.shortName })}
               onClick={() => onRemove(d.id)}
               className="flex items-center gap-1.5 rounded-full px-2 py-1 text-[13px] active:opacity-60"
             >
@@ -135,7 +138,7 @@ function HighlightBar({
         onClick={onClear}
         className="shrink-0 rounded-full px-3 py-1 text-[13px] font-medium text-[var(--color-accent)] active:opacity-60"
       >
-        Tout effacer
+        {t('planning.clearHighlights')}
       </button>
     </section>
   )
@@ -143,13 +146,15 @@ function HighlightBar({
 
 export default function PlanningPage() {
   const { doctor: me, isAdmin } = useAuth()
+  const { lang } = useLang()
+  const t = useT()
   const [searchParams] = useSearchParams()
   const monthParam = searchParams.get('mois')
   const [ym, setYm] = useState<YearMonth>(() => monthFromParam(monthParam))
   const [doctors, setDoctors] = useState<Doctor[]>([])
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [data, setData] = useState<MonthData | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<MessageKey | null>(null)
   const [highlighted, setHighlighted] = useState<Set<string>>(() => new Set(me ? [me.id] : []))
   const [editing, setEditing] = useState(false)
   /** Dernier de ses propres postes touché, s'il peut s'échanger : propose « Échanger / Céder ». */
@@ -175,7 +180,7 @@ export default function PlanningPage() {
     let active = true
     listDoctors()
       .then((list) => active && setDoctors(list))
-      .catch(() => active && setError('Impossible de charger le planning. Réessayez.'))
+      .catch(() => active && setError('planning.loadError'))
     // Réglages indisponibles : les valeurs par défaut suffisent pour afficher la grille.
     getSettings()
       .then((s) => active && setSettings(s))
@@ -210,7 +215,7 @@ export default function PlanningPage() {
         listDismissedSignatures(from, to).catch(() => EMPTY_MONTH_EXTRAS.dismissed),
       ])
       if (active) setData({ key, info, assignments, leaves, desiderata, dismissed })
-    })().catch(() => active && setError('Impossible de charger le planning. Réessayez.'))
+    })().catch(() => active && setError('planning.loadError'))
     return () => {
       active = false
     }
@@ -304,13 +309,13 @@ export default function PlanningPage() {
               isEditing ? 'font-semibold' : ''
             }`}
           >
-            {isEditing ? 'Terminé' : 'Modifier'}
+            {isEditing ? t('planning.done') : t('planning.edit')}
           </button>
         )}
         {current && assignments !== null && current.info.status !== 'preparation' && (
           <Link
             to={`/imprimer/${ym.year}/${ym.month}`}
-            aria-label="Imprimer ou partager ce mois"
+            aria-label={t('planning.print')}
             className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-accent)] hover:bg-[var(--color-surface)] active:opacity-60"
           >
             <ShareIcon />
@@ -320,24 +325,24 @@ export default function PlanningPage() {
       <header className="flex items-end justify-between gap-2 px-4 pb-2">
         <div className="min-w-0">
           <h1 className="text-[28px] font-bold leading-tight tracking-tight">
-            {capitalize(MONTH_NAMES[ym.month - 1])} {ym.year}
+            {capitalize(monthNames(lang)[ym.month - 1])} {ym.year}
           </h1>
-          <p className="h-5 text-[13px] text-[var(--color-text-muted)]">{current ? statusLabel(current.info) : ''}</p>
+          <p className="h-5 text-[13px] text-[var(--color-text-muted)]">{current ? t(statusKey(current.info)) : ''}</p>
         </div>
-        <nav aria-label="Changer de mois" className="flex items-center gap-1 pb-1">
+        <nav aria-label={t('planning.changeMonth')} className="flex items-center gap-1 pb-1">
           {!isCurrentMonth && (
             <button
               type="button"
               onClick={() => setYm(currentMonth())}
               className="rounded-full px-3 py-1.5 text-[13px] font-medium text-[var(--color-accent)] hover:bg-[var(--color-surface)] active:opacity-60"
             >
-              Aujourd’hui
+              {t('planning.today')}
             </button>
           )}
-          <button type="button" aria-label="Mois précédent" className={chevronClass} onClick={() => setYm((v) => shift(v, -1))}>
+          <button type="button" aria-label={t('planning.previousMonth')} className={chevronClass} onClick={() => setYm((v) => shift(v, -1))}>
             <Chevron direction="left" />
           </button>
-          <button type="button" aria-label="Mois suivant" className={chevronClass} onClick={() => setYm((v) => shift(v, 1))}>
+          <button type="button" aria-label={t('planning.nextMonth')} className={chevronClass} onClick={() => setYm((v) => shift(v, 1))}>
             <Chevron direction="right" />
           </button>
         </nav>
@@ -346,13 +351,13 @@ export default function PlanningPage() {
       {/* Glisser pour changer de mois : seulement sur la grille, pas sur les barres flottantes. */}
       <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         {error ? (
-          <p className="px-4 py-12 text-center text-[var(--color-danger)]">{error}</p>
+          <p className="px-4 py-12 text-center text-[var(--color-danger)]">{t(error)}</p>
         ) : !current ? (
-          <p className="px-4 py-12 text-center text-[var(--color-text-muted)]">Chargement…</p>
+          <p className="px-4 py-12 text-center text-[var(--color-text-muted)]">{t('common.loading')}</p>
         ) : assignments === null ? (
           <div className="mx-4 mt-6 rounded-[var(--radius-lg)] bg-[var(--color-surface)] px-6 py-12 text-center">
-            <p className="text-[17px] font-semibold">Ce mois n’est pas encore publié</p>
-            <p className="mt-1 text-[13px] text-[var(--color-text-muted)]">Il sera visible dès sa publication.</p>
+            <p className="text-[17px] font-semibold">{t('planning.notPublished')}</p>
+            <p className="mt-1 text-[13px] text-[var(--color-text-muted)]">{t('planning.visibleWhenPublished')}</p>
           </div>
         ) : isEditing ? (
           <FillMode
@@ -395,7 +400,7 @@ export default function PlanningPage() {
         >
           {requestSent ? (
             <p role="status" className="rounded-full bg-[var(--color-bar)] px-4 py-2 text-[13px] shadow-[var(--shadow-soft)] [backdrop-filter:var(--blur-bar)]">
-              Demande envoyée
+              {t('planning.requestSent')}
             </p>
           ) : (
             exchangeable && (
@@ -404,9 +409,9 @@ export default function PlanningPage() {
                 onClick={() => setRequesting(exchangeable)}
                 className="flex items-center gap-2 rounded-full bg-[var(--color-accent)] py-2 pl-4 pr-3 text-[13px] font-medium text-white shadow-[var(--shadow-soft)] active:opacity-80"
               >
-                <span>Échanger / Céder</span>
+                <span>{t('planning.exchange')}</span>
                 <span aria-hidden="true" className="font-normal opacity-80">
-                  {postLabel(exchangeable)}
+                  {postLabel(exchangeable, lang)}
                 </span>
               </button>
             )

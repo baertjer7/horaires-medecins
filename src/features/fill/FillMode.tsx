@@ -8,7 +8,9 @@ import { monthHasConcludedExchanges } from '../../lib/api/exchanges'
 import { setMonthStatus } from '../../lib/api/months'
 import type { MonthInfo, MonthStatus } from '../../lib/api/months'
 import { getAssignments, setAssignment } from '../../lib/api/planning'
-import MonthGrid, { MONTH_NAMES, WEEKDAYS } from '../planning/MonthGrid'
+import { holidayName, monthNames, useLang, useT, weekdayNames } from '../../i18n'
+import type { Lang, MessageKey } from '../../i18n'
+import MonthGrid from '../planning/MonthGrid'
 import type { EmptyPost } from '../planning/MonthGrid'
 import CandidatePanel from './CandidatePanel'
 
@@ -55,8 +57,8 @@ const pillClass =
 const primaryPill = `${pillClass} bg-[var(--color-accent)] text-white`
 const secondaryPill = `${pillClass} bg-[var(--color-surface)] text-[var(--color-accent)]`
 
-function shortDate(date: IsoDate): string {
-  return `${WEEKDAYS[weekday(date) - 1]} ${Number(date.slice(8))} ${MONTH_NAMES[Number(date.slice(5, 7)) - 1]}`
+function shortDate(date: IsoDate, lang: Lang): string {
+  return `${weekdayNames(lang)[weekday(date) - 1]} ${Number(date.slice(8))} ${monthNames(lang)[Number(date.slice(5, 7)) - 1]}`
 }
 
 /** Mode « Modifier » de l'écran Planning : grille, suggestions, cycle de vie du mois. */
@@ -78,7 +80,9 @@ export default function FillMode({
   const [selected, setSelected] = useState<EmptyPost | null>(null)
   const [confirmClose, setConfirmClose] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<MessageKey | null>(null)
+  const { lang } = useLang()
+  const t = useT()
   /** Un échange conclu touche ce mois : il ne peut plus repasser en préparation. `null` : inconnu. */
   const [hasExchanges, setHasExchanges] = useState<boolean | null>(null)
 
@@ -90,7 +94,7 @@ export default function FillMode({
     let active = true
     Promise.all([getAssignments(...yearRange(year)), getAssignments(...yearRange(year - 1))])
       .then(([current, last]) => active && setYearData({ current, last }))
-      .catch(() => active && setError('Impossible de charger les statistiques de l’année. Réessayez.'))
+      .catch(() => active && setError('fill.yearLoadError'))
     return () => {
       active = false
     }
@@ -193,7 +197,7 @@ export default function FillMode({
       onAssignmentsChange((list) =>
         holderOf(list, date, post) === doctorId ? withHolder(list, date, post, previous) : list,
       )
-      setError('L’attribution n’a pas pu être enregistrée. Réessayez.')
+      setError('fill.saveError')
     })
   }
 
@@ -209,7 +213,7 @@ export default function FillMode({
         closedAt: status === 'cloture' ? new Date().toISOString() : null,
       })
     } catch {
-      setError('Le statut du mois n’a pas pu être modifié. Réessayez.')
+      setError('fill.statusError')
     } finally {
       setBusy(false)
     }
@@ -224,13 +228,13 @@ export default function FillMode({
           <div className="flex flex-wrap gap-2">
             {info.status === 'preparation' && (
               <button type="button" disabled={busy} className={primaryPill} onClick={() => void changeStatus('publie')}>
-                Publier le mois
+                {t('fill.publish')}
               </button>
             )}
             {info.status === 'publie' && (
               <>
                 <button type="button" disabled={busy} className={primaryPill} onClick={() => setConfirmClose(true)}>
-                  Clôturer le mois
+                  {t('fill.close')}
                 </button>
                 <button
                   type="button"
@@ -239,14 +243,14 @@ export default function FillMode({
                   className={secondaryPill}
                   onClick={() => void changeStatus('preparation')}
                 >
-                  Repasser en préparation
+                  {t('fill.backToPreparation')}
                 </button>
               </>
             )}
           </div>
           {info.status === 'publie' && hasExchanges && (
             <p id="garde-preparation" className="text-[13px] text-[var(--color-text-muted)]">
-              Des échanges ont été conclus sur ce mois : annulez-les d’abord (Échanges › Historique).
+              {t('fill.exchangesBlock')}
             </p>
           )}
 
@@ -257,14 +261,14 @@ export default function FillMode({
               className="flex flex-col gap-3 rounded-[var(--radius-md)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-soft)]"
             >
               <p id="confirm-cloture" className="text-[15px]">
-                Le mois sera figé : lecture seule pour tous, plus d’échanges. Un admin pourra encore le corriger.
+                {t('fill.closeConfirm')}
               </p>
               <div className="flex gap-2">
                 <button type="button" disabled={busy} className={primaryPill} onClick={() => void changeStatus('cloture')}>
-                  Clôturer
+                  {t('fill.closeConfirmButton')}
                 </button>
                 <button type="button" className={secondaryPill} onClick={() => setConfirmClose(false)}>
-                  Annuler
+                  {t('common.cancel')}
                 </button>
               </div>
             </div>
@@ -272,7 +276,7 @@ export default function FillMode({
 
           {error && (
             <p role="alert" className="text-[13px] text-[var(--color-danger)]">
-              {error}
+              {t(error)}
             </p>
           )}
 
@@ -281,12 +285,12 @@ export default function FillMode({
               <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-90">
                 ›
               </span>{' '}
-              Fériés à venir
+              {t('fill.upcomingHolidays')}
             </summary>
             {holidays === null ? (
-              <p className="py-2 text-[13px] text-[var(--color-text-muted)]">Chargement…</p>
+              <p className="py-2 text-[13px] text-[var(--color-text-muted)]">{t('common.loading')}</p>
             ) : holidays.length === 0 ? (
-              <p className="py-2 text-[13px] text-[var(--color-text-muted)]">Aucun férié dans les trois prochains mois.</p>
+              <p className="py-2 text-[13px] text-[var(--color-text-muted)]">{t('fill.noHolidays')}</p>
             ) : (
               <ul className="mt-2 flex flex-col divide-y divide-[var(--color-separator)]">
                 {holidays.map((h) => {
@@ -294,15 +298,21 @@ export default function FillMode({
                   return (
                     <li key={h.date} className="py-2 text-[13px]">
                       <p className="font-medium">
-                        {h.label} <span className="font-normal text-[var(--color-text-muted)]">· {shortDate(h.date)}</span>
+                        {holidayName(h.label, lang)}{' '}
+                        <span className="font-normal text-[var(--color-text-muted)]">· {shortDate(h.date, lang)}</span>
                       </p>
                       <p className="text-[var(--color-text-muted)]">
-                        L’an dernier :{' '}
-                        {h.lastYearDoctorIds.length > 0 ? h.lastYearDoctorIds.map(name).join(', ') : 'personne'}
+                        {t('fill.lastYear', {
+                          names:
+                            h.lastYearDoctorIds.length > 0 ? h.lastYearDoctorIds.map(name).join(', ') : t('fill.nobody'),
+                        })}
                       </p>
                       {h.suggestedDoctorId && (
                         <p>
-                          Suggestion : {name(h.suggestedDoctorId)} ({count} férié{count > 1 ? 's' : ''} cette année)
+                          {t('fill.suggestion', {
+                            name: name(h.suggestedDoctorId),
+                            count: t(count > 1 ? 'fill.holidaysThisYear.other' : 'fill.holidaysThisYear.one', { n: count }),
+                          })}
                         </p>
                       )}
                     </li>

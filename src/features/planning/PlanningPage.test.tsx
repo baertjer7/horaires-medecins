@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Assignment, Doctor } from '../../domain/types'
 import { DEFAULT_SETTINGS } from '../../domain/types'
+import { I18nProvider } from '../../i18n'
 import PlanningPage from './PlanningPage'
 
 const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn(), setAssignment: vi.fn() }))
@@ -96,8 +97,32 @@ describe('PlanningPage', () => {
     alertsApi.listDismissedSignatures.mockResolvedValue(new Set(['double_jour|d0|2027-03-02|p1,p2']))
     renderPage('/planning?mois=2027-03')
     expect(await screen.findByRole('heading', { name: 'Mars 2027' })).toBeInTheDocument()
-    await screen.findByRole('button', { name: 'Poste 2 jour : Martin' })
+    await screen.findByRole('button', { name: 'Shift 2 jour : Martin' })
     expect(screen.queryByLabelText('Alerte à contrôler')).toBeNull()
+  })
+
+  it('en néerlandais : maand, status, kolommen, dagen en shiften', async () => {
+    localStorage.setItem('langue', 'nl')
+    auth.value = { doctor: martin, isAdmin: true }
+    render(
+      <I18nProvider>
+        <MemoryRouter initialEntries={['/planning']}>
+          <PlanningPage />
+        </MemoryRouter>
+      </I18nProvider>,
+    )
+    expect(await screen.findByRole('heading', { name: 'Januari 2027' })).toBeInTheDocument()
+    expect(screen.getByText('Gepubliceerd')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Bewerken' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Vorige maand' })).toBeInTheDocument()
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
+    expect(headers).toEqual(['Datum', 'Shift 1dag · nacht', 'Shift 2dag · nacht', 'X-shiftdag'])
+    expect(post('maandag 4 januari', 'Dagshift 1: Martin')).toBeInTheDocument()
+    expect(post('maandag 4 januari', 'Nachtshift 1: Bernard')).toBeInTheDocument()
+    expect(post('dinsdag 5 januari', 'X-shift: Martin')).toBeInTheDocument()
+    expect(post('woensdag 6 januari', 'Dagshift 2: leeg')).toBeInTheDocument()
+    expect(within(row('maandag 4 januari')).getByText('ma')).toBeInTheDocument()
+    expect(within(row('vrijdag 1 januari')).getByText('Nieuwjaar')).toBeInTheDocument()
   })
 
   it('une ligne par jour, 3 colonnes, sous-cases jour/nuit, noms de famille', async () => {
@@ -108,9 +133,9 @@ describe('PlanningPage', () => {
 
     const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
     expect(headers.slice(1)).toEqual([
-      expect.stringContaining('Poste 1'),
-      expect.stringContaining('Poste 2'),
-      expect.stringContaining('9 h'),
+      expect.stringContaining('Shift 1'),
+      expect.stringContaining('Shift 2'),
+      expect.stringContaining('X-shift'),
     ])
     // 31 jours + la ligne d'en-tête
     expect(screen.getAllByRole('row')).toHaveLength(32)
@@ -121,22 +146,22 @@ describe('PlanningPage', () => {
     expect(within(cells[1]).getAllByRole('button')).toHaveLength(2)
     expect(within(cells[2]).getAllByRole('button')).toHaveLength(1)
 
-    expect(within(cells[0]).getByRole('button', { name: 'Poste 1 jour : Martin' })).toHaveTextContent('Martin')
-    expect(within(cells[0]).getByRole('button', { name: 'Poste 1 nuit : Bernard' })).toHaveTextContent('Bernard')
-    expect(within(cells[1]).getByRole('button', { name: 'Poste 2 jour : Leroy' })).toBeInTheDocument()
-    expect(within(cells[1]).getByRole('button', { name: 'Poste 2 nuit : vide' })).toBeInTheDocument()
-    expect(within(cells[2]).getByRole('button', { name: '9 h : vide' })).toBeInTheDocument()
+    expect(within(cells[0]).getByRole('button', { name: 'Shift 1 jour : Martin' })).toHaveTextContent('Martin')
+    expect(within(cells[0]).getByRole('button', { name: 'Shift 1 nuit : Bernard' })).toHaveTextContent('Bernard')
+    expect(within(cells[1]).getByRole('button', { name: 'Shift 2 jour : Leroy' })).toBeInTheDocument()
+    expect(within(cells[1]).getByRole('button', { name: 'Shift 2 nuit : vide' })).toBeInTheDocument()
+    expect(within(cells[2]).getByRole('button', { name: 'X-shift : vide' })).toBeInTheDocument()
   })
 
   it('à l’ouverture, les cases du médecin connecté portent sa couleur', async () => {
     renderPage()
     await screen.findByRole('heading', { name: 'Janvier 2027' })
-    const mine = post('lundi 4 janvier', 'Poste 1 jour : Martin')
+    const mine = post('lundi 4 janvier', 'Shift 1 jour : Martin')
     expect(mine).toHaveAttribute('data-highlighted', 'true')
     expect(mine.style.getPropertyValue('--cell-color')).toBe('var(--doctor-4)')
-    expect(post('mardi 5 janvier', '9 h : Martin')).toHaveAttribute('data-highlighted', 'true')
-    expect(post('lundi 4 janvier', 'Poste 1 nuit : Bernard')).toHaveAttribute('data-highlighted', 'false')
-    expect(post('lundi 4 janvier', 'Poste 2 jour : Leroy')).toHaveAttribute('data-highlighted', 'false')
+    expect(post('mardi 5 janvier', 'X-shift : Martin')).toHaveAttribute('data-highlighted', 'true')
+    expect(post('lundi 4 janvier', 'Shift 1 nuit : Bernard')).toHaveAttribute('data-highlighted', 'false')
+    expect(post('lundi 4 janvier', 'Shift 2 jour : Leroy')).toHaveAttribute('data-highlighted', 'false')
 
     const bar = screen.getByRole('region', { name: 'Médecins colorés' })
     expect(within(bar).getByText('Martin')).toBeInTheDocument()
@@ -146,30 +171,30 @@ describe('PlanningPage', () => {
     renderPage()
     await screen.findByRole('heading', { name: 'Janvier 2027' })
 
-    await userEvent.click(post('lundi 4 janvier', 'Poste 1 nuit : Bernard'))
-    for (const b of [post('lundi 4 janvier', 'Poste 1 nuit : Bernard'), post('mardi 5 janvier', 'Poste 1 jour : Bernard')]) {
+    await userEvent.click(post('lundi 4 janvier', 'Shift 1 nuit : Bernard'))
+    for (const b of [post('lundi 4 janvier', 'Shift 1 nuit : Bernard'), post('mardi 5 janvier', 'Shift 1 jour : Bernard')]) {
       expect(b).toHaveAttribute('data-highlighted', 'true')
       expect(b.style.getPropertyValue('--cell-color')).toBe('var(--doctor-2)')
     }
-    expect(post('lundi 4 janvier', 'Poste 1 jour : Martin')).toHaveAttribute('data-highlighted', 'true')
-    expect(post('lundi 4 janvier', 'Poste 2 jour : Leroy')).toHaveAttribute('data-highlighted', 'false')
+    expect(post('lundi 4 janvier', 'Shift 1 jour : Martin')).toHaveAttribute('data-highlighted', 'true')
+    expect(post('lundi 4 janvier', 'Shift 2 jour : Leroy')).toHaveAttribute('data-highlighted', 'false')
     const bar = screen.getByRole('region', { name: 'Médecins colorés' })
     expect(within(bar).getByText('Bernard')).toBeInTheDocument()
 
-    await userEvent.click(post('mardi 5 janvier', 'Poste 1 jour : Bernard'))
-    expect(post('lundi 4 janvier', 'Poste 1 nuit : Bernard')).toHaveAttribute('data-highlighted', 'false')
-    expect(post('mardi 5 janvier', 'Poste 1 jour : Bernard')).toHaveAttribute('data-highlighted', 'false')
-    expect(post('lundi 4 janvier', 'Poste 1 jour : Martin')).toHaveAttribute('data-highlighted', 'true')
+    await userEvent.click(post('mardi 5 janvier', 'Shift 1 jour : Bernard'))
+    expect(post('lundi 4 janvier', 'Shift 1 nuit : Bernard')).toHaveAttribute('data-highlighted', 'false')
+    expect(post('mardi 5 janvier', 'Shift 1 jour : Bernard')).toHaveAttribute('data-highlighted', 'false')
+    expect(post('lundi 4 janvier', 'Shift 1 jour : Martin')).toHaveAttribute('data-highlighted', 'true')
     expect(within(bar).queryByText('Bernard')).not.toBeInTheDocument()
   })
 
   it('« Tout effacer » retire toutes les couleurs', async () => {
     renderPage()
     await screen.findByRole('heading', { name: 'Janvier 2027' })
-    await userEvent.click(post('lundi 4 janvier', 'Poste 2 jour : Leroy'))
+    await userEvent.click(post('lundi 4 janvier', 'Shift 2 jour : Leroy'))
     await userEvent.click(screen.getByRole('button', { name: 'Tout effacer' }))
-    expect(post('lundi 4 janvier', 'Poste 1 jour : Martin')).toHaveAttribute('data-highlighted', 'false')
-    expect(post('lundi 4 janvier', 'Poste 2 jour : Leroy')).toHaveAttribute('data-highlighted', 'false')
+    expect(post('lundi 4 janvier', 'Shift 1 jour : Martin')).toHaveAttribute('data-highlighted', 'false')
+    expect(post('lundi 4 janvier', 'Shift 2 jour : Leroy')).toHaveAttribute('data-highlighted', 'false')
     expect(screen.queryByRole('region', { name: 'Médecins colorés' })).not.toBeInTheDocument()
   })
 
@@ -182,10 +207,10 @@ describe('PlanningPage', () => {
     ])
     renderPage()
     await screen.findByRole('heading', { name: 'Janvier 2027' })
-    expect(within(post('jeudi 7 janvier', 'Poste 1 jour : Bernard')).getByLabelText('Alerte à contrôler')).toBeInTheDocument()
-    expect(within(post('jeudi 7 janvier', 'Poste 2 jour : Bernard')).getByLabelText('Alerte à contrôler')).toBeInTheDocument()
-    expect(within(post('lundi 4 janvier', 'Poste 2 jour : Leroy')).queryByLabelText('Alerte à contrôler')).toBeNull()
-    expect(within(post('lundi 4 janvier', 'Poste 1 jour : Martin')).queryByLabelText('Alerte à contrôler')).toBeNull()
+    expect(within(post('jeudi 7 janvier', 'Shift 1 jour : Bernard')).getByLabelText('Alerte à contrôler')).toBeInTheDocument()
+    expect(within(post('jeudi 7 janvier', 'Shift 2 jour : Bernard')).getByLabelText('Alerte à contrôler')).toBeInTheDocument()
+    expect(within(post('lundi 4 janvier', 'Shift 2 jour : Leroy')).queryByLabelText('Alerte à contrôler')).toBeNull()
+    expect(within(post('lundi 4 janvier', 'Shift 1 jour : Martin')).queryByLabelText('Alerte à contrôler')).toBeNull()
   })
 
   it('un utilisateur sur un mois en préparation voit « Ce mois n’est pas encore publié »', async () => {
@@ -248,9 +273,9 @@ describe('MonthGrid', () => {
     render(
       <MonthGrid year={2027} month={1} assignments={assignments} doctors={[martin, bernard, leroy]} onPostClick={onPostClick} />,
     )
-    await userEvent.click(post('lundi 4 janvier', 'Poste 1 jour : Martin'))
+    await userEvent.click(post('lundi 4 janvier', 'Shift 1 jour : Martin'))
     expect(onPostClick).toHaveBeenLastCalledWith(assignments[0])
-    await userEvent.click(post('lundi 4 janvier', '9 h : vide'))
+    await userEvent.click(post('lundi 4 janvier', 'X-shift : vide'))
     expect(onPostClick).toHaveBeenLastCalledWith({ date: '2027-01-04', post: 'J3' })
   })
 })

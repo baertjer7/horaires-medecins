@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Candidate } from '../../domain/suggest'
-import { gapLabel, optionLabel } from './CandidatePanel'
+import { gapLabel, optionLabel, postTitle } from './CandidatePanel'
 
 const cand = (over: Partial<Candidate>): Candidate => ({
   doctorId: 'd', indicator: 'pctNight', before: 10, after: 20, group: 18,
@@ -30,5 +30,18 @@ describe('optionLabel', () => {
     expect(optionLabel('Dupont', cand({ onLeave: true, hasDesiderata: true, alreadyThatDay: true })))
       .toBe('Dupont (−8 pts nuits) · congé · desiderata · déjà ce jour')
     expect(optionLabel('Dupont', cand({ before: null, lastYearSameHoliday: true }))).toBe('Dupont · férié l’an dernier')
+  })
+})
+
+describe('en néerlandais', () => {
+  it('achterstand, zwaarte en markeringen', () => {
+    expect(gapLabel(cand({}), 'nl')).toBe('−8 ptn nachten')
+    expect(gapLabel(cand({ before: 18 }), 'nl')).toBe('0 pt nachten')
+    expect(gapLabel(cand({ indicator: 'penibilite', before: 1.03, group: 1.15 }), 'nl')).toBe('−0,12 zwaarte')
+    expect(optionLabel('Dupont', cand({ onLeave: true, alreadyThatDay: true }), 'nl')).toBe(
+      'Dupont (−8 ptn nachten) · verlof · al die dag',
+    )
+    expect(postTitle('2027-01-09', 'J3', 'nl')).toBe('zaterdag 9 januari — X-shift')
+    expect(postTitle('2027-01-09', 'J2', 'fr')).toBe('samedi 9 janvier — Shift 2 jour')
   })
 })
