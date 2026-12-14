@@ -152,3 +152,10 @@ export async function markDeparted(id: string, endDate: string): Promise<void> {
   const { error } = await supabase.from('doctors').update({ end_date: endDate }).eq('id', id)
   if (error) throw new Error(GENERIC_ERROR)
 }
+
+/** Médecins avec l'identifiant de leur compte (auteur d'une ligne du journal). Admins : lecture du journal. */
+export async function listDoctorsWithAccount(): Promise<(Doctor & { userId: string | null })[]> {
+  const { data, error } = await supabase.from('doctors').select(`${COLUMNS}, user_id`).order('short_name')
+  if (error) throw error
+  return (data as DoctorRow[]).map((r) => ({ ...toDoctor(r), userId: r.user_id ?? null }))
+}
