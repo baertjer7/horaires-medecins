@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { ADMIN_ONLY, rejectionStatus, SELF_FORBIDDEN, selfActionError, validateRequest } from './logic'
+import {
+  ADMIN_ONLY,
+  deleteDoctorError,
+  HAS_HISTORY,
+  rejectionStatus,
+  SELF_FORBIDDEN,
+  selfActionError,
+  validateRequest,
+} from './logic'
 
 const create = {
   action: 'create',
@@ -63,8 +71,17 @@ describe('validateRequest', () => {
     expect(validateRequest({ action: 'reset_password', doctorId: 'd1', tempPassword: 'abc' }).ok).toBe(false)
   })
 
+  it('delete_doctor : exige un médecin', () => {
+    expect(validateRequest({ action: 'delete_doctor', doctorId: 'd1' })).toEqual({
+      ok: true,
+      req: { action: 'delete_doctor', doctorId: 'd1' },
+    })
+    expect(validateRequest({ action: 'delete_doctor' })).toEqual({ ok: false, error: 'Médecin manquant' })
+    expect(validateRequest({ action: 'delete_doctor', doctorId: '  ' }).ok).toBe(false)
+  })
+
   it('action inconnue ou corps invalide → accès réservé aux admins', () => {
-    expect(validateRequest({ action: 'delete_doctor', doctorId: 'd1' })).toEqual({ ok: false, error: ADMIN_ONLY })
+    expect(validateRequest({ action: 'drop_database', doctorId: 'd1' })).toEqual({ ok: false, error: ADMIN_ONLY })
     expect(validateRequest(null)).toEqual({ ok: false, error: ADMIN_ONLY })
     expect(ADMIN_ONLY).toBe('Accès réservé aux admins')
   })
@@ -87,5 +104,22 @@ describe('selfActionError', () => {
 
   it('les autres actions ne sont pas concernées', () => {
     expect(selfActionError({ action: 'reset_password', doctorId: 'd0', tempPassword: 'Abcdefgh' }, 'd0')).toBeNull()
+  })
+})
+
+describe('suppression définitive', () => {
+  it('un admin ne peut pas se supprimer lui-même', () => {
+    const req = { action: 'delete_doctor' as const, doctorId: 'd0' }
+    expect(selfActionError(req, 'd0')).toBe(SELF_FORBIDDEN)
+    expect(selfActionError(req, 'd1')).toBeNull()
+  })
+
+  it('les erreurs de la fonction SQL deviennent des messages français', () => {
+    expect(deleteDoctorError('historique')).toEqual({ status: 409, error: HAS_HISTORY })
+    expect(HAS_HISTORY).toBe('Ce médecin a un historique : utilisez « Marquer comme parti » ou « Supprimer le login ».')
+    expect(deleteDoctorError('soi_meme')).toEqual({ status: 403, error: SELF_FORBIDDEN })
+    expect(deleteDoctorError('inconnu').status).toBe(404)
+    expect(deleteDoctorError('Réservé aux admins')).toEqual({ status: 403, error: ADMIN_ONLY })
+    expect(deleteDoctorError('boom').status).toBe(500)
   })
 })

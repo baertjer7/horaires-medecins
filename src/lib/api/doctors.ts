@@ -120,6 +120,11 @@ export async function removeLogin(doctorId: string, endDate: string): Promise<vo
   await invokeAdminUsers({ action: 'remove_login', doctorId, endDate })
 }
 
+/** Supprime définitivement un médecin sans historique (et son login) ; refusé sinon. */
+export async function deleteDoctor(doctorId: string): Promise<void> {
+  await invokeAdminUsers({ action: 'delete_doctor', doctorId })
+}
+
 export async function resetPassword(doctorId: string, tempPassword: string): Promise<void> {
   await invokeAdminUsers({ action: 'reset_password', doctorId, tempPassword })
 }

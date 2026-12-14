@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   listDoctorsForAdmin: vi.fn(),
   createDoctor: vi.fn(),
   createExternal: vi.fn(),
+  deleteDoctor: vi.fn(),
   removeLogin: vi.fn(),
   resetPassword: vi.fn(),
   updateDoctor: vi.fn(),
@@ -61,6 +62,7 @@ beforeEach(() => {
   api.resetPassword.mockResolvedValue(undefined)
   api.createExternal.mockResolvedValue('d8')
   api.markDeparted.mockResolvedValue(undefined)
+  api.deleteDoctor.mockResolvedValue(undefined)
 })
 
 async function openDoctor(name: string) {
@@ -170,5 +172,46 @@ describe('DoctorsPage', () => {
     await userEvent.type(date, '2027-02-28')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Confirmer le départ' }))
     await waitFor(() => expect(api.markDeparted).toHaveBeenCalledWith('d2', '2027-02-28'))
+  })
+
+  it('« Supprimer définitivement » : confirmation, puis appel et rechargement de la liste', async () => {
+    renderPage()
+    const row = await openDoctor('Jeanne Martin')
+    await userEvent.click(within(row).getByRole('button', { name: 'Supprimer définitivement' }))
+    expect(api.deleteDoctor).not.toHaveBeenCalled()
+    const dialog = within(row).getByRole('alertdialog')
+    expect(within(dialog).getByText('Supprimer définitivement Jeanne Martin ? Cette action est irréversible.')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Confirmer la suppression définitive' }))
+    await waitFor(() => expect(api.deleteDoctor).toHaveBeenCalledWith('d1'))
+    await waitFor(() => expect(api.listDoctorsForAdmin).toHaveBeenCalledTimes(2))
+  })
+
+  it('annuler la confirmation n’appelle rien ; disponible aussi pour un extérieur ou un parti', async () => {
+    renderPage()
+    const row = await openDoctor('Jeanne Martin')
+    await userEvent.click(within(row).getByRole('button', { name: 'Supprimer définitivement' }))
+    await userEvent.click(within(row).getByRole('button', { name: 'Annuler' }))
+    expect(within(row).queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(api.deleteDoctor).not.toHaveBeenCalled()
+    expect(within(await openDoctor('Paul Durand')).getByRole('button', { name: 'Supprimer définitivement' })).toBeInTheDocument()
+    expect(within(await openDoctor('Anne Leroy')).getByRole('button', { name: 'Supprimer définitivement' })).toBeInTheDocument()
+  })
+
+  it('refus pour historique : le message s’affiche et la fiche reste', async () => {
+    const message = 'Ce médecin a un historique : utilisez « Marquer comme parti » ou « Supprimer le login ».'
+    api.deleteDoctor.mockRejectedValue(new Error(message))
+    renderPage()
+    const row = await openDoctor('Jeanne Martin')
+    await userEvent.click(within(row).getByRole('button', { name: 'Supprimer définitivement' }))
+    await userEvent.click(within(row).getByRole('button', { name: 'Confirmer la suppression définitive' }))
+    expect(await within(row).findByText(message)).toBeInTheDocument()
+    expect(within(row).queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(api.listDoctorsForAdmin).toHaveBeenCalledTimes(1)
+  })
+
+  it('pas de suppression définitive sur la fiche de l’admin connecté', async () => {
+    renderPage()
+    const row = await openDoctor('Moi Admin')
+    expect(within(row).queryByRole('button', { name: 'Supprimer définitivement' })).not.toBeInTheDocument()
   })
 })

@@ -18,6 +18,7 @@ import type { Doctor } from '../../domain/types'
 import {
   createDoctor,
   createExternal,
+  deleteDoctor,
   listDoctorsForAdmin,
   markDeparted,
   removeLogin,
@@ -397,6 +398,7 @@ function DoctorEditor({
   const [role, setRole] = useState(doctor.role)
   const [fixedDays, setFixedDays] = useState(doctor.fixedDays)
   const [confirmDeparture, setConfirmDeparture] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [endDate, setEndDate] = useState(today)
   const [password, setPassword] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -449,6 +451,19 @@ function DoctorEditor({
     })
   }
 
+  // Après succès, la liste est rechargée et la fiche disparaît ; en cas de refus (historique), le
+  // message s'affiche dans la fiche et la confirmation se referme.
+  function onDelete() {
+    void run(async () => {
+      try {
+        await deleteDoctor(doctor.id)
+      } catch (err) {
+        setConfirmDelete(false)
+        throw err
+      }
+    })
+  }
+
   return (
     <form onSubmit={onSave} className="flex flex-col gap-4 px-4 pb-4">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -498,7 +513,7 @@ function DoctorEditor({
         <PasswordReveal name={doctor.displayName} password={password} onClose={() => setPassword(null)} />
       )}
 
-      {(doctor.hasLogin || departure) && (
+      {(doctor.hasLogin || departure || !isSelf) && (
         <div className="flex flex-col gap-3 pt-2">
           {doctor.hasLogin && (
             <button type="button" disabled={busy} onClick={onReset} className={linkButtonClass}>
@@ -519,6 +534,34 @@ function DoctorEditor({
             <p className="text-sm text-[var(--color-text-muted)]">
               Votre propre rôle et votre propre login ne se modifient pas ici.
             </p>
+          )}
+          {!isSelf && !confirmDelete && (
+            <button type="button" disabled={busy} onClick={() => setConfirmDelete(true)} className={dangerButtonClass}>
+              Supprimer définitivement
+            </button>
+          )}
+          {!isSelf && confirmDelete && (
+            <div
+              role="alertdialog"
+              aria-labelledby={`suppr-${doctor.id}`}
+              className="flex flex-col gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg)] p-4 shadow-[var(--shadow-soft)]"
+            >
+              <p id={`suppr-${doctor.id}`}>
+                Supprimer définitivement {doctor.displayName} ? Cette action est irréversible.
+              </p>
+              <p className="text-sm text-[var(--color-text-muted)]">
+                Possible seulement sans historique (shifts, congés, échanges, alertes). Sinon, utilisez « Marquer comme
+                parti » ou « Supprimer le login ».
+              </p>
+              <div className="flex gap-6">
+                <button type="button" disabled={busy} onClick={onDelete} className={dangerButtonClass}>
+                  Confirmer la suppression définitive
+                </button>
+                <button type="button" onClick={() => setConfirmDelete(false)} className={linkButtonClass}>
+                  Annuler
+                </button>
+              </div>
+            </div>
           )}
           {departure && confirmDeparture && (
             <div

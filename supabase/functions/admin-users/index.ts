@@ -8,7 +8,9 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import {
   ADMIN_ONLY,
+  deleteDoctorError,
   isAdminRole,
+  LOGIN_NOT_DELETED,
   NAME_TAKEN,
   rejectionStatus,
   selfActionError,
@@ -147,6 +149,30 @@ Deno.serve(async (request) => {
         // Le FK « on delete set null » détache le médecin ; sa ligne et son historique restent.
         const { error } = await admin.auth.admin.deleteUser(doc.user_id)
         if (error) return json(500, { error: 'Suppression du login impossible' })
+      }
+      return json(200, { ok: true })
+    }
+
+    case 'delete_doctor': {
+      // La RPC (appelée avec le JWT de l'admin : journal à son nom) vérifie l'absence d'historique
+      // et supprime la fiche en une transaction ; elle renvoie l'ancien user_id.
+      // Si la suppression du login échoue ensuite, la fiche est déjà partie (l'opération ne peut
+      // pas être rejouée : le médecin est « introuvable ») ; on réessaie une fois, puis on signale
+      // clairement que le login orphelin doit être supprimé dans Supabase.
+      const { data: userId, error: rpcError } = await caller.rpc('delete_doctor', {
+        p_doctor_id: req.doctorId,
+      })
+      if (rpcError) {
+        const e = deleteDoctorError(rpcError.message)
+        return json(e.status, { error: e.error })
+      }
+      if (userId) {
+        let { error } = await admin.auth.admin.deleteUser(userId as string)
+        if (error) ({ error } = await admin.auth.admin.deleteUser(userId as string))
+        if (error) {
+          console.error('admin-users: login orphelin après delete_doctor', userId, error)
+          return json(500, { error: LOGIN_NOT_DELETED })
+        }
       }
       return json(200, { ok: true })
     }

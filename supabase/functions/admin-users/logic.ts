@@ -4,6 +4,10 @@
 export const ADMIN_ONLY = 'Accès réservé aux admins'
 export const NAME_TAKEN = 'Ce nom est déjà utilisé, ajoutez une initiale'
 export const SELF_FORBIDDEN = 'Vous ne pouvez pas modifier votre propre compte ainsi'
+export const HAS_HISTORY =
+  'Ce médecin a un historique : utilisez « Marquer comme parti » ou « Supprimer le login ».'
+export const LOGIN_NOT_DELETED =
+  'Le médecin a été supprimé, mais son login n’a pas pu l’être : supprimez-le dans Supabase (Authentication > Users).'
 
 export const ROLES = ['utilisateur', 'admin1', 'admin2'] as const
 export type Role = (typeof ROLES)[number]
@@ -22,6 +26,7 @@ export type AdminRequest =
   | ({ action: 'create_external' } & Identity)
   | { action: 'remove_login'; doctorId: string; endDate: string }
   | { action: 'reset_password'; doctorId: string; tempPassword: string }
+  | { action: 'delete_doctor'; doctorId: string }
 
 export type Validation = { ok: true; req: AdminRequest } | { ok: false; error: string }
 
@@ -95,6 +100,11 @@ export function validateRequest(body: unknown): Validation {
       if (pwError) return fail(pwError)
       return { ok: true, req: { action: 'reset_password', doctorId, tempPassword: tempPassword! } }
     }
+    case 'delete_doctor': {
+      const doctorId = str(b, 'doctorId')
+      if (!doctorId) return fail('Médecin manquant')
+      return { ok: true, req: { action: 'delete_doctor', doctorId } }
+    }
     default:
       return fail(ADMIN_ONLY)
   }
@@ -111,5 +121,16 @@ export function isAdminRole(role: unknown): boolean {
 
 /** Un admin ne supprime pas son propre login (il se couperait l'accès). */
 export function selfActionError(req: AdminRequest, callerDoctorId: string): string | null {
-  return req.action === 'remove_login' && req.doctorId === callerDoctorId ? SELF_FORBIDDEN : null
+  return (req.action === 'remove_login' || req.action === 'delete_doctor') && req.doctorId === callerDoctorId
+    ? SELF_FORBIDDEN
+    : null
+}
+
+/** Erreur de la fonction SQL delete_doctor → statut HTTP et message pour l'appelant. */
+export function deleteDoctorError(message: string): { status: 403 | 404 | 409 | 500; error: string } {
+  if (message.includes('historique')) return { status: 409, error: HAS_HISTORY }
+  if (message.includes('soi_meme')) return { status: 403, error: SELF_FORBIDDEN }
+  if (message.includes('inconnu')) return { status: 404, error: 'Médecin introuvable' }
+  if (message.includes('Réservé aux admins')) return { status: 403, error: ADMIN_ONLY }
+  return { status: 500, error: 'Suppression impossible' }
 }
