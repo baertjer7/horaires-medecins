@@ -36,7 +36,9 @@ Onglet **Actions** > « Sauvegarde quotidienne » > **Run workflow**. Au bout d'
 À faire avec l'aide de la personne qui a installé l'application.
 
 1. Créer le nouveau projet Supabase et appliquer les migrations du dépôt de l'application
-   (`supabase/migrations/0001` à `0005`, dans l'ordre), par exemple avec `supabase db push`.
+   (`supabase/migrations/0001` à `0006`, dans l'ordre), par exemple avec `supabase db push`. Le fichier de
+   départ `supabase/seed/vacances_scolaires.sql` peut être sauté : la restauration remplace de toute façon les
+   vacances scolaires par celles de la sauvegarde.
 2. Récupérer la chaîne de connexion Postgres du nouveau projet (Supabase > Project Settings > Database > Connection string).
 3. Dans une copie de ce dépôt :
 
@@ -57,7 +59,8 @@ puis `audit_log`.
   nouvelles lignes parasites ni notifications en double.
 - Les comptes de connexion (`auth.users`) ne font pas partie de la sauvegarde. Les médecins sont restaurés
   sans compte lié (`user_id` vide) : il faut recréer chaque compte depuis l'application (Gestion > Médecins).
-- Les réglages (`settings`) du nouveau projet sont remplacés par ceux de la sauvegarde.
+- Les réglages (`settings`) et les vacances scolaires (`school_holidays`) du nouveau projet sont vidés puis
+  remplacés par ceux de la sauvegarde (pas de doublons, même si le seed des vacances a été exécuté).
 
 ## Mettre à jour le classeur Excel (`scripts/exportWorkbook.mjs`)
 

@@ -128,3 +128,15 @@ test('run : échec de lecture = rien n’est écrit', async () => {
   await assert.rejects(run(opts(root, { fetchFn: async () => ({ ok: false, status: 400, text: async () => 'x' }) })), /400/)
   assert.deepEqual(await readdir(root), [])
 })
+
+test('run : le classeur reçoit toutes les tables, y compris campagnes, offres, réglages, vacances et alertes', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'sauv-'))
+  let recu = null
+  await run(opts(root, { build: async (d) => { recu = d; return new Uint8Array([1]).buffer } }))
+  assert.deepEqual(Object.keys(recu).sort(), [
+    'alertDismissals', 'assignments', 'auditLog', 'campaigns', 'desiderata', 'doctors', 'exchangeOffers',
+    'exchangeRequests', 'leaveRequests', 'months', 'schoolHolidays', 'settings',
+  ])
+  assert.ok(Object.values(recu).every(Array.isArray))
+  assert.equal(recu.doctors.length, 1)
+})

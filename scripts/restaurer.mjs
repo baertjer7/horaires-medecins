@@ -11,6 +11,9 @@ export const ORDRE = [
   'desiderata', 'exchange_requests', 'exchange_offers', 'alert_dismissals', 'notifications', 'audit_log',
 ]
 
+// Tables déjà remplies dans un projet neuf : vidées avant réinsertion.
+const VIDER_AVANT = ['settings', 'school_holidays', 'audit_log']
+
 export async function restaurer(client, dossier) {
   await client.query('begin')
   try {
@@ -21,7 +24,9 @@ export async function restaurer(client, dossier) {
       // Les comptes de connexion (auth.users) ne sont pas sauvegardés : les médecins seront reliés à un
       // nouveau compte depuis l'application (Gestion > Médecins).
       if (table === 'doctors') lignes = lignes.map((l) => ({ ...l, user_id: null }))
-      if (table === 'audit_log' || table === 'settings') await client.query(`delete from public.${table}`)
+      // Tables pré-remplies par les migrations (réglages initiaux, vacances scolaires du seed, journal
+      // de ces insertions) : on les vide pour ne garder que la sauvegarde, sans doublons.
+      if (VIDER_AVANT.includes(table)) await client.query(`delete from public.${table}`)
       if (!lignes.length) continue
       await client.query(
         `insert into public.${table} select * from json_populate_recordset(null::public.${table}, $1::json)`,

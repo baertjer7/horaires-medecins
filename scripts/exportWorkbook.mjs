@@ -1,6 +1,15 @@
 // src/lib/exportWorkbook.ts
 import ExcelJS from "exceljs";
 
+// src/domain/alerts.ts
+var MESSAGES = {
+  double_jour: "Deux postes de jour le m\xEAme jour",
+  double_nuit: "Deux postes de nuit la m\xEAme nuit",
+  nuit_puis_jour: "Nuit suivie d'un poste de jour le lendemain",
+  pendant_conge: "Poste pendant un cong\xE9 valid\xE9",
+  desiderata: "Poste sur un desiderata"
+};
+
 // src/domain/audit.ts
 var ROLE_WORDS = { utilisateur: "utilisateur", admin1: "admin 1", admin2: "admin 2" };
 var STATUS_WORDS = {
@@ -153,7 +162,19 @@ function describeAudit(e, ctx) {
 }
 
 // src/lib/exportWorkbook.ts
-var SHEET_NAMES = ["Planning", "Cong\xE9s", "Desiderata", "\xC9changes", "M\xE9decins", "Journal"];
+var SHEET_NAMES = [
+  "Planning",
+  "Cong\xE9s",
+  "Desiderata",
+  "\xC9changes",
+  "M\xE9decins",
+  "Journal",
+  "Campagnes",
+  "Offres d\u2019\xE9change",
+  "R\xE9glages",
+  "Vacances scolaires",
+  "Alertes retir\xE9es"
+];
 var ROLES = { utilisateur: "utilisateur", admin1: "admin 1", admin2: "admin 2" };
 var MONTH_STATUS = { preparation: "pr\xE9paration", publie: "publi\xE9", cloture: "cl\xF4tur\xE9" };
 var LEAVE_STATUS = {
@@ -169,6 +190,14 @@ var EXCHANGE_STATUS = {
   retiree: "retir\xE9e",
   caduque: "caduque",
   annulee: "annul\xE9e"
+};
+var CAMPAIGN_KIND = { conges: "cong\xE9s", desiderata: "desiderata" };
+var CAMPAIGN_STATUS = { ouverte: "ouverte", verrouillee: "verrouill\xE9e" };
+var OFFER_STATUS = {
+  proposee: "propos\xE9e",
+  retenue: "retenue",
+  ecartee: "\xE9cart\xE9e",
+  retiree: "retir\xE9e"
 };
 var ACTIONS = { INSERT: "ajout", UPDATE: "modification", DELETE: "suppression" };
 var yesNo = (b) => b ? "oui" : "non";
@@ -288,6 +317,66 @@ async function buildWorkbook(data) {
       ];
     }),
     [20, 16, 12, 18, 14, 60, 40, 40]
+  );
+  addSheet(
+    wb,
+    "Campagnes",
+    ["Type", "Premier mois", "Dernier mois", "Date limite", "Statut", "Cr\xE9\xE9e"],
+    data.campaigns.map((c) => [
+      CAMPAIGN_KIND[c.kind] ?? c.kind,
+      c.first_month.slice(0, 7),
+      c.last_month.slice(0, 7),
+      day(c.deadline),
+      CAMPAIGN_STATUS[c.status] ?? c.status,
+      stamp(c.created_at)
+    ]),
+    [12, 14, 14, 14, 12, 20]
+  );
+  const requests = new Map(data.exchangeRequests.map((x) => [x.id, x]));
+  addSheet(
+    wb,
+    "Offres d\u2019\xE9change",
+    ["Demandeur", "Poste du demandeur", "Offert par", "Poste offert", "Statut", "Cr\xE9\xE9e"],
+    data.exchangeOffers.map((o) => {
+      const r = requests.get(o.request_id);
+      return [
+        name(r?.requester_id ?? null),
+        postLabel(r?.assignment_id ?? null),
+        name(o.offerer_id),
+        postLabel(o.offered_assignment_id),
+        OFFER_STATUS[o.status] ?? o.status,
+        stamp(o.created_at)
+      ];
+    }),
+    [18, 18, 18, 18, 12, 20]
+  );
+  addSheet(
+    wb,
+    "R\xE9glages",
+    ["R\xE9glage", "Valeur"],
+    data.settings.map((s) => [s.key, JSON.stringify(s.value)]),
+    [20, 80]
+  );
+  addSheet(
+    wb,
+    "Vacances scolaires",
+    ["Nom", "D\xE9but", "Fin"],
+    data.schoolHolidays.map((h) => [h.label, h.start_date, h.end_date]),
+    [24, 12, 12]
+  );
+  addSheet(
+    wb,
+    "Alertes retir\xE9es",
+    ["Date", "Alerte", "M\xE9decin", "Commentaire", "Retir\xE9e par", "Le"],
+    data.alertDismissals.map((a) => [
+      a.date,
+      MESSAGES[a.rule] ?? a.rule,
+      name(a.doctor_id),
+      a.comment ?? "",
+      name(a.dismissed_by),
+      stamp(a.dismissed_at)
+    ]),
+    [12, 36, 18, 40, 18, 20]
   );
   const bytes = new Uint8Array(await wb.xlsx.writeBuffer());
   return bytes.slice().buffer;

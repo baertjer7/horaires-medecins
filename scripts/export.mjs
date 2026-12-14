@@ -142,6 +142,8 @@ export async function run({
         doctors: data.doctors, months: data.months, assignments: data.assignments,
         leaveRequests: data.leave_requests, desiderata: data.desiderata,
         exchangeRequests: data.exchange_requests, auditLog: data.audit_log,
+        campaigns: data.campaigns, exchangeOffers: data.exchange_offers, settings: data.settings,
+        schoolHolidays: data.school_holidays, alertDismissals: data.alert_dismissals,
       })
       await put('donnees/horaires.xlsx', Buffer.from(buf))
     } catch (e) {
