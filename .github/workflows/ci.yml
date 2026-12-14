@@ -21,12 +21,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Installer PostgreSQL 16 si absent
+      - name: Installer PostgreSQL si absent
         run: |
-          if ! ls /usr/lib/postgresql/16/bin/pg_ctl >/dev/null 2>&1; then
+          if ! ls /usr/lib/postgresql/*/bin/pg_ctl >/dev/null 2>&1; then
             sudo apt-get update
-            sudo apt-get install -y postgresql-16
+            sudo apt-get install -y postgresql
           fi
+          ls -d /usr/lib/postgresql/*/bin
           sudo systemctl stop postgresql || true
       - run: npm ci
       - run: npm run test:db
