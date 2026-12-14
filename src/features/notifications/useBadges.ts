@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthProvider'
-import { ALERTS_CHANGED_EVENT, loadActiveAlerts } from '../admin/activeAlerts'
+import { ALERTS_CHANGED_EVENT, loadActiveAlerts } from '../../lib/activeAlerts'
 import { listNotifications, markRead } from '../../lib/api/notifications'
 import type { Notification } from '../../lib/api/notifications'
 

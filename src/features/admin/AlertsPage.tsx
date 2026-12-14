@@ -5,7 +5,7 @@ import type { Doctor } from '../../domain/types'
 import { dismissAlert } from '../../lib/api/alerts'
 import { listDoctors } from '../../lib/api/doctors'
 import { MONTH_NAMES } from '../planning/MonthGrid'
-import { ALERTS_CHANGED_EVENT, loadActiveAlerts } from './activeAlerts'
+import { ALERTS_CHANGED_EVENT, loadActiveAlerts } from '../../lib/activeAlerts'
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const monthLabel = (key: string) => `${capitalize(MONTH_NAMES[Number(key.slice(5, 7)) - 1])} ${key.slice(0, 4)}`

@@ -158,7 +158,9 @@ export default function PlanningPage() {
 
   // Un lien vers un autre mois (alertes) change le mois affiché.
   useEffect(() => {
-    if (monthParam) setYm(monthFromParam(monthParam))
+    if (!monthParam) return
+    const target = monthFromParam(monthParam)
+    setYm((prev) => (keyOf(prev) === keyOf(target) ? prev : target))
   }, [monthParam])
 
   useEffect(() => {

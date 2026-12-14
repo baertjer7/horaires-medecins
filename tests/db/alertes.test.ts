@@ -45,17 +45,32 @@ test('un utilisateur ne peut ni modifier ni supprimer un retrait', async () => {
   await dismiss(admin.userId)
   const upd = await asUser(user.userId, (c) => c.query(`update alert_dismissals set comment = 'x'`))
   expect(upd.rowCount).toBe(0)
-  const del = await asUser(user.userId, (c) => c.query('delete from alert_dismissals'))
-  expect(del.rowCount).toBe(0)
+  await expect(asUser(user.userId, (c) => c.query('delete from alert_dismissals'))).rejects.toThrow(
+    /permission denied/,
+  )
   const left = await asService((c) => c.query('select comment from alert_dismissals'))
   expect(left.rows).toEqual([{ comment: 'ok' }])
 })
 
-test("un admin peut annuler un retrait pour que l'alerte réapparaisse", async () => {
+test('un admin ne peut pas supprimer un retrait', async () => {
   await dismiss(admin.userId)
-  await asUser(admin.userId, (c) => c.query('delete from alert_dismissals where signature = $1', [SIGNATURE]))
-  const read = await asUser(admin.userId, (c) => c.query('select 1 from alert_dismissals'))
-  expect(read.rowCount).toBe(0)
+  await expect(
+    asUser(admin.userId, (c) => c.query('delete from alert_dismissals where signature = $1', [SIGNATURE])),
+  ).rejects.toThrow(/permission denied/)
+  const left = await asService((c) => c.query('select 1 from alert_dismissals'))
+  expect(left.rowCount).toBe(1)
+})
+
+test("un admin ne peut pas attribuer un retrait à quelqu'un d'autre", async () => {
+  await expect(
+    asUser(admin.userId, (c) =>
+      c.query(
+        `insert into alert_dismissals (signature, rule, doctor_id, date, dismissed_by)
+         values ('s', 'double_jour', $1, '2027-01-04', $1)`,
+        [user.doctorId],
+      ),
+    ),
+  ).rejects.toThrow(/row-level security/)
 })
 
 test('anon ne lit rien', async () => {
