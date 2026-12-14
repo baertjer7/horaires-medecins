@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { useAuth } from '../../auth/AuthProvider'
 import { buttonClass, fieldClass } from '../../components/ui'
 import {
   colorVar,
@@ -18,6 +19,7 @@ import {
   createDoctor,
   createExternal,
   listDoctorsForAdmin,
+  markDeparted,
   removeLogin,
   resetPassword,
   updateDoctor,
@@ -50,6 +52,7 @@ export default function DoctorsPage() {
   const [creating, setCreating] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [revealed, setRevealed] = useState<Revealed | null>(null)
+  const { doctor: me } = useAuth()
   const today = todayIso()
 
   const reload = useCallback(async () => {
@@ -121,8 +124,8 @@ export default function DoctorsPage() {
                         doctor={d}
                         doctors={doctors}
                         today={today}
+                        isSelf={d.id === me?.id}
                         onChanged={reload}
-                        onPassword={(password) => setRevealed({ name: d.displayName, password })}
                       />
                     )}
                   </li>
@@ -378,22 +381,24 @@ function DoctorEditor({
   doctor,
   doctors,
   today,
+  isSelf,
   onChanged,
-  onPassword,
 }: {
   doctor: AdminDoctor
   doctors: AdminDoctor[]
   today: string
+  /** Fiche de l'admin connecté : ni changement de rôle ni suppression de login. */
+  isSelf: boolean
   onChanged(): Promise<void>
-  onPassword(password: string): void
 }) {
   const [displayName, setDisplayName] = useState(doctor.displayName)
   const [shortName, setShortName] = useState(doctor.shortName)
   const [color, setColor] = useState(doctor.color)
   const [role, setRole] = useState(doctor.role)
   const [fixedDays, setFixedDays] = useState(doctor.fixedDays)
-  const [confirmRemove, setConfirmRemove] = useState(false)
+  const [confirmDeparture, setConfirmDeparture] = useState(false)
   const [endDate, setEndDate] = useState(today)
+  const [password, setPassword] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -419,17 +424,28 @@ function DoctorEditor({
   }
 
   function onReset() {
-    const password = generateTempPassword()
+    const temp = generateTempPassword()
     void run(async () => {
-      await resetPassword(doctor.id, password)
-      onPassword(password)
+      await resetPassword(doctor.id, temp)
+      setPassword(temp)
     })
   }
 
-  function onRemove() {
+  // Avec login : supprimer le login fixe aussi la date de départ.
+  // Extérieur (sans login) : seule la date de départ est enregistrée.
+  const departure = doctor.hasLogin
+    ? { open: 'Supprimer le login', confirm: 'Confirmer la suppression', action: removeLogin,
+        question: `Supprimer le login de ${doctor.displayName} ? Sa fiche et son historique sont conservés.` }
+    : doctor.isExternal
+      ? { open: 'Marquer comme parti', confirm: 'Confirmer le départ', action: markDeparted,
+          question: `Marquer ${doctor.displayName} comme parti ? Sa fiche et son historique sont conservés.` }
+      : null
+
+  function onDeparture() {
+    if (!departure) return
     void run(async () => {
-      await removeLogin(doctor.id, endDate)
-      setConfirmRemove(false)
+      await departure.action(doctor.id, endDate)
+      setConfirmDeparture(false)
     })
   }
 
@@ -454,7 +470,12 @@ function DoctorEditor({
       {!doctor.isExternal && (
         <label className={labelClass}>
           Rôle
-          <select value={role} onChange={(e) => setRole(e.target.value as Doctor['role'])} className={fieldClass}>
+          <select
+            value={role}
+            disabled={isSelf}
+            onChange={(e) => setRole(e.target.value as Doctor['role'])}
+            className={`${fieldClass} disabled:opacity-50`}
+          >
             {ROLES.map((r) => (
               <option key={r} value={r}>
                 {ROLE_LABELS[r]}
@@ -473,29 +494,39 @@ function DoctorEditor({
         Enregistrer
       </button>
 
-      {doctor.hasLogin && (
+      {password && (
+        <PasswordReveal name={doctor.displayName} password={password} onClose={() => setPassword(null)} />
+      )}
+
+      {(doctor.hasLogin || departure) && (
         <div className="flex flex-col gap-3 pt-2">
-          <button type="button" disabled={busy} onClick={onReset} className={linkButtonClass}>
-            Réinitialiser le mot de passe
-          </button>
-          {!confirmRemove ? (
+          {doctor.hasLogin && (
+            <button type="button" disabled={busy} onClick={onReset} className={linkButtonClass}>
+              Réinitialiser le mot de passe
+            </button>
+          )}
+          {departure && !confirmDeparture && (
             <button
               type="button"
-              disabled={busy}
-              onClick={() => setConfirmRemove(true)}
+              disabled={busy || isSelf}
+              onClick={() => setConfirmDeparture(true)}
               className={dangerButtonClass}
             >
-              Supprimer le login
+              {departure.open}
             </button>
-          ) : (
+          )}
+          {isSelf && (
+            <p className="text-sm text-[var(--color-text-muted)]">
+              Votre propre rôle et votre propre login ne se modifient pas ici.
+            </p>
+          )}
+          {departure && confirmDeparture && (
             <div
               role="alertdialog"
-              aria-labelledby={`suppr-${doctor.id}`}
+              aria-labelledby={`depart-${doctor.id}`}
               className="flex flex-col gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg)] p-4 shadow-[var(--shadow-soft)]"
             >
-              <p id={`suppr-${doctor.id}`}>
-                Supprimer le login de {doctor.displayName} ? Sa fiche et son historique sont conservés.
-              </p>
+              <p id={`depart-${doctor.id}`}>{departure.question}</p>
               <label className={labelClass}>
                 Date de départ
                 <input
@@ -510,12 +541,12 @@ function DoctorEditor({
                 <button
                   type="button"
                   disabled={busy || !endDate}
-                  onClick={onRemove}
+                  onClick={onDeparture}
                   className={dangerButtonClass}
                 >
-                  Confirmer la suppression
+                  {departure.confirm}
                 </button>
-                <button type="button" onClick={() => setConfirmRemove(false)} className={linkButtonClass}>
+                <button type="button" onClick={() => setConfirmDeparture(false)} className={linkButtonClass}>
                   Annuler
                 </button>
               </div>

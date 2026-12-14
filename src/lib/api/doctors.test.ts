@@ -34,6 +34,11 @@ describe('appels à admin-users', () => {
     await expect(removeLogin('d1', '2027-03-31')).rejects.toThrow('Accès réservé aux admins')
   })
 
+  it('403 « propre compte » → message relayé tel quel', async () => {
+    invoke.mockResolvedValue(httpError(403, { error: 'Vous ne pouvez pas modifier votre propre compte ainsi' }))
+    await expect(removeLogin('d0', '2027-03-31')).rejects.toThrow('Vous ne pouvez pas modifier votre propre compte ainsi')
+  })
+
   it('autre erreur → message renvoyé par la fonction', async () => {
     invoke.mockResolvedValue(httpError(409, { error: 'Ce nom est déjà utilisé, ajoutez une initiale' }))
     await expect(createDoctor(newDoctor)).rejects.toThrow('Ce nom est déjà utilisé, ajoutez une initiale')

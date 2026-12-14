@@ -12,8 +12,10 @@ const api = vi.hoisted(() => ({
   removeLogin: vi.fn(),
   resetPassword: vi.fn(),
   updateDoctor: vi.fn(),
+  markDeparted: vi.fn(),
 }))
 vi.mock('../../lib/api/doctors', () => api)
+vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => ({ doctor: { id: 'd0' }, isAdmin: true }) }))
 vi.mock('../../domain/doctors', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../domain/doctors')>()),
   generateTempPassword: () => 'Xk7pQm3rTw9z',
@@ -37,6 +39,7 @@ function doctor(over: Partial<AdminDoctor>): AdminDoctor {
 }
 
 const doctors = [
+  doctor({ id: 'd0', displayName: 'Moi Admin', shortName: 'Admin', color: '4', role: 'admin1', email: 'moi@example.be' }),
   doctor({}),
   doctor({ id: 'd2', displayName: 'Paul Durand', shortName: 'Durand', color: '2', isExternal: true, email: null, hasLogin: false }),
   doctor({ id: 'd3', displayName: 'Anne Leroy', shortName: 'Leroy', color: '3', endDate: '2020-06-30', hasLogin: false }),
@@ -55,7 +58,15 @@ beforeEach(() => {
   api.listDoctorsForAdmin.mockResolvedValue(doctors)
   api.createDoctor.mockResolvedValue('d9')
   api.removeLogin.mockResolvedValue(undefined)
+  api.resetPassword.mockResolvedValue(undefined)
+  api.createExternal.mockResolvedValue('d8')
+  api.markDeparted.mockResolvedValue(undefined)
 })
+
+async function openDoctor(name: string) {
+  await userEvent.click(await screen.findByText(name))
+  return screen.getByText(name).closest('li')!
+}
 
 describe('DoctorsPage', () => {
   it('liste actifs, extérieurs et partis', async () => {
@@ -80,7 +91,7 @@ describe('DoctorsPage', () => {
       shortName: 'Bernard',
       email: 'luc@example.be',
       role: 'utilisateur',
-      color: '3', // 1 et 2 pris par des actifs ; 3 libéré par un parti
+      color: '3', // 1, 2 et 4 pris par des actifs ; 3 libéré par un parti
       tempPassword: 'Xk7pQm3rTw9z',
     })
     expect(await screen.findByText('Xk7pQm3rTw9z')).toBeInTheDocument()
@@ -110,5 +121,54 @@ describe('DoctorsPage', () => {
     await userEvent.type(date, '2027-03-31')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Confirmer la suppression' }))
     await waitFor(() => expect(api.removeLogin).toHaveBeenCalledWith('d1', '2027-03-31'))
+  })
+
+  it('création d’un extérieur : pas de login ni de mot de passe', async () => {
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Nouveau médecin' }))
+    await userEvent.click(screen.getByLabelText('Médecin extérieur (sans login)'))
+    expect(screen.queryByLabelText('E-mail')).not.toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Prénom'), 'Eva')
+    await userEvent.type(screen.getByLabelText('Nom'), 'Peeters')
+    await userEvent.click(screen.getByRole('button', { name: 'Créer' }))
+    await waitFor(() => expect(api.createExternal).toHaveBeenCalled())
+    expect(api.createExternal.mock.calls[0][0]).toMatchObject({
+      displayName: 'Eva Peeters',
+      shortName: 'Peeters',
+      color: '3',
+    })
+    expect(api.createDoctor).not.toHaveBeenCalled()
+    await waitFor(() => expect(api.listDoctorsForAdmin).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('button', { name: 'Copier' })).not.toBeInTheDocument()
+  })
+
+  it('le mot de passe réinitialisé s’affiche dans la fiche du médecin', async () => {
+    renderPage()
+    const row = await openDoctor('Jeanne Martin')
+    await userEvent.click(within(row).getByRole('button', { name: 'Réinitialiser le mot de passe' }))
+    await waitFor(() => expect(api.resetPassword).toHaveBeenCalledWith('d1', 'Xk7pQm3rTw9z'))
+    expect(await within(row).findByText('Xk7pQm3rTw9z')).toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: 'Copier' })).toBeInTheDocument()
+  })
+
+  it('un admin ne peut ni supprimer son propre login ni changer son propre rôle', async () => {
+    renderPage()
+    const row = await openDoctor('Moi Admin')
+    expect(within(row).getByRole('button', { name: 'Supprimer le login' })).toBeDisabled()
+    expect(within(row).getByLabelText('Rôle')).toBeDisabled()
+  })
+
+  it('« Marquer comme parti » pour un extérieur : confirmation puis date de départ', async () => {
+    renderPage()
+    const row = await openDoctor('Paul Durand')
+    expect(within(row).queryByRole('button', { name: 'Supprimer le login' })).not.toBeInTheDocument()
+    await userEvent.click(within(row).getByRole('button', { name: 'Marquer comme parti' }))
+    expect(api.markDeparted).not.toHaveBeenCalled()
+    const dialog = within(row).getByRole('alertdialog')
+    const date = within(dialog).getByLabelText('Date de départ')
+    await userEvent.clear(date)
+    await userEvent.type(date, '2027-02-28')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Confirmer le départ' }))
+    await waitFor(() => expect(api.markDeparted).toHaveBeenCalledWith('d2', '2027-02-28'))
   })
 })

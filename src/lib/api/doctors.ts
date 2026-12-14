@@ -1,4 +1,4 @@
-import { NAME_TAKEN } from '../../domain/doctors'
+import { ADMIN_ONLY, NAME_TAKEN, SELF_FORBIDDEN } from '../../domain/doctors'
 import type { Doctor } from '../../domain/types'
 import { supabase } from '../supabase'
 
@@ -60,7 +60,6 @@ export async function listDoctors(): Promise<Doctor[]> {
 
 export type AdminDoctor = Doctor & { email: string | null; hasLogin: boolean }
 
-export const ADMIN_ONLY = 'Accès réservé aux admins'
 const GENERIC_ERROR = 'Opération impossible pour le moment. Réessayez.'
 
 export async function listDoctorsForAdmin(): Promise<AdminDoctor[]> {
@@ -96,11 +95,10 @@ async function invokeAdminUsers<T>(body: Record<string, unknown>): Promise<T> {
   const response = (error as { context?: unknown }).context
   let message = GENERIC_ERROR
   if (response instanceof Response) {
-    if (response.status === 403) message = ADMIN_ONLY
-    else {
-      const payload = (await response.json().catch(() => null)) as { error?: unknown } | null
-      if (typeof payload?.error === 'string') message = payload.error
-    }
+    const payload = (await response.json().catch(() => null)) as { error?: unknown } | null
+    const bodyError = typeof payload?.error === 'string' ? payload.error : null
+    if (response.status === 403) message = bodyError === SELF_FORBIDDEN ? SELF_FORBIDDEN : ADMIN_ONLY
+    else if (bodyError) message = bodyError
   }
   throw new Error(message)
 }
@@ -147,4 +145,10 @@ export async function updateDoctor(id: string, u: DoctorUpdate): Promise<void> {
     })
     .eq('id', id)
   if (error) throw new Error(error.code === '23505' ? NAME_TAKEN : GENERIC_ERROR)
+}
+
+/** Départ d'un médecin sans login (extérieur) : simple date de fin (RLS admin). */
+export async function markDeparted(id: string, endDate: string): Promise<void> {
+  const { error } = await supabase.from('doctors').update({ end_date: endDate }).eq('id', id)
+  if (error) throw new Error(GENERIC_ERROR)
 }

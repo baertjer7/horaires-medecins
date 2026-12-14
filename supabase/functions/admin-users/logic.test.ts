@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ADMIN_ONLY, validateRequest } from './logic'
+import { ADMIN_ONLY, rejectionStatus, SELF_FORBIDDEN, selfActionError, validateRequest } from './logic'
 
 const create = {
   action: 'create',
@@ -66,5 +66,25 @@ describe('validateRequest', () => {
     expect(validateRequest({ action: 'delete_doctor', doctorId: 'd1' })).toEqual({ ok: false, error: ADMIN_ONLY })
     expect(validateRequest(null)).toEqual({ ok: false, error: ADMIN_ONLY })
     expect(ADMIN_ONLY).toBe('Accès réservé aux admins')
+  })
+})
+
+describe('rejectionStatus', () => {
+  it('403 pour une action non reconnue, 400 pour un champ invalide', () => {
+    expect(rejectionStatus(ADMIN_ONLY)).toBe(403)
+    expect(rejectionStatus('E-mail invalide')).toBe(400)
+  })
+})
+
+describe('selfActionError', () => {
+  it('un admin ne peut pas supprimer son propre login', () => {
+    const req = { action: 'remove_login' as const, doctorId: 'd0', endDate: '2027-03-31' }
+    expect(selfActionError(req, 'd0')).toBe(SELF_FORBIDDEN)
+    expect(SELF_FORBIDDEN).toBe('Vous ne pouvez pas modifier votre propre compte ainsi')
+    expect(selfActionError(req, 'd1')).toBeNull()
+  })
+
+  it('les autres actions ne sont pas concernées', () => {
+    expect(selfActionError({ action: 'reset_password', doctorId: 'd0', tempPassword: 'Abcdefgh' }, 'd0')).toBeNull()
   })
 })

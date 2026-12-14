@@ -39,6 +39,8 @@ export function generateTempPassword(length = 12): string {
 }
 
 export const NAME_TAKEN = 'Ce nom est déjà utilisé, ajoutez une initiale'
+export const ADMIN_ONLY = 'Accès réservé aux admins'
+export const SELF_FORBIDDEN = 'Vous ne pouvez pas modifier votre propre compte ainsi'
 
 export const ROLE_LABELS: Record<Doctor['role'], string> = {
   utilisateur: 'utilisateur',

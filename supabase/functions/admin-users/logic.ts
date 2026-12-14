@@ -3,6 +3,7 @@
 
 export const ADMIN_ONLY = 'Accès réservé aux admins'
 export const NAME_TAKEN = 'Ce nom est déjà utilisé, ajoutez une initiale'
+export const SELF_FORBIDDEN = 'Vous ne pouvez pas modifier votre propre compte ainsi'
 
 export const ROLES = ['utilisateur', 'admin1', 'admin2'] as const
 export type Role = (typeof ROLES)[number]
@@ -106,4 +107,9 @@ export function rejectionStatus(error: string): 400 | 403 {
 
 export function isAdminRole(role: unknown): boolean {
   return role === 'admin1' || role === 'admin2'
+}
+
+/** Un admin ne supprime pas son propre login (il se couperait l'accès). */
+export function selfActionError(req: AdminRequest, callerDoctorId: string): string | null {
+  return req.action === 'remove_login' && req.doctorId === callerDoctorId ? SELF_FORBIDDEN : null
 }

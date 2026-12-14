@@ -1,7 +1,19 @@
 // Edge Function (Deno) : création de médecins, suppression de login,
 // réinitialisation de mot de passe. Réservée aux admins.
+//
+// Deux clients :
+// - `caller` porte le JWT de l'admin : toutes les écritures dans public.doctors passent
+//   par lui (RLS doctors_admin_insert/update), pour que le journal nomme l'admin ;
+// - `admin` (clé service) ne sert qu'à auth.admin.* et à lire le rôle de l'appelant.
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { ADMIN_ONLY, isAdminRole, NAME_TAKEN, rejectionStatus, validateRequest } from './logic.ts'
+import {
+  ADMIN_ONLY,
+  isAdminRole,
+  NAME_TAKEN,
+  rejectionStatus,
+  selfActionError,
+  validateRequest,
+} from './logic.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -39,7 +51,7 @@ Deno.serve(async (request) => {
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } })
   const { data: me } = await admin
     .from('doctors')
-    .select('role')
+    .select('id, role')
     .eq('user_id', userData.user.id)
     .maybeSingle()
   if (!me || !isAdminRole(me.role)) return json(403, { error: ADMIN_ONLY })
@@ -54,6 +66,8 @@ Deno.serve(async (request) => {
   const v = validateRequest(body)
   if (!v.ok) return json(rejectionStatus(v.error), { error: v.error })
   const req = v.req
+  const selfError = selfActionError(req, me.id)
+  if (selfError) return json(403, { error: selfError })
 
   switch (req.action) {
     case 'create': {
@@ -65,7 +79,7 @@ Deno.serve(async (request) => {
       if (createError || !created.user) {
         return json(400, { error: 'Impossible de créer le login (e-mail déjà utilisé ?)' })
       }
-      const { data: row, error: insertError } = await admin
+      const { data: row, error: insertError } = await caller
         .from('doctors')
         .insert({
           user_id: created.user.id,
@@ -80,7 +94,14 @@ Deno.serve(async (request) => {
         .select('id')
         .single()
       if (insertError || !row) {
-        await admin.auth.admin.deleteUser(created.user.id) // pas de login orphelin
+        // Pas de login orphelin : on retire le compte auth créé juste avant.
+        const { error: rollbackError } = await admin.auth.admin.deleteUser(created.user.id)
+        if (rollbackError) {
+          console.error('admin-users: rollback createUser impossible', created.user.id, rollbackError)
+          return json(500, {
+            error: `Création impossible ; le login ${req.email} a été créé sans fiche et doit être supprimé dans Supabase`,
+          })
+        }
         return insertError?.code === UNIQUE_VIOLATION
           ? json(409, { error: NAME_TAKEN })
           : json(500, { error: 'Création impossible' })
@@ -89,7 +110,7 @@ Deno.serve(async (request) => {
     }
 
     case 'create_external': {
-      const { data: row, error } = await admin
+      const { data: row, error } = await caller
         .from('doctors')
         .insert({
           display_name: req.displayName,
@@ -110,27 +131,28 @@ Deno.serve(async (request) => {
     }
 
     case 'remove_login': {
-      const { data: doc } = await admin
+      const { data: doc } = await caller
         .from('doctors')
         .select('user_id')
         .eq('id', req.doctorId)
         .maybeSingle()
       if (!doc) return json(404, { error: 'Médecin introuvable' })
+      // D'abord la date de départ (tracée au nom de l'admin), ensuite le login.
+      const { error: endError } = await caller
+        .from('doctors')
+        .update({ end_date: req.endDate })
+        .eq('id', req.doctorId)
+      if (endError) return json(500, { error: 'Enregistrement de la date de départ impossible' })
       if (doc.user_id) {
         // Le FK « on delete set null » détache le médecin ; sa ligne et son historique restent.
         const { error } = await admin.auth.admin.deleteUser(doc.user_id)
         if (error) return json(500, { error: 'Suppression du login impossible' })
       }
-      const { error } = await admin
-        .from('doctors')
-        .update({ end_date: req.endDate })
-        .eq('id', req.doctorId)
-      if (error) return json(500, { error: 'Enregistrement de la date de départ impossible' })
       return json(200, { ok: true })
     }
 
     case 'reset_password': {
-      const { data: doc } = await admin
+      const { data: doc } = await caller
         .from('doctors')
         .select('user_id')
         .eq('id', req.doctorId)
@@ -140,7 +162,7 @@ Deno.serve(async (request) => {
         password: req.tempPassword,
       })
       if (error) return json(500, { error: 'Réinitialisation impossible' })
-      const { error: markError } = await admin
+      const { error: markError } = await caller
         .from('doctors')
         .update({ must_change_password: true })
         .eq('id', req.doctorId)
