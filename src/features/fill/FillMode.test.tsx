@@ -360,6 +360,62 @@ describe('FillMode (menu complet)', () => {
   })
 })
 
+describe('FillMode (période et projection)', () => {
+  const late = { ...doctor('d5', 'Arrivé', '5'), startDate: '2027-06-01' }
+  const gone = { ...doctor('d6', 'Parti', '7'), endDate: '2026-12-31' }
+  const guest = { ...doctor('x2', 'Invité', '8', true), endDate: '2026-12-31' }
+
+  function Harness({ list0 }: { list0: Assignment[] }) {
+    const [list, setList] = useState<Assignment[]>(list0)
+    const [info, setInfo] = useState({ status: 'publie' as const, correctedAfterClose: false, closedAt: null })
+    return (
+      <FillMode
+        year={2027}
+        month={1}
+        info={info}
+        assignments={list}
+        doctors={[...doctors, late, gone, guest]}
+        settings={DEFAULT_SETTINGS}
+        highlighted={new Set()}
+        onAssignmentsChange={setList}
+        onStatusChange={(i) => setInfo(i as typeof info)}
+      />
+    )
+  }
+
+  it('médecins hors période listés avec suffixe, attribuables ; titulaire hors période présélectionné', async () => {
+    render(<Harness list0={[...base, a('2027-01-12', 'J1', 'd5')]} />)
+    await userEvent.click(post('samedi 9 janvier', 'Poste 2 jour : vide'))
+    let panel = await screen.findByRole('dialog')
+    let select = await within(panel).findByRole('combobox')
+    await waitFor(() => expect(within(select).getByRole('option', { name: 'Arrivé · pas encore arrivé' })).toBeInTheDocument())
+    expect(within(select).getByRole('option', { name: 'Parti · parti' })).toBeInTheDocument()
+    await userEvent.selectOptions(select, 'd6')
+    expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-09', 'J2', 'd6')
+
+    // Titulaire hors période (interne) : présélectionné ; externe hors période : « (hors période) ».
+    await userEvent.click(post('mardi 12 janvier', 'Poste 1 jour : Arrivé'))
+    panel = await screen.findByRole('dialog')
+    select = await within(panel).findByRole('combobox')
+    await waitFor(() => expect(select).toHaveValue('d5'))
+  })
+
+  it('externe titulaire hors période : proposé et présélectionné', async () => {
+    render(<Harness list0={[...base, a('2027-01-12', 'J1', 'x2')]} />)
+    await userEvent.click(post('mardi 12 janvier', 'Poste 1 jour : Invité'))
+    const select = await within(await screen.findByRole('dialog')).findByRole('combobox')
+    await waitFor(() => expect(select).toHaveValue('x2'))
+    expect(within(select).getByRole('option', { name: 'Invité (hors période)' })).toBeInTheDocument()
+  })
+
+  it('la projection du titulaire s’affiche sous le menu', async () => {
+    render(<Harness list0={base} />)
+    await userEvent.click(post('lundi 4 janvier', 'Poste 1 jour : Martin'))
+    const panel = await screen.findByRole('dialog')
+    expect(await within(panel).findByText(/^Martin — pénibilité [\d,]+ → [\d,]+ \(groupe [\d,]+\)$/)).toBeInTheDocument()
+  })
+})
+
 describe('Planning : corrections de la vue', () => {
   it('une nuit le 31 suivie d’un jour le 1er déclenche l’alerte (marge d’un jour)', async () => {
     store = [...base, a('2026-12-31', 'N1', 'd2'), a('2027-01-01', 'J1', 'd2')]

@@ -1,6 +1,6 @@
 import type { SyntheticEvent } from 'react'
 import { weekday } from '../../domain/calendar'
-import { fmtDelta } from '../../domain/format'
+import { fmtDelta, fmtPct, fmtScore } from '../../domain/format'
 import { candidateGap, type Candidate, type Indicator } from '../../domain/suggest'
 import type { Doctor, IsoDate, PostCode } from '../../domain/types'
 import { MONTH_NAMES, POST_LABELS, WEEKDAYS } from '../planning/MonthGrid'
@@ -14,6 +14,26 @@ const GAP_LABELS: Record<Indicator, string> = {
 
 /** Nombre de suggestions placées en tête du menu. */
 export const SUGGESTION_COUNT = 3
+
+const INDICATOR_LABELS: Record<Indicator, string> = {
+  pctWeekend: 'week-end',
+  pctHoliday: 'férié',
+  pctNight: 'nuit',
+  penibilite: 'pénibilité',
+}
+
+/** « Bernard — week-end 17 % → 19 % (groupe 20 %) ». */
+export function projection(name: string, c: Candidate): string {
+  const fmt = c.indicator === 'penibilite' ? fmtScore : fmtPct
+  return `${name} — ${INDICATOR_LABELS[c.indicator]} ${fmt(c.before)} → ${fmt(c.after)} (groupe ${fmt(c.group)})`
+}
+
+/** « · pas encore arrivé » / « · parti » si le médecin est hors de sa période à cette date. */
+export function periodSuffix(d: Doctor, date: IsoDate): string {
+  if (d.startDate > date) return ' · pas encore arrivé'
+  if (d.endDate !== null && d.endDate < date) return ' · parti'
+  return ''
+}
 
 /** « samedi 9 janvier — Poste 2 jour ». */
 export function postTitle(date: IsoDate, post: PostCode): string {
@@ -56,6 +76,8 @@ export interface CandidatePanelProps {
   /** `null` : statistiques de l'année en cours de chargement. */
   candidates: Candidate[] | null
   externals: Doctor[]
+  /** Médecins non extérieurs hors de leur période à cette date : toujours attribuables. */
+  outOfPeriod: Doctor[]
   doctorsById: Map<string, Doctor>
   onChoose(doctorId: string | null): void
   onClose(): void
@@ -68,6 +90,7 @@ export default function CandidatePanel({
   currentDoctorId,
   candidates,
   externals,
+  outOfPeriod,
   doctorsById,
   onChoose,
   onClose,
@@ -76,9 +99,17 @@ export default function CandidatePanel({
   const current = currentDoctorId ? doctorsById.get(currentDoctorId) : undefined
   const known = (candidates ?? []).filter((c) => doctorsById.has(c.doctorId))
   const suggestions = known.slice(0, SUGGESTION_COUNT)
-  const byName = (a: Candidate, b: Candidate) =>
-    doctorsById.get(a.doctorId)!.displayName.localeCompare(doctorsById.get(b.doctorId)!.displayName, 'fr')
-  const others = known.slice(SUGGESTION_COUNT).sort(byName)
+  const others = known.slice(SUGGESTION_COUNT)
+  const currentCandidate = candidates?.find((c) => c.doctorId === currentDoctorId)
+  const otherOptions = [
+    ...others.map((c) => {
+      const d = doctorsById.get(c.doctorId)!
+      return { id: d.id, displayName: d.displayName, label: optionLabel(d.shortName, c) }
+    }),
+    ...outOfPeriod.map((d) => ({
+      id: d.id, displayName: d.displayName, label: `${d.shortName}${periodSuffix(d, date)}`,
+    })),
+  ].sort((a, b) => a.displayName.localeCompare(b.displayName, 'fr'))
   return (
     <>
       <div aria-hidden="true" onClick={onClose} className="fixed inset-0 z-30 bg-black/20 lg:hidden" />
@@ -124,11 +155,11 @@ export default function CandidatePanel({
                 ))}
               </optgroup>
             )}
-            {others.length > 0 && (
+            {otherOptions.length > 0 && (
               <optgroup label="Autres médecins">
-                {others.map((c) => (
-                  <option key={c.doctorId} value={c.doctorId}>
-                    {optionLabel(doctorsById.get(c.doctorId)?.shortName ?? '?', c)}
+                {otherOptions.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.label}
                   </option>
                 ))}
               </optgroup>
@@ -138,11 +169,22 @@ export default function CandidatePanel({
                 {externals.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.shortName}
+                    {d.startDate > date || (d.endDate !== null && d.endDate < date) ? ' (hors période)' : ''}
                   </option>
                 ))}
               </optgroup>
             )}
           </select>
+        )}
+        {currentCandidate && current && (
+          <div className="px-2 pt-2 text-[13px] text-[var(--color-text-muted)]">
+            <p className="tabular-nums">{projection(current.shortName, currentCandidate)}</p>
+            {currentCandidate.indicator === 'pctHoliday' && (
+              <p>
+                {currentCandidate.holidaysThisYear} férié{currentCandidate.holidaysThisYear > 1 ? 's' : ''} cette année
+              </p>
+            )}
+          </div>
         )}
       </aside>
     </>

@@ -143,12 +143,24 @@ export default function FillMode({
     })
   }, [selected, yearAssignments, yearData, doctors, validatedLeaves, desiderata, settings, yearPeriod])
 
+  // Le titulaire actuel reste toujours proposé, même hors de sa période.
   const externals = useMemo(
     () =>
       selected
         ? doctors
-            .filter((d) => d.isExternal && isActiveOn(d, selected.date))
+            .filter((d) => d.isExternal && (isActiveOn(d, selected.date) || d.id === holderOf(assignments, selected.date, selected.post)))
             .sort((x, y) => x.shortName.localeCompare(y.shortName, 'fr'))
+        : [],
+    [selected, doctors, assignments],
+  )
+
+  /** Médecins internes hors période à cette date : absents du classement mais attribuables. */
+  const outOfPeriod = useMemo(
+    () =>
+      selected
+        ? doctors
+            .filter((d) => !d.isExternal && !isActiveOn(d, selected.date))
+            .sort((x, y) => x.displayName.localeCompare(y.displayName, 'fr'))
         : [],
     [selected, doctors],
   )
@@ -322,6 +334,7 @@ export default function FillMode({
           currentDoctorId={currentHolder}
           candidates={candidates}
           externals={externals}
+          outOfPeriod={outOfPeriod}
           doctorsById={doctorsById}
           onChoose={choose}
           onClose={() => setSelected(null)}
