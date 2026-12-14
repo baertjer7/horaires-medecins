@@ -58,23 +58,29 @@
   /* Statistiques : part de la couleur d'alerte dans le fond d'une cellule écartée. */
   --deviation-tint: 22%;
 
-  /* Palette de 16 teintes pour les médecins. */
-  --doctor-1: #e57373;
-  --doctor-2: #f06292;
-  --doctor-3: #ba68c8;
-  --doctor-4: #9575cd;
-  --doctor-5: #7986cb;
-  --doctor-6: #64b5f6;
-  --doctor-7: #4fc3f7;
-  --doctor-8: #4dd0e1;
-  --doctor-9: #4db6ac;
-  --doctor-10: #81c784;
-  --doctor-11: #aed581;
-  --doctor-12: #dce775;
-  --doctor-13: #fff176;
-  --doctor-14: #ffd54f;
-  --doctor-15: #ffb74d;
-  --doctor-16: #a1887f;
+  /* Palette de 20 teintes très distinctes pour les médecins (clés 1 à 20), identiques en
+     mode clair et sombre : rouge, orange, jaune, vert pomme, vert foncé, turquoise, cyan, bleu, marine, violet, magenta, rose, brun, olive, gris ardoise, anthracite, sable, corail, lavande, menthe.
+     La case colorée n'en garde que --highlight-strength (mélangé au fond), le texte reste donc lisible. */
+  --doctor-1: #c62828; /* rouge */
+  --doctor-2: #fb8c00; /* orange */
+  --doctor-3: #fdd835; /* jaune */
+  --doctor-4: #8bc34a; /* vert pomme */
+  --doctor-5: #2e7d32; /* vert foncé */
+  --doctor-6: #1abc9c; /* turquoise */
+  --doctor-7: #00bcd4; /* cyan */
+  --doctor-8: #1e88e5; /* bleu */
+  --doctor-9: #1a3a8a; /* marine */
+  --doctor-10: #8e24aa; /* violet */
+  --doctor-11: #e91e8c; /* magenta */
+  --doctor-12: #f8a5c2; /* rose */
+  --doctor-13: #795548; /* brun */
+  --doctor-14: #8a8a1f; /* olive */
+  --doctor-15: #90a4ae; /* gris ardoise */
+  --doctor-16: #37474f; /* anthracite */
+  --doctor-17: #d7c49e; /* sable */
+  --doctor-18: #ff8a80; /* corail */
+  --doctor-19: #b39ddb; /* lavande */
+  --doctor-20: #a5e8c8; /* menthe */
 }
 
 @media (prefers-color-scheme: dark) {

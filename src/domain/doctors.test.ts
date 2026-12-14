@@ -7,8 +7,8 @@ describe('nextColorKey', () => {
     expect(nextColorKey(['1', '2', '4'])).toBe('3')
   })
 
-  it('recommence le cycle quand les 16 teintes sont prises', () => {
-    const all = Array.from({ length: 16 }, (_, i) => String(i + 1))
+  it('recommence le cycle quand les 20 teintes sont prises', () => {
+    const all = Array.from({ length: 20 }, (_, i) => String(i + 1))
     expect(nextColorKey(all)).toBe('1')
     expect(nextColorKey([...all, '1'])).toBe('2')
   })

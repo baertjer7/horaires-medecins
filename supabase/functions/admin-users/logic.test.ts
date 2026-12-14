@@ -31,8 +31,9 @@ describe('validateRequest', () => {
     expect(validateRequest({ ...create, email: 'pas-un-email' }).ok).toBe(false)
   })
 
-  it('refuse une couleur hors palette et une date mal formée', () => {
-    expect(validateRequest({ ...create, color: '17' }).ok).toBe(false)
+  it('accepte la couleur 20, refuse une couleur hors palette et une date mal formée', () => {
+    expect(validateRequest({ ...create, color: '20' }).ok).toBe(true)
+    expect(validateRequest({ ...create, color: '21' }).ok).toBe(false)
     expect(validateRequest({ ...create, startDate: '01/01/2027' }).ok).toBe(false)
   })
 

@@ -52,7 +52,7 @@ function identity(b: Body): Identity | string {
   const startDate = str(b, 'startDate')
   if (!displayName) return 'Nom manquant'
   if (!shortName || shortName.trim().length > 30) return 'Nom dans la grille manquant ou trop long (30 caractères maximum)'
-  if (!color || !/^(?:[1-9]|1[0-6])$/.test(color)) return 'Couleur invalide'
+  if (!color || !/^(?:[1-9]|1[0-9]|20)$/.test(color)) return 'Couleur invalide'
   if (!isDate(startDate)) return "Date d'arrivée invalide"
   return { displayName, shortName, color, startDate }
 }
