@@ -24,7 +24,7 @@
 - Médecins extérieurs (`is_external = true`) : pas de login, pas d'échanges, **exclus des statistiques et des moyennes**.
 - Rien n'est supprimé physiquement (sauf desiderata retirés pendant une campagne ouverte, tracés au journal) ; un départ coupe le login, garde l'historique.
 - Mobile d'abord ; la grille de remplissage est conçue pour grand écran (≥ 1024 px).
-- **Style** : minimaliste, esprit Apple — police système (`-apple-system, BlinkMacSystemFont, "SF Pro", system-ui`), fonds blancs / gris très clair (mode sombre suivi automatiquement), coins arrondis, ombres légères, aucune bordure lourde, navigation à 4 onglets maximum en bas sur mobile (Planning, Échanges, Mes congés, + « Gestion » pour les admins regroupant le reste). Pas de sous-menus imbriqués.
+- **Style** : minimaliste, esprit Apple — police système (`-apple-system, BlinkMacSystemFont, "SF Pro", system-ui`), fonds blancs / gris très clair (mode sombre suivi automatiquement), coins arrondis, ombres légères, aucune bordure lourde, navigation : onglets en bas (barre latérale ≥ 1024 px) — Planning, Échanges, Mes congés pour tous, + Gestion pour les admins. **Pas de cloche** : les notifications sont des pastilles rouges chiffrées sur l'onglet concerné (Échanges : demandes reçues/conclues ; Mes congés : décisions, campagnes ouvertes ; Gestion : alertes à traiter). Gestion = une liste simple façon Réglages iOS : Statistiques, Congés et campagnes, Alertes (pastille), Médecins, Réglages, Journal et export. Le remplissage se fait **dans l'écran Planning** via un bouton « Modifier » (admins) en haut à droite ; l'impression via une icône de partage en haut à droite. Aucun sous-menu au-delà de la liste Gestion.
 - **Grille du mois** : 3 colonnes « Poste 1 » (jour J1 · nuit N1), « Poste 2 » (jour J2 · nuit N2), « 9 h » (J3), une ligne par jour, défilement vertical uniquement, même disposition sur téléphone et Mac. Nom de famille en entier (`short_name`, unique), police réduite automatiquement pour tenir dans la case. Toucher une case ajoute ce médecin à la mise en couleur (0 à tous simultanément) ; re-toucher le retire ; par défaut, le médecin connecté est coloré.
 - **Thème dans le code** : toutes les valeurs visuelles (palette des médecins, polices, espacements, rayons) dans `src/theme.css` (variables CSS) ; aucune préférence d'affichage dans l'app. La couleur d'un médecin est attribuée automatiquement à la création (première teinte libre de la palette de 16), modifiable par un admin.
 - Pas d'e-mail de notification ; notifications dans l'app uniquement.
@@ -63,12 +63,12 @@ horaires-medecins/
     domain/{types,calendar,penibilite,stats,alerts,suggest,leaveStats,format}.ts
     auth/{AuthProvider,LoginPage,ChangePasswordPage,RequireRole}.tsx
     features/planning/{PlanningPage,MonthGrid,PrintPage}.tsx
-    features/fill/{FillPage,CandidatePanel}.tsx
+    features/fill/{FillMode,CandidatePanel}.tsx   # mode « Modifier » de l'écran Planning
     features/exchanges/{ExchangesPage,NewRequestDialog}.tsx
     features/leave/{MyCalendarPage,CampaignsPage,LeaveValidationPage}.tsx
     features/stats/{StatsPage,EquityTable,LeaveStatsTable,DoctorSheet,UpcomingHolidays}.tsx
-    features/admin/{DoctorsPage,SettingsPage,AlertsPage,JournalPage,ExportButton}.tsx
-    features/notifications/NotificationBell.tsx
+    features/admin/{ManagePage,DoctorsPage,SettingsPage,AlertsPage,JournalPage,ExportButton}.tsx
+    features/notifications/useBadges.ts
   tests/db/*.test.ts                  # tests SQL/RLS via pg
   src/**/*.test.ts(x)                 # tests domaine et composants
 ```
@@ -287,9 +287,9 @@ Convention pour toute la phase C : chaque `src/lib/api/*.ts` expose des fonction
   - `getMyDoctor(): Promise<Doctor & { mustChangePassword: boolean } | null>`, `listDoctors(): Promise<Doctor[]>`.
   - `useAuth(): { doctor: Doctor | null; isAdmin: boolean; loading: boolean; signIn(email, password): Promise<string | null /* message d'erreur fr */>; signOut(): Promise<void> }`
   - `<RequireRole admin>` redirige un utilisateur vers `/planning`.
-  - Routes : `/connexion`, `/mot-de-passe`, `/planning`, `/echanges`, `/mes-conges`, et admin : `/remplir`, `/statistiques`, `/campagnes`, `/conges`, `/alertes`, `/medecins`, `/reglages`, `/journal`, `/imprimer/:year/:month`.
-  - `Layout` : barre de navigation basse sur mobile, latérale ≥ 1024 px ; les entrées admin n'apparaissent que pour les admins.
-- [ ] **Step 1 : tests** : mauvais identifiants → « E-mail ou mot de passe incorrect » ; `mustChangePassword = true` → redirection `/mot-de-passe` ; un utilisateur qui ouvre `/statistiques` est redirigé vers `/planning` ; un admin voit l'entrée « Statistiques ».
+  - Routes : `/connexion`, `/mot-de-passe`, `/planning`, `/echanges`, `/mes-conges`, `/imprimer/:year/:month`, et admin : `/gestion` (liste) puis `/gestion/statistiques`, `/gestion/conges` (campagnes + validation), `/gestion/alertes`, `/gestion/medecins`, `/gestion/reglages`, `/gestion/journal`.
+  - `Layout` : onglets en bas sur mobile, barre latérale ≥ 1024 px ; onglet « Gestion » seulement pour les admins ; chaque onglet accepte une pastille chiffrée (`badge?: number`).
+- [ ] **Step 1 : tests** : mauvais identifiants → « E-mail ou mot de passe incorrect » ; `mustChangePassword = true` → redirection `/mot-de-passe` ; un utilisateur qui ouvre `/statistiques` est redirigé vers `/planning` ; un admin voit l'onglet « Gestion », un utilisateur non.
 - [ ] **Step 2 :** FAIL. **Step 3 :** implémenter (changement de mot de passe : `supabase.auth.updateUser({ password })` puis `rpc('mark_password_changed')`).
 - [ ] **Step 4 :** PASS. **Step 5 :** commit `Connexion et rôles`.
 
@@ -330,21 +330,23 @@ Convention pour toute la phase C : chaque `src/lib/api/*.ts` expose des fonction
 - [ ] **Step 1 : tests** (api mockée) : une ligne par jour avec 3 colonnes et les sous-cases jour/nuit dans les deux premières, noms de famille affichés ; à l'ouverture, les cases du médecin connecté portent sa couleur ; toucher une case de Bernard ajoute toutes ses cases dans sa couleur sans effacer celles du médecin connecté ; re-toucher Bernard retire uniquement les siennes ; un poste avec alerte affiche le point d'exclamation ; un utilisateur sur un mois `preparation` voit « Ce mois n'est pas encore publié ».
 - [ ] **Step 2 :** FAIL. **Step 3 :** implémenter. **Step 4 :** PASS. **Step 5 :** commit `Vue planning`.
 
-### Task 13 : Remplissage assisté et cycle de vie du mois
+### Task 13 : Remplissage assisté (mode « Modifier » du Planning) et cycle de vie du mois
 
 **Files :**
-- Create : `src/features/fill/FillPage.tsx`, `src/features/fill/CandidatePanel.tsx`
-- Test : `src/features/fill/FillPage.test.tsx`
+- Create : `src/features/fill/FillMode.tsx`, `src/features/fill/CandidatePanel.tsx`
+- Modify : `src/features/planning/PlanningPage.tsx` (bouton « Modifier » / « Terminé » en haut à droite, admins uniquement)
+- Test : `src/features/fill/FillMode.test.tsx`
 
 **Interfaces :**
 - Consumes : `rankCandidates`, `upcomingHolidays` (Task 8), `computeEquity` (Task 6), `detectAlerts` (Task 7), api Task 12.
 - Comportement :
-  - Grille du mois (`MonthGrid dense`) ; clic sur une case → `CandidatePanel` à droite (≥ 1024 px) ou en feuille basse (mobile).
+  - En mode « Modifier », la même grille que le Planning ; toucher une case (vide ou non) → `CandidatePanel` à droite (≥ 1024 px) ou en feuille basse (mobile).
   - `CandidatePanel` : par candidat, « Dr B — week-end 17 % → 19 % (groupe 20 %) » ; badges « En congé », « Desiderata », « Déjà de garde ce jour », « A fait ce férié l'an dernier », « N fériés cette année » ; section « Médecins extérieurs » ; bouton « Laisser vide ». Choisir un médecin en congé ou desiderata est permis.
   - Les statistiques sont recalculées en mémoire après chaque attribution (pas de rechargement).
-  - Boutons de statut : « Publier le mois » (`preparation`→`publie`), « Clôturer le mois » (`publie`→`cloture`, confirmation « Le mois sera figé… »), « Repasser en préparation » (`publie`→`preparation`, seulement si aucun échange conclu sur ce mois).
-  - Encadré « Fériés à venir » (`upcomingHolidays` sur 3 mois).
-- [ ] **Step 1 : tests** : clic sur un samedi vide → panel classé par % week-end avec le texte de projection ; choisir un médecin en congé crée l'attribution (`setAssignment` appelé) et l'alerte apparaît ; « Clôturer le mois » demande confirmation puis appelle `setMonthStatus(...,'cloture')`.
+  - En mode « Modifier », en haut du mois : « Publier le mois » (`preparation`→`publie`), « Clôturer le mois » (`publie`→`cloture`, confirmation « Le mois sera figé… »), « Repasser en préparation » (`publie`→`preparation`, seulement si aucun échange conclu sur ce mois).
+  - Encadré repliable « Fériés à venir » (`upcomingHolidays` sur 3 mois), visible en mode « Modifier » uniquement.
+  - Hors mode « Modifier », toucher une case garde son rôle de mise en couleur (Task 12).
+- [ ] **Step 1 : tests** : un utilisateur ne voit pas le bouton « Modifier » ; en mode « Modifier », toucher un samedi vide → panel classé par % week-end avec le texte de projection ; choisir un médecin en congé crée l'attribution (`setAssignment` appelé) et l'alerte apparaît ; « Clôturer le mois » demande confirmation puis appelle `setMonthStatus(...,'cloture')`.
 - [ ] **Step 2 :** FAIL. **Step 3 :** implémenter. **Step 4 :** PASS. **Step 5 :** commit `Remplissage assisté`.
 
 ### Task 14 : Échanges et notifications — base de données
@@ -384,16 +386,16 @@ Convention pour toute la phase C : chaque `src/lib/api/*.ts` expose des fonction
 ### Task 15 : Échanges et notifications — interface
 
 **Files :**
-- Create : `src/lib/api/exchanges.ts`, `src/lib/api/notifications.ts`, `src/features/exchanges/ExchangesPage.tsx`, `src/features/exchanges/NewRequestDialog.tsx`, `src/features/notifications/NotificationBell.tsx`
-- Modify : `src/features/planning/PlanningPage.tsx` (clic sur un de ses postes → `NewRequestDialog`), `src/components/Layout.tsx` (cloche)
+- Create : `src/lib/api/exchanges.ts`, `src/lib/api/notifications.ts`, `src/features/exchanges/ExchangesPage.tsx`, `src/features/exchanges/NewRequestDialog.tsx`, `src/features/notifications/useBadges.ts`
+- Modify : `src/features/planning/PlanningPage.tsx` (second toucher / appui long sur un de ses postes → `NewRequestDialog`), `src/components/Layout.tsx` (pastilles)
 - Test : `src/features/exchanges/exchanges.test.tsx`
 
 **Interfaces :**
 - api : une fonction par RPC de la Task 14 (`createExchangeRequest`, `respondExchangeRequest`, `offerOnRequest`, `chooseOffer`, `takeCession`, `withdrawExchangeRequest`, `adminCancelExchange`), `listMyExchanges()`, `listOpenBroadcasts()` ; erreurs `caduque` → « Ce poste a changé entre-temps, la demande n'est plus valable » ; `deja_reprise` → « Ce poste a déjà été repris ».
-- `listNotifications()`, `markAllRead()`, abonnement Supabase Realtime facultatif — sinon rafraîchissement toutes les 60 s et au retour au premier plan.
+- `listNotifications()`, `markRead(kinds: string[])` ; `useBadges(): { echanges: number; conges: number; gestion: number }` — non-lues regroupées par onglet selon `kind` (`echange_*` → Échanges ; `conge_*`, `campagne_*` → Mes congés ; `gestion` = nombre d'alertes non retirées, admins) ; ouvrir un onglet marque ses notifications comme lues ; abonnement Supabase Realtime facultatif — sinon rafraîchissement toutes les 60 s et au retour au premier plan.
 - `NewRequestDialog` : 2 choix (Échanger / Céder) × 2 choix (À un collègue / À tous) ; pour un échange ciblé, choisir le collègue puis l'un de ses postes futurs.
 - `ExchangesPage` : onglets « Reçues », « Envoyées », « Ouvertes à tous » ; boutons Accepter / Refuser / Proposer un de mes postes / Reprendre / Retirer ; pour les admins, onglet « Historique » avec « Annuler ».
-- [ ] **Step 1 : tests** : le dialogue n'affiche le choix du poste en retour que pour « Échanger » + « À un collègue » ; « Reprendre » sur une cession déjà reprise affiche « Ce poste a déjà été repris » ; la cloche affiche le nombre de non-lues.
+- [ ] **Step 1 : tests** : le dialogue n'affiche le choix du poste en retour que pour « Échanger » + « À un collègue » ; « Reprendre » sur une cession déjà reprise affiche « Ce poste a déjà été repris » ; l'onglet Échanges affiche une pastille « 2 » pour deux demandes reçues non lues, qui disparaît à l'ouverture de l'onglet.
 - [ ] **Step 2 :** FAIL. **Step 3 :** implémenter. **Step 4 :** PASS. **Step 5 :** commit `Échanges : interface et notifications`.
 
 ### Task 16 : Congés, desiderata et campagnes — base de données
@@ -430,7 +432,7 @@ Convention pour toute la phase C : chaque `src/lib/api/*.ts` expose des fonction
 
 **Files :**
 - Create : `src/lib/api/leave.ts`, `src/features/leave/MyCalendarPage.tsx`, `src/features/leave/CampaignsPage.tsx`, `src/features/leave/LeaveValidationPage.tsx`
-- Modify : `PlanningPage`, `FillPage` (passent maintenant `leaves` et `desiderata` réels)
+- Modify : `PlanningPage`, `FillMode` (passent maintenant `leaves` et `desiderata` réels)
 - Test : `src/features/leave/leave.test.tsx`
 
 **Interfaces :**
@@ -445,7 +447,7 @@ Convention pour toute la phase C : chaque `src/lib/api/*.ts` expose des fonction
 
 **Files :**
 - Create : `supabase/migrations/0004_alertes.sql`, `src/lib/api/alerts.ts`, `src/features/admin/AlertsPage.tsx`
-- Modify : `PlanningPage`, `FillPage` (filtrent les alertes retirées)
+- Modify : `PlanningPage`, `FillMode` (filtrent les alertes retirées)
 - Test : `tests/db/alertes.test.ts`, `src/features/admin/AlertsPage.test.tsx`
 
 **Interfaces :**
@@ -488,14 +490,14 @@ Convention pour toute la phase C : chaque `src/lib/api/*.ts` expose des fonction
 **Files :** Create `src/features/planning/PrintPage.tsx`, styles `@media print` dans `src/index.css` ; Test `src/features/planning/PrintPage.test.tsx`
 
 **Interfaces :**
-- Route `/imprimer/:year/:month` (tous les médecins connectés, mois `publie` ou `cloture`). Grille A4 portrait : une ligne par date (« lu 01/02 »), colonnes J1, J2, J3, N1, N2 ; week-ends et fériés grisés ; en-tête « Planning février 2027 — Clôturé le 01/03/2027 » (ou « Publié, non clôturé ») ; mention « Corrigé après clôture » si applicable ; pied « Imprimé le … ». Navigation et boutons masqués à l'impression. Bouton « Imprimer / PDF » → `window.print()`.
+- Route `/imprimer/:year/:month` (tous les médecins connectés, mois `publie` ou `cloture`). Grille A4 portrait : une ligne par date (« lu 01/02 »), colonnes J1, J2, J3, N1, N2 ; week-ends et fériés grisés ; en-tête « Planning février 2027 — Clôturé le 01/03/2027 » (ou « Publié, non clôturé ») ; mention « Corrigé après clôture » si applicable ; pied « Imprimé le … ». Navigation et boutons masqués à l'impression. Bouton « Imprimer / PDF » → `window.print()`. Accès depuis l'icône de partage en haut à droite de l'écran Planning.
 - [ ] **Step 1 : tests** : l'en-tête contient le mois et le statut ; 28 lignes pour février 2027 ; les noms externes apparaissent.
 - [ ] **Step 2 :** FAIL. **Step 3 :** implémenter. **Step 4 :** PASS. **Step 5 :** commit `Version imprimable`.
 
 ### Task 22 : Journal et export complet
 
 **Files :**
-- Create : `src/lib/api/journal.ts`, `src/features/admin/JournalPage.tsx`, `src/features/admin/ExportButton.tsx`, `src/lib/exportWorkbook.ts`
+- Create : `src/features/admin/ManagePage.tsx` (liste Gestion : Statistiques, Congés et campagnes, Alertes + pastille, Médecins, Réglages, Journal et export), `src/lib/api/journal.ts`, `src/features/admin/JournalPage.tsx`, `src/features/admin/ExportButton.tsx`, `src/lib/exportWorkbook.ts`
 - Test : `src/lib/exportWorkbook.test.ts`, `src/features/admin/JournalPage.test.tsx`
 
 **Interfaces :**
