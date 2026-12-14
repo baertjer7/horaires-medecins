@@ -13,3 +13,20 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+  test-db:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installer PostgreSQL 16 si absent
+        run: |
+          if ! ls /usr/lib/postgresql/16/bin/pg_ctl >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16
+          fi
+          sudo systemctl stop postgresql || true
+      - run: npm ci
+      - run: npm run test:db
