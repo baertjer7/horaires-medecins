@@ -77,6 +77,12 @@ language sql stable security definer set search_path = '' as $$
   )
 $$;
 
+-- Date du jour à Bruxelles (current_date suit le fuseau de la session, UTC sur Supabase).
+create function public.today_local() returns date
+language sql stable set search_path = '' as $$
+  select (now() at time zone 'Europe/Brussels')::date
+$$;
+
 -- Seule écriture permise à un utilisateur sur doctors : sa propre ligne, ce seul champ.
 create function public.mark_password_changed() returns void
 language sql volatile security definer set search_path = '' as $$
@@ -155,10 +161,11 @@ create trigger assignments_month_guard before insert or update or delete on publ
 -- nécessaire. Pas de DELETE sur doctors ni assignments : rien n'est supprimé
 -- physiquement (un départ coupe le login, un poste vide = doctor_id null).
 revoke execute on function public.current_doctor_id(), public.is_admin(),
-  public.mark_password_changed(), public.audit_row(), public.assignments_month_guard()
+  public.today_local(), public.mark_password_changed(), public.audit_row(),
+  public.assignments_month_guard()
   from public, anon, authenticated;
 grant execute on function public.current_doctor_id(), public.is_admin(),
-  public.mark_password_changed() to authenticated;
+  public.today_local(), public.mark_password_changed() to authenticated;
 
 grant usage on schema public to authenticated, service_role;
 

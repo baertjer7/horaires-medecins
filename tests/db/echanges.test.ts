@@ -78,7 +78,7 @@ async function notifs(
 ): Promise<{ kind: string; message: string }[]> {
   const r = await asService((c) =>
     c.query(
-      "select kind, message from notifications where doctor_id = $1 order by created_at",
+      "select kind, message from notifications where doctor_id = $1 and kind like 'echange_%' order by created_at",
       [doctorId],
     ),
   );
@@ -384,14 +384,18 @@ describe("notifications", () => {
     await create(A, sat, "cession", "cible", B.doctorId);
     const mine = (await call(
       B,
-      "select id, doctor_id from notifications",
+      "select id, doctor_id from notifications where kind like 'echange_%'",
       [],
     )) as {
       rows: { id: string; doctor_id: string }[];
     };
     expect(mine.rows).toHaveLength(1);
     expect(mine.rows[0].doctor_id).toBe(B.doctorId);
-    const others = (await call(C, "select id from notifications", [])) as {
+    const others = (await call(
+      C,
+      "select id from notifications where kind like 'echange_%'",
+      [],
+    )) as {
       rows: unknown[];
     };
     expect(others.rows).toHaveLength(0);

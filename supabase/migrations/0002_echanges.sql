@@ -114,10 +114,17 @@ language sql stable security definer set search_path = '' as $$
   select display_name from public.doctors where id = p_doctor_id
 $$;
 
-create function public.exchange_notify(p_doctor_ids uuid[], p_kind text, p_message text) returns void
+-- Notification interne (aussi utilisée par les congés, campagnes et publications).
+create function public.notify(p_doctor_ids uuid[], p_kind text, p_message text, p_link text)
+returns void
 language sql volatile security definer set search_path = '' as $$
   insert into public.notifications (doctor_id, kind, message, link)
-  select distinct d, p_kind, p_message, '/echanges' from unnest(p_doctor_ids) as d where d is not null
+  select distinct d, p_kind, p_message, p_link from unnest(p_doctor_ids) as d where d is not null
+$$;
+
+create function public.exchange_notify(p_doctor_ids uuid[], p_kind text, p_message text) returns void
+language sql volatile security definer set search_path = '' as $$
+  select public.notify(p_doctor_ids, p_kind, p_message, '/echanges')
 $$;
 
 -- Verrouille les postes donnés, toujours dans le même ordre (évite les interblocages).
@@ -132,7 +139,7 @@ $$;
 create function public.exchange_assert_open_post(p_date date) returns void
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  if p_date < current_date then
+  if p_date < public.today_local() then
     raise exception 'Ce poste est déjà passé';
   end if;
   if not exists (
@@ -238,7 +245,7 @@ begin
     array[r.requester_id, p_taker] || array(
       select id from public.doctors
       where role in ('admin1', 'admin2') and user_id is not null
-        and (end_date is null or end_date >= current_date)
+        and (end_date is null or end_date >= public.today_local())
     ),
     'echange_conclu',
     v_message
@@ -339,7 +346,7 @@ begin
     case when p_mode = 'cible' then array[p_target_doctor_id] else array(
       select id from public.doctors
       where id <> v_me and not is_external and user_id is not null
-        and (end_date is null or end_date >= current_date)
+        and (end_date is null or end_date >= public.today_local())
     ) end,
     'echange_demande',
     v_message
@@ -590,7 +597,8 @@ $$;
 revoke execute on function
   public.exchange_assignment_changed(), public.exchange_request_closed(),
   public.exchange_post_label(uuid), public.exchange_doctor_name(uuid),
-  public.exchange_notify(uuid[], text, text), public.exchange_lock(uuid[]),
+  public.notify(uuid[], text, text, text), public.exchange_notify(uuid[], text, text),
+  public.exchange_lock(uuid[]),
   public.exchange_assert_open_post(date), public.exchange_raise_if_closed(text),
   public.exchange_get(uuid), public.exchange_load_open(uuid, uuid),
   public.exchange_conclude(public.exchange_requests, uuid, uuid),
