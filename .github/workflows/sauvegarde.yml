@@ -1,0 +1,40 @@
+name: Sauvegarde quotidienne
+
+on:
+  schedule:
+    - cron: '17 2 * * *' # 02:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sauvegarde
+  cancel-in-progress: false
+
+jobs:
+  sauvegarde:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Exporter les données
+        run: node scripts/export.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - name: Enregistrer et publier les changements
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "sauvegarde-quotidienne"
+            git config user.email "actions@users.noreply.github.com"
+            git add -A
+            git commit -m "Sauvegarde $(date -u +%Y-%m-%d)"
+            git push
+          else
+            echo "Aucun changement depuis la dernière sauvegarde."
+          fi

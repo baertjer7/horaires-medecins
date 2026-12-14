@@ -1,0 +1,15 @@
+{
+  "name": "horaires-medecins-sauvegardes",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Sauvegarde quotidienne des données de Horaires médecins",
+  "scripts": {
+    "export": "node scripts/export.mjs",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}
