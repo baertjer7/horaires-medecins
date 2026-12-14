@@ -6,6 +6,8 @@ import { addDays, datesOfMonth } from '../../domain/calendar'
 import { colorVar, todayIso } from '../../domain/doctors'
 import { DEFAULT_SETTINGS } from '../../domain/types'
 import type { Assignment, Doctor, Settings } from '../../domain/types'
+import NewRequestDialog from '../exchanges/NewRequestDialog'
+import { postLabel } from '../exchanges/postLabel'
 import FillMode from '../fill/FillMode'
 import { listDoctors } from '../../lib/api/doctors'
 import { getMonth } from '../../lib/api/months'
@@ -119,6 +121,10 @@ export default function PlanningPage() {
   const [error, setError] = useState<string | null>(null)
   const [highlighted, setHighlighted] = useState<Set<string>>(() => new Set(me ? [me.id] : []))
   const [editing, setEditing] = useState(false)
+  /** Dernier de ses propres postes touché, s'il peut s'échanger : propose « Échanger / Céder ». */
+  const [exchangeable, setExchangeable] = useState<Assignment | null>(null)
+  const [requesting, setRequesting] = useState<Assignment | null>(null)
+  const [requestSent, setRequestSent] = useState(false)
   const touchStart = useRef<{ x: number; y: number } | null>(null)
 
   // Le médecin connecté peut n'être connu qu'après l'ouverture de l'écran : il est alors coloré à son arrivée.
@@ -146,6 +152,7 @@ export default function PlanningPage() {
     const key = keyOf(ym)
     const dates = datesOfMonth(ym.year, ym.month)
     setError(null)
+    setExchangeable(null)
     ;(async () => {
       const info = await getMonth(ym.year, ym.month)
       const visible = isAdmin || info.status !== 'preparation'
@@ -171,6 +178,13 @@ export default function PlanningPage() {
   const canEdit = isAdmin && assignments !== null
   const isEditing = editing && canEdit
 
+  // « Demande envoyée » s'efface seul.
+  useEffect(() => {
+    if (!requestSent) return
+    const timer = setTimeout(() => setRequestSent(false), 3000)
+    return () => clearTimeout(timer)
+  }, [requestSent])
+
   // Liées au mois affiché : une réponse tardive (ex. annulation après erreur) ne touche pas un autre mois.
   const shownKey = keyOf(ym)
   function updateAssignments(update: (prev: Assignment[]) => Assignment[]) {
@@ -183,6 +197,10 @@ export default function PlanningPage() {
 
   function toggle(target: Assignment | EmptyPost) {
     const doctorId = 'doctorId' in target ? target.doctorId : null
+    const canExchange =
+      doctorId !== null && doctorId === myId && current?.info.status === 'publie' && target.date >= todayIso()
+    setExchangeable(canExchange ? (target as Assignment) : null)
+    setRequestSent(false)
     if (!doctorId) return
     setHighlighted((prev) => {
       const next = new Set(prev)
@@ -297,6 +315,49 @@ export default function PlanningPage() {
           />
         )}
       </div>
+
+      {!isEditing && (exchangeable || requestSent) && (
+        <div
+          className={`pointer-events-none fixed inset-x-3 z-20 flex justify-center *:pointer-events-auto lg:left-[calc(var(--sidebar-width)+var(--space-4))] lg:right-[var(--space-4)] ${
+            highlightedDoctors.length > 0
+              ? 'bottom-[calc(var(--nav-height)+var(--space-2)+var(--floating-stack-offset))] lg:bottom-[calc(var(--space-4)+var(--floating-stack-offset))]'
+              : 'bottom-[calc(var(--nav-height)+var(--space-2))] lg:bottom-[var(--space-4)]'
+          }`}
+        >
+          {requestSent ? (
+            <p role="status" className="rounded-full bg-[var(--color-bar)] px-4 py-2 text-[13px] shadow-[var(--shadow-soft)] [backdrop-filter:var(--blur-bar)]">
+              Demande envoyée
+            </p>
+          ) : (
+            exchangeable && (
+              <button
+                type="button"
+                onClick={() => setRequesting(exchangeable)}
+                className="flex items-center gap-2 rounded-full bg-[var(--color-accent)] py-2 pl-4 pr-3 text-[13px] font-medium text-white shadow-[var(--shadow-soft)] active:opacity-80"
+              >
+                <span>Échanger / Céder</span>
+                <span aria-hidden="true" className="font-normal opacity-80">
+                  {postLabel(exchangeable)}
+                </span>
+              </button>
+            )
+          )}
+        </div>
+      )}
+
+      {requesting && myId && (
+        <NewRequestDialog
+          assignment={requesting}
+          doctors={doctors}
+          meId={myId}
+          onClose={() => setRequesting(null)}
+          onCreated={() => {
+            setRequesting(null)
+            setExchangeable(null)
+            setRequestSent(true)
+          }}
+        />
+      )}
 
       {highlightedDoctors.length > 0 && (
         <HighlightBar doctors={highlightedDoctors} onRemove={remove} onClear={() => setHighlighted(new Set())} />

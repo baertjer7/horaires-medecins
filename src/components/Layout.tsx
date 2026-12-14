@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
+import { useBadges } from '../features/notifications/useBadges'
 
 export interface Badges {
   echanges?: number
@@ -62,4 +63,9 @@ export default function Layout({ badges = {} }: { badges?: Badges }) {
       </nav>
     </div>
   )
+}
+
+/** Mise en page de l'app avec les pastilles tenues à jour. */
+export function AppLayout() {
+  return <Layout badges={useBadges()} />
 }

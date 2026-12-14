@@ -4,6 +4,7 @@ import { datesOfMonth, weekday } from '../../domain/calendar'
 import type { Period } from '../../domain/stats'
 import { rankCandidates, upcomingHolidays } from '../../domain/suggest'
 import type { Assignment, Desideratum, Doctor, IsoDate, LeaveRequest, PostCode, Settings } from '../../domain/types'
+import { monthHasConcludedExchanges } from '../../lib/api/exchanges'
 import { setMonthStatus } from '../../lib/api/months'
 import type { MonthInfo, MonthStatus } from '../../lib/api/months'
 import { getAssignments, setAssignment } from '../../lib/api/planning'
@@ -73,6 +74,8 @@ export default function FillMode({
   const [confirmClose, setConfirmClose] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** Un échange conclu touche ce mois : il ne peut plus repasser en préparation. `null` : inconnu. */
+  const [hasExchanges, setHasExchanges] = useState<boolean | null>(null)
 
   const dates = useMemo(() => datesOfMonth(year, month), [year, month])
   const monthFrom = dates[0]
@@ -87,6 +90,20 @@ export default function FillMode({
       active = false
     }
   }, [year])
+
+  const isPublished = info.status === 'publie'
+  useEffect(() => {
+    if (!isPublished) return
+    let active = true
+    setHasExchanges(null)
+    monthHasConcludedExchanges(year, month)
+      .then((v) => active && setHasExchanges(v))
+      // Vérification impossible : on laisse le bouton actif plutôt que de bloquer l'admin.
+      .catch(() => active && setHasExchanges(false))
+    return () => {
+      active = false
+    }
+  }, [isPublished, year, month])
 
   /** Année en cours : la copie chargée hors du mois affiché, l'état vivant pour le mois. */
   const yearAssignments = useMemo(() => {
@@ -200,7 +217,8 @@ export default function FillMode({
                 </button>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || hasExchanges !== false}
+                  aria-describedby={hasExchanges ? 'garde-preparation' : undefined}
                   className={secondaryPill}
                   onClick={() => void changeStatus('preparation')}
                 >
@@ -209,6 +227,11 @@ export default function FillMode({
               </>
             )}
           </div>
+          {info.status === 'publie' && hasExchanges && (
+            <p id="garde-preparation" className="text-[13px] text-[var(--color-text-muted)]">
+              Des échanges ont été conclus sur ce mois : annulez-les d’abord (Échanges › Historique).
+            </p>
+          )}
 
           {confirmClose && (
             <div

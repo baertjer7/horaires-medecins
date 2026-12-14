@@ -12,12 +12,14 @@ const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn(), setAssignment: 
 const monthsApi = vi.hoisted(() => ({ getMonth: vi.fn(), setMonthStatus: vi.fn() }))
 const settingsApi = vi.hoisted(() => ({ getSettings: vi.fn(), saveSettings: vi.fn() }))
 const doctorsApi = vi.hoisted(() => ({ listDoctors: vi.fn() }))
+const exchangesApi = vi.hoisted(() => ({ monthHasConcludedExchanges: vi.fn() }))
 const auth = vi.hoisted(() => ({ value: { doctor: null as unknown, isAdmin: false } }))
 
 vi.mock('../../lib/api/planning', () => planningApi)
 vi.mock('../../lib/api/months', () => monthsApi)
 vi.mock('../../lib/api/settings', () => settingsApi)
 vi.mock('../../lib/api/doctors', () => doctorsApi)
+vi.mock('../../lib/api/exchanges', () => exchangesApi)
 vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => auth.value }))
 
 function doctor(id: string, shortName: string, color: string, isExternal = false): Doctor {
@@ -91,6 +93,7 @@ beforeEach(() => {
   monthsApi.setMonthStatus.mockResolvedValue(undefined)
   planningApi.setAssignment.mockResolvedValue(undefined)
   settingsApi.getSettings.mockResolvedValue(DEFAULT_SETTINGS)
+  exchangesApi.monthHasConcludedExchanges.mockResolvedValue(false)
 })
 
 afterEach(() => vi.useRealTimers())
@@ -222,6 +225,17 @@ describe('mode « Modifier » du Planning', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Repasser en préparation' }))
     expect(monthsApi.setMonthStatus).toHaveBeenLastCalledWith(2027, 1, 'preparation')
     expect(await screen.findByText('En préparation')).toBeInTheDocument()
+  })
+
+  it('« Repasser en préparation » désactivé, avec explication, si un échange a été conclu sur le mois', async () => {
+    exchangesApi.monthHasConcludedExchanges.mockResolvedValue(true)
+    renderPage()
+    await enterEditMode()
+    expect(exchangesApi.monthHasConcludedExchanges).toHaveBeenCalledWith(2027, 1)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Repasser en préparation' })).toBeDisabled())
+    expect(
+      screen.getByText('Des échanges ont été conclus sur ce mois : annulez-les d’abord (Échanges › Historique).'),
+    ).toBeInTheDocument()
   })
 
   it('« Terminé » quitte le mode « Modifier »', async () => {

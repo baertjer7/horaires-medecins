@@ -26,6 +26,8 @@
 
   --nav-height: 56px;
   --sidebar-width: 220px;
+  /* Décalage d'une action flottante posée au-dessus de la barre des médecins colorés. */
+  --floating-stack-offset: 52px;
 
   /* Grille du planning. */
   --grid-date-width: 38px;

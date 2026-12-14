@@ -1,0 +1,351 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Assignment, Doctor } from '../../domain/types'
+import { DEFAULT_SETTINGS } from '../../domain/types'
+import { AppLayout } from '../../components/Layout'
+import { exchangeErrorMessage, onlyPublished } from '../../lib/api/exchanges'
+import type { ExchangeRequest } from '../../lib/api/exchanges'
+import PlanningPage from '../planning/PlanningPage'
+import ExchangesPage from './ExchangesPage'
+import NewRequestDialog from './NewRequestDialog'
+
+const rpc = vi.hoisted(() => vi.fn())
+const exchangesApi = vi.hoisted(() => ({
+  listMyExchanges: vi.fn(),
+  listOpenBroadcasts: vi.fn(),
+  listConcludedExchanges: vi.fn(),
+  listUpcomingPosts: vi.fn(),
+}))
+const notificationsApi = vi.hoisted(() => ({ listNotifications: vi.fn(), markRead: vi.fn() }))
+const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn(), setAssignment: vi.fn() }))
+const monthsApi = vi.hoisted(() => ({ getMonth: vi.fn(), setMonthStatus: vi.fn() }))
+const settingsApi = vi.hoisted(() => ({ getSettings: vi.fn(), saveSettings: vi.fn() }))
+const doctorsApi = vi.hoisted(() => ({ listDoctors: vi.fn() }))
+const auth = vi.hoisted(() => ({ value: { doctor: null as unknown, isAdmin: false } }))
+
+vi.mock('../../lib/supabase', () => ({ supabase: { rpc } }))
+// Les lectures sont simulées ; les RPC (et leur traduction d'erreurs) restent les vraies.
+vi.mock('../../lib/api/exchanges', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/api/exchanges')>()),
+  ...exchangesApi,
+}))
+vi.mock('../../lib/api/notifications', () => notificationsApi)
+vi.mock('../../lib/api/planning', () => planningApi)
+vi.mock('../../lib/api/months', () => monthsApi)
+vi.mock('../../lib/api/settings', () => settingsApi)
+vi.mock('../../lib/api/doctors', () => doctorsApi)
+vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => auth.value }))
+
+function doctor(id: string, shortName: string, isExternal = false): Doctor {
+  return {
+    id, displayName: `Dr ${shortName}`, shortName, color: '3', role: 'utilisateur',
+    isExternal, fixedDays: false, startDate: '2020-01-01', endDate: null,
+  }
+}
+
+const martin = doctor('d0', 'Martin')
+const bernard = doctor('d1', 'Bernard')
+const leroy = doctor('d2', 'Leroy')
+const dupont = doctor('x1', 'Dupont', true)
+const doctors = [martin, bernard, leroy, dupont]
+
+const mine: Assignment = { id: 'a1', date: '2027-01-20', post: 'J1', doctorId: 'd0' }
+
+function request(over: Partial<ExchangeRequest>): ExchangeRequest {
+  return {
+    id: 'r1', kind: 'cession', mode: 'cantonade', status: 'ouverte',
+    requesterId: 'd1', targetDoctorId: null, takerId: null,
+    post: { id: 'a9', date: '2027-01-22', post: 'N1' }, targetPost: null, takenPost: null,
+    createdAt: '2027-01-10T10:00:00Z', concludedAt: null, offers: [],
+    ...over,
+  }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2027, 0, 15, 10, 0))
+  auth.value = { doctor: martin, isAdmin: false }
+  doctorsApi.listDoctors.mockResolvedValue(doctors)
+  exchangesApi.listMyExchanges.mockResolvedValue([])
+  exchangesApi.listOpenBroadcasts.mockResolvedValue([])
+  exchangesApi.listConcludedExchanges.mockResolvedValue([])
+  exchangesApi.listUpcomingPosts.mockResolvedValue([])
+  notificationsApi.listNotifications.mockResolvedValue([])
+  notificationsApi.markRead.mockResolvedValue(undefined)
+  monthsApi.getMonth.mockResolvedValue({ status: 'publie', correctedAfterClose: false, closedAt: null })
+  settingsApi.getSettings.mockResolvedValue(DEFAULT_SETTINGS)
+})
+
+afterEach(() => vi.useRealTimers())
+
+describe('NewRequestDialog', () => {
+  function renderDialog() {
+    return render(
+      <NewRequestDialog assignment={mine} doctors={doctors} meId="d0" onClose={vi.fn()} onCreated={vi.fn()} />,
+    )
+  }
+
+  it('n’affiche le choix du poste en retour que pour « Échanger » + « À un collègue »', async () => {
+    exchangesApi.listUpcomingPosts.mockResolvedValue([{ id: 'b1', date: '2027-01-25', post: 'N2' }])
+    renderDialog()
+    const dialog = screen.getByRole('dialog', { name: 'Échanger ou céder' })
+    expect(within(dialog).getByText(/Poste 1 jour, mercredi 20 janvier/)).toBeInTheDocument()
+
+    // Collègues : ni soi-même, ni les extérieurs.
+    const colleague = within(dialog).getByRole('combobox', { name: 'Collègue' })
+    const options = within(colleague).getAllByRole('option').map((o) => o.textContent)
+    expect(options).toEqual(['Choisir…', 'Bernard', 'Leroy'])
+
+    await userEvent.selectOptions(colleague, 'd1')
+    expect(exchangesApi.listUpcomingPosts).toHaveBeenCalledWith('d1')
+    const back = await within(dialog).findByRole('combobox', { name: 'Son poste en retour' })
+    expect(within(back).getByRole('option', { name: 'Poste 2 nuit, lundi 25 janvier' })).toBeInTheDocument()
+
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Céder' }))
+    expect(within(dialog).queryByRole('combobox', { name: 'Son poste en retour' })).not.toBeInTheDocument()
+
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Échanger' }))
+    expect(within(dialog).getByRole('combobox', { name: 'Son poste en retour' })).toBeInTheDocument()
+
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'À tous' }))
+    expect(within(dialog).queryByRole('combobox', { name: 'Son poste en retour' })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('combobox', { name: 'Collègue' })).not.toBeInTheDocument()
+  })
+
+  it('envoie un échange ciblé avec le poste demandé en retour', async () => {
+    exchangesApi.listUpcomingPosts.mockResolvedValue([{ id: 'b1', date: '2027-01-25', post: 'N2' }])
+    rpc.mockResolvedValue({ data: 'r9', error: null })
+    renderDialog()
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Collègue' }), 'd1')
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Son poste en retour' }), 'b1')
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer la demande' }))
+    expect(rpc).toHaveBeenCalledWith('create_exchange_request', {
+      p_assignment_id: 'a1',
+      p_kind: 'echange',
+      p_mode: 'cible',
+      p_target_doctor_id: 'd1',
+      p_target_assignment_id: 'b1',
+    })
+  })
+
+  it('une cession à tous n’envoie ni collègue ni poste en retour', async () => {
+    rpc.mockResolvedValue({ data: 'r9', error: null })
+    renderDialog()
+    await userEvent.click(screen.getByRole('radio', { name: 'Céder' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'À tous' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer la demande' }))
+    expect(rpc).toHaveBeenCalledWith('create_exchange_request', {
+      p_assignment_id: 'a1',
+      p_kind: 'cession',
+      p_mode: 'cantonade',
+      p_target_doctor_id: null,
+      p_target_assignment_id: null,
+    })
+  })
+})
+
+describe('ExchangesPage', () => {
+  function renderPage() {
+    return render(
+      <MemoryRouter>
+        <ExchangesPage />
+      </MemoryRouter>,
+    )
+  }
+
+  it('« Reprendre » une cession déjà reprise affiche « Ce poste a déjà été repris »', async () => {
+    exchangesApi.listOpenBroadcasts.mockResolvedValue([request({})])
+    rpc.mockResolvedValue({ data: null, error: { message: 'deja_reprise' } })
+    renderPage()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Ouvertes à tous' }))
+    expect(await screen.findByText(/Bernard cède son Poste 1 nuit, vendredi 22 janvier/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Reprendre' }))
+    expect(rpc).toHaveBeenCalledWith('take_cession', { p_request_id: 'r1' })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ce poste a déjà été repris')
+  })
+
+  it('« Reçues » : Accepter une demande devenue caduque explique pourquoi', async () => {
+    exchangesApi.listMyExchanges.mockResolvedValue([
+      request({
+        kind: 'echange', mode: 'cible', targetDoctorId: 'd0',
+        targetPost: { id: 'a1', date: '2027-01-20', post: 'J1' },
+      }),
+    ])
+    rpc.mockResolvedValue({ data: null, error: { message: 'caduque' } })
+    renderPage()
+    expect(
+      await screen.findByText(/Bernard vous propose son Poste 1 nuit, vendredi 22 janvier contre votre Poste 1 jour, mercredi 20 janvier/),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Refuser' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Accepter' }))
+    expect(rpc).toHaveBeenCalledWith('respond_exchange_request', { p_request_id: 'r1', p_accept: true })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Ce poste a changé entre-temps, la demande n’est plus valable',
+    )
+  })
+
+  it('« Envoyées » : Retirer une demande ouverte ; Accepter une offre reçue à la cantonade', async () => {
+    exchangesApi.listMyExchanges.mockResolvedValue([
+      request({
+        kind: 'echange', requesterId: 'd0', post: { id: 'a1', date: '2027-01-20', post: 'J1' },
+        offers: [{ id: 'o1', offererId: 'd2', offered: { id: 'c1', date: '2027-01-27', post: 'J3' }, status: 'proposee' }],
+      }),
+    ])
+    rpc.mockResolvedValue({ data: null, error: null })
+    renderPage()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Envoyées' }))
+    expect(await screen.findByText(/Leroy propose son 9 h, mercredi 27 janvier/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Accepter' }))
+    expect(rpc).toHaveBeenCalledWith('choose_offer', { p_offer_id: 'o1' })
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer' }))
+    expect(rpc).toHaveBeenCalledWith('withdraw_exchange_request', { p_request_id: 'r1' })
+  })
+
+  it('« Proposer un de mes postes » sur un échange à tous', async () => {
+    exchangesApi.listOpenBroadcasts.mockResolvedValue([request({ kind: 'echange' })])
+    exchangesApi.listUpcomingPosts.mockResolvedValue([mine])
+    rpc.mockResolvedValue({ data: 'o1', error: null })
+    renderPage()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Ouvertes à tous' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Proposer un de mes postes' }))
+    expect(exchangesApi.listUpcomingPosts).toHaveBeenCalledWith('d0')
+    await userEvent.click(await screen.findByRole('button', { name: 'Poste 1 jour, mercredi 20 janvier' }))
+    expect(rpc).toHaveBeenCalledWith('offer_on_request', { p_request_id: 'r1', p_offered_assignment_id: 'a1' })
+  })
+
+  it('« Historique » n’apparaît pas pour un utilisateur', async () => {
+    renderPage()
+    await screen.findByRole('tab', { name: 'Reçues' })
+    expect(screen.queryByRole('tab', { name: 'Historique' })).not.toBeInTheDocument()
+  })
+
+  it('un admin annule un échange conclu après confirmation ; « modifie_depuis » est expliqué', async () => {
+    auth.value = { doctor: martin, isAdmin: true }
+    exchangesApi.listConcludedExchanges.mockResolvedValue([
+      request({ status: 'conclue', takerId: 'd2', concludedAt: '2027-01-12T09:00:00Z' }),
+    ])
+    rpc.mockResolvedValue({ data: null, error: { message: 'modifie_depuis' } })
+    renderPage()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Historique' }))
+    expect(await screen.findByText(/Bernard → Leroy : Poste 1 nuit, vendredi 22 janvier/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect(rpc).not.toHaveBeenCalled()
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Annuler l’échange' }))
+    expect(rpc).toHaveBeenCalledWith('admin_cancel_exchange', { p_request_id: 'r1' })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Les postes ont été modifiés depuis, corrigez à la main')
+  })
+})
+
+describe('api échanges', () => {
+  it('traduit les erreurs stables et relaie les autres messages', () => {
+    expect(exchangeErrorMessage('caduque')).toBe('Ce poste a changé entre-temps, la demande n’est plus valable')
+    expect(exchangeErrorMessage('deja_reprise')).toBe('Ce poste a déjà été repris')
+    expect(exchangeErrorMessage('modifie_depuis')).toBe('Les postes ont été modifiés depuis, corrigez à la main')
+    expect(exchangeErrorMessage('offre_indisponible')).toBe('Cette offre n’est plus disponible')
+    expect(exchangeErrorMessage('Ce poste est déjà passé')).toBe('Ce poste est déjà passé')
+    expect(exchangeErrorMessage('')).toBe('Opération impossible pour le moment. Réessayez.')
+  })
+
+  it('ne garde les demandes ouvertes que si le mois de leur poste est publié', () => {
+    const published = new Set(['2027-1'])
+    const open = request({ id: 'r1' })
+    const preparation = request({ id: 'r2', post: { id: 'a8', date: '2027-02-03', post: 'J1' } })
+    const hidden = request({ id: 'r3', post: null })
+    const closed = request({ id: 'r4', status: 'refusee', post: { id: 'a7', date: '2027-02-03', post: 'J1' } })
+    expect(onlyPublished([open, preparation, hidden, closed], published).map((r) => r.id)).toEqual(['r1', 'r4'])
+  })
+})
+
+describe('pastilles des onglets', () => {
+  function renderShell() {
+    return render(
+      <MemoryRouter initialEntries={['/planning']}>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route path="/planning" element={<p>Écran planning</p>} />
+            <Route path="/echanges" element={<p>Écran échanges</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it('deux demandes reçues non lues → pastille « 2 » sur Échanges, qui disparaît à l’ouverture', async () => {
+    notificationsApi.listNotifications.mockResolvedValue([
+      { id: 'n1', kind: 'echange_demande', message: 'm1', link: '/echanges', createdAt: '2027-01-15T08:00:00Z', readAt: null },
+      { id: 'n2', kind: 'echange_demande', message: 'm2', link: '/echanges', createdAt: '2027-01-15T09:00:00Z', readAt: null },
+    ])
+    renderShell()
+    const tab = screen.getByRole('link', { name: /Échanges/ })
+    expect(await within(tab).findByLabelText('2 à traiter')).toHaveTextContent('2')
+    expect(within(screen.getByRole('link', { name: /Mes congés/ })).queryByLabelText(/à traiter/)).toBeNull()
+
+    notificationsApi.listNotifications.mockResolvedValue([])
+    await userEvent.click(tab)
+    expect(await screen.findByText('Écran échanges')).toBeInTheDocument()
+    await waitFor(() => expect(within(tab).queryByLabelText(/à traiter/)).toBeNull())
+    expect(notificationsApi.markRead).toHaveBeenCalledWith(['echange_demande'])
+  })
+
+  it('les notifications de congés vont sur « Mes congés »', async () => {
+    notificationsApi.listNotifications.mockResolvedValue([
+      { id: 'n1', kind: 'conge_decision', message: 'm', link: null, createdAt: '2027-01-15T08:00:00Z', readAt: null },
+      { id: 'n2', kind: 'campagne_ouverte', message: 'm', link: null, createdAt: '2027-01-15T08:00:00Z', readAt: null },
+    ])
+    renderShell()
+    const tab = screen.getByRole('link', { name: /Mes congés/ })
+    expect(await within(tab).findByLabelText('2 à traiter')).toBeInTheDocument()
+  })
+})
+
+describe('Planning → « Échanger / Céder »', () => {
+  const assignments: Assignment[] = [
+    { id: 'p1', date: '2027-01-05', post: 'J1', doctorId: 'd0' },
+    mine,
+    { id: 'p3', date: '2027-01-21', post: 'N1', doctorId: 'd1' },
+  ]
+
+  function renderPlanning() {
+    return render(
+      <MemoryRouter>
+        <PlanningPage />
+      </MemoryRouter>,
+    )
+  }
+
+  it('toucher un de ses postes à venir d’un mois publié propose « Échanger / Céder »', async () => {
+    planningApi.getAssignments.mockResolvedValue(assignments)
+    renderPlanning()
+    await screen.findByRole('heading', { name: 'Janvier 2027' })
+    const row = screen.getByRole('row', { name: 'mercredi 20 janvier' })
+    await userEvent.click(within(row).getByRole('button', { name: 'Poste 1 jour : Martin' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Échanger / Céder' }))
+    expect(screen.getByRole('dialog', { name: 'Échanger ou céder' })).toBeInTheDocument()
+  })
+
+  it('pas d’action sur un poste passé, sur le poste d’un autre, ni sur un mois clôturé', async () => {
+    planningApi.getAssignments.mockResolvedValue(assignments)
+    const { unmount } = renderPlanning()
+    await screen.findByRole('heading', { name: 'Janvier 2027' })
+    await userEvent.click(
+      within(screen.getByRole('row', { name: 'mardi 5 janvier' })).getByRole('button', { name: 'Poste 1 jour : Martin' }),
+    )
+    expect(screen.queryByRole('button', { name: 'Échanger / Céder' })).not.toBeInTheDocument()
+    await userEvent.click(
+      within(screen.getByRole('row', { name: 'jeudi 21 janvier' })).getByRole('button', { name: 'Poste 1 nuit : Bernard' }),
+    )
+    expect(screen.queryByRole('button', { name: 'Échanger / Céder' })).not.toBeInTheDocument()
+    unmount()
+
+    monthsApi.getMonth.mockResolvedValue({ status: 'cloture', correctedAfterClose: false, closedAt: null })
+    renderPlanning()
+    await screen.findByText('Clôturé')
+    await userEvent.click(
+      within(screen.getByRole('row', { name: 'mercredi 20 janvier' })).getByRole('button', { name: 'Poste 1 jour : Martin' }),
+    )
+    expect(screen.queryByRole('button', { name: 'Échanger / Céder' })).not.toBeInTheDocument()
+  })
+})

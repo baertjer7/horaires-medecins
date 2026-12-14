@@ -2,8 +2,9 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import ChangePasswordPage from './auth/ChangePasswordPage'
 import LoginPage from './auth/LoginPage'
 import { RequireAuth, RequireRole } from './auth/RequireRole'
-import Layout from './components/Layout'
+import { AppLayout } from './components/Layout'
 import DoctorsPage from './features/admin/DoctorsPage'
+import ExchangesPage from './features/exchanges/ExchangesPage'
 import PlanningPage from './features/planning/PlanningPage'
 
 // Pages provisoires : remplacées par les vraies pages dans les tâches suivantes.
@@ -26,9 +27,9 @@ export default function AppRoutes() {
       <Route element={<RequireAuth />}>
         <Route path="/mot-de-passe" element={<ChangePasswordPage />} />
         <Route path="/imprimer/:year/:month" element={<Placeholder title="Impression" />} />
-        <Route element={<Layout />}>
+        <Route element={<AppLayout />}>
           <Route path="/planning" element={<PlanningPage />} />
-          <Route path="/echanges" element={<Placeholder title="Échanges" />} />
+          <Route path="/echanges" element={<ExchangesPage />} />
           <Route path="/mes-conges" element={<Placeholder title="Mes congés" />} />
           <Route element={<RequireRole admin />}>
             <Route path="/gestion" element={<Placeholder title="Gestion" />} />
