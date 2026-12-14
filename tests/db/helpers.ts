@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path'
 import pg from 'pg'
 
 const ROOT = resolve(import.meta.dirname, '../..')
+// Le défaut de DATABASE_URL doit rester synchronisé avec scripts/db-test.sh (port 54329).
 const ADMIN_URL = process.env.DATABASE_URL ?? 'postgres://postgres@127.0.0.1:54329/postgres'
 const DB_NAME = 'horaires_test'
 
@@ -115,15 +116,26 @@ export async function createDoctor(
 ): Promise<{ doctorId: string; userId: string | null }> {
   return asService(async (c) => {
     let userId: string | null = null
+    let email: string | null = null
     if (!opts.external) {
-      const email = `${opts.name.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@test.local`
+      email = `${opts.name.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@test.local`
       const r = await c.query('insert into auth.users (email) values ($1) returning id', [email])
       userId = r.rows[0].id as string
     }
     const d = await c.query(
-      `insert into public.doctors (user_id, name, short_name, role, is_external, start_date, end_date)
-       values ($1, $2, $2, $3, $4, $5, $6) returning id`,
-      [userId, opts.name, opts.role ?? 'utilisateur', opts.external ?? false, opts.startDate ?? null, opts.endDate ?? null],
+      `insert into public.doctors
+         (user_id, display_name, short_name, color, email, role, is_external, start_date, end_date)
+       values ($1, $2, $2, '#888888', $3, $4, $5, coalesce($6::date, current_date), $7)
+       returning id`,
+      [
+        userId,
+        opts.name,
+        email,
+        opts.role ?? 'utilisateur',
+        opts.external ?? false,
+        opts.startDate ?? null,
+        opts.endDate ?? null,
+      ],
     )
     return { doctorId: d.rows[0].id as string, userId }
   })
