@@ -1,17 +1,19 @@
-import type { CSSProperties, SyntheticEvent } from 'react'
+import type { SyntheticEvent } from 'react'
 import { weekday } from '../../domain/calendar'
-import { colorVar } from '../../domain/doctors'
-import { fmtPct, fmtScore } from '../../domain/format'
-import type { Candidate, Indicator } from '../../domain/suggest'
+import { fmtDelta } from '../../domain/format'
+import { candidateGap, type Candidate, type Indicator } from '../../domain/suggest'
 import type { Doctor, IsoDate, PostCode } from '../../domain/types'
 import { MONTH_NAMES, POST_LABELS, WEEKDAYS } from '../planning/MonthGrid'
 
-const INDICATOR_LABELS: Record<Indicator, string> = {
-  pctWeekend: 'week-end',
-  pctHoliday: 'férié',
-  pctNight: 'nuit',
+const GAP_LABELS: Record<Indicator, string> = {
+  pctWeekend: 'week-ends',
+  pctHoliday: 'fériés',
+  pctNight: 'nuits',
   penibilite: 'pénibilité',
 }
+
+/** Nombre de suggestions placées en tête du menu. */
+export const SUGGESTION_COUNT = 3
 
 /** « samedi 9 janvier — Poste 2 jour ». */
 export function postTitle(date: IsoDate, post: PostCode): string {
@@ -20,36 +22,28 @@ export function postTitle(date: IsoDate, post: PostCode): string {
   return `${WEEKDAYS[weekday(date) - 1]} ${day} ${month} — ${POST_LABELS[post]}`
 }
 
-/** « Bernard — week-end 17 % → 19 % (groupe 20 %) ». */
-export function projection(name: string, c: Candidate): string {
-  const fmt = c.indicator === 'penibilite' ? fmtScore : fmtPct
-  return `${name} — ${INDICATOR_LABELS[c.indicator]} ${fmt(c.before)} → ${fmt(c.after)} (groupe ${fmt(c.group)})`
-}
-
-function badges(c: Candidate): string[] {
-  const list: string[] = []
-  if (c.onLeave) list.push('En congé')
-  if (c.hasDesiderata) list.push('Desiderata')
-  if (c.alreadyThatDay) list.push('Déjà de garde ce jour')
-  if (c.lastYearSameHoliday) list.push('A fait ce férié l’an dernier')
-  if (c.indicator === 'pctHoliday') {
-    list.push(`${c.holidaysThisYear} férié${c.holidaysThisYear > 1 ? 's' : ''} cette année`)
+/** « −8 pts nuits », « 0 pt week-ends », « −0,12 pénibilité » ; `null` si l'écart est inconnu. */
+export function gapLabel(c: Candidate): string | null {
+  const gap = candidateGap(c)
+  if (gap === null) return null
+  if (c.indicator === 'penibilite') {
+    const delta = fmtDelta(gap, 2)
+    return `${delta === '±0' ? '0,00' : delta} ${GAP_LABELS.penibilite}`
   }
-  return list
+  const delta = fmtDelta(gap, 0)
+  return delta === '±0' ? `0 pt ${GAP_LABELS[c.indicator]}` : `${delta} pts ${GAP_LABELS[c.indicator]}`
 }
 
-function Dot({ color }: { color: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--dot-color)]"
-      style={{ '--dot-color': colorVar(color) } as CSSProperties}
-    />
-  )
+/** Libellé d'une entrée du menu : « Dupont (−8 pts nuits) · congé · desiderata ». */
+export function optionLabel(name: string, c: Candidate): string {
+  const gap = gapLabel(c)
+  const tags: string[] = []
+  if (c.onLeave) tags.push('congé')
+  if (c.hasDesiderata) tags.push('desiderata')
+  if (c.alreadyThatDay) tags.push('déjà ce jour')
+  if (c.lastYearSameHoliday) tags.push('férié l’an dernier')
+  return [gap ? `${name} (${gap})` : name, ...tags].join(' · ')
 }
-
-const rowClass =
-  'flex w-full items-start gap-2.5 rounded-[var(--radius-md)] px-3 py-2.5 text-left transition-colors hover:bg-[var(--color-surface)] active:opacity-60 aria-[current=true]:bg-[var(--color-surface)]'
 
 /** Les gestes dans le panneau ne doivent pas faire changer de mois. */
 const stop = (e: SyntheticEvent) => e.stopPropagation()
@@ -80,6 +74,11 @@ export default function CandidatePanel({
 }: CandidatePanelProps) {
   const title = postTitle(date, post)
   const current = currentDoctorId ? doctorsById.get(currentDoctorId) : undefined
+  const known = (candidates ?? []).filter((c) => doctorsById.has(c.doctorId))
+  const suggestions = known.slice(0, SUGGESTION_COUNT)
+  const byName = (a: Candidate, b: Candidate) =>
+    doctorsById.get(a.doctorId)!.displayName.localeCompare(doctorsById.get(b.doctorId)!.displayName, 'fr')
+  const others = known.slice(SUGGESTION_COUNT).sort(byName)
   return (
     <>
       <div aria-hidden="true" onClick={onClose} className="fixed inset-0 z-30 bg-black/20 lg:hidden" />
@@ -109,80 +108,42 @@ export default function CandidatePanel({
         {candidates === null ? (
           <p className="px-2 py-6 text-center text-[13px] text-[var(--color-text-muted)]">Chargement…</p>
         ) : (
-          <ul aria-label="Candidats" className="flex flex-col">
-            {candidates.map((c) => {
-              const d = doctorsById.get(c.doctorId)
-              if (!d) return null
-              const tags = badges(c)
-              return (
-                <li key={c.doctorId}>
-                  <button
-                    type="button"
-                    aria-current={c.doctorId === currentDoctorId ? 'true' : undefined}
-                    onClick={() => onChoose(c.doctorId)}
-                    className={rowClass}
-                  >
-                    <span className="mt-1.5">
-                      <Dot color={d.color} />
-                    </span>
-                    <span className="flex min-w-0 flex-col gap-1">
-                      <span className="text-[15px] tabular-nums">{projection(d.shortName, c)}</span>
-                      {tags.length > 0 && (
-                        <span className="flex flex-wrap gap-1">
-                          {tags.map((t) => (
-                            <span
-                              key={t}
-                              className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                                t === 'En congé' || t === 'Desiderata' || t === 'Déjà de garde ce jour'
-                                  ? 'bg-[var(--color-alert)]/15 text-[var(--color-holiday-text)]'
-                                  : 'bg-[var(--color-cell)] text-[var(--color-text-muted)]'
-                              }`}
-                            >
-                              {t}
-                            </span>
-                          ))}
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
+          <select
+            aria-label="Médecin du shift"
+            value={currentDoctorId ?? ''}
+            onChange={(e) => onChoose(e.target.value === '' ? null : e.target.value)}
+            className="w-full rounded-[var(--radius-md)] bg-[var(--color-bg)] px-3 py-2.5 text-[16px] lg:bg-[var(--color-cell)]"
+          >
+            <option value="">Laisser vide</option>
+            {suggestions.length > 0 && (
+              <optgroup label="Suggestions">
+                {suggestions.map((c) => (
+                  <option key={c.doctorId} value={c.doctorId}>
+                    {optionLabel(doctorsById.get(c.doctorId)?.shortName ?? '?', c)}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {others.length > 0 && (
+              <optgroup label="Autres médecins">
+                {others.map((c) => (
+                  <option key={c.doctorId} value={c.doctorId}>
+                    {optionLabel(doctorsById.get(c.doctorId)?.shortName ?? '?', c)}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {externals.length > 0 && (
+              <optgroup label="Médecins extérieurs">
+                {externals.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.shortName}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
         )}
-
-        {externals.length > 0 && (
-          <section aria-label="Médecins extérieurs" className="mt-3">
-            <h3 className="px-3 pb-1 text-[13px] font-medium uppercase tracking-wide text-[var(--color-text-muted)]">
-              Médecins extérieurs
-            </h3>
-            <ul className="flex flex-col">
-              {externals.map((d) => (
-                <li key={d.id}>
-                  <button
-                    type="button"
-                    aria-current={d.id === currentDoctorId ? 'true' : undefined}
-                    onClick={() => onChoose(d.id)}
-                    className={rowClass}
-                  >
-                    <span className="mt-1.5">
-                      <Dot color={d.color} />
-                    </span>
-                    <span className="text-[15px]">{d.shortName}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        <button
-          type="button"
-          onClick={() => onChoose(null)}
-          className="mt-3 w-full rounded-[var(--radius-md)] px-3 py-2.5 text-[15px] font-medium text-[var(--color-danger)] transition-colors hover:bg-[var(--color-surface)] active:opacity-60"
-        >
-          Laisser vide
-        </button>
       </aside>
     </>
   )

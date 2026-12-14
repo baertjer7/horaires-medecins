@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, type Assignment, type Doctor, type PostCode } from './types'
-import { indicatorFor, rankCandidates, upcomingHolidays } from './suggest'
+import { candidateGap, indicatorFor, rankCandidates, upcomingHolidays } from './suggest'
 import { belgianHolidays } from './calendar'
 
 const doc = (id: string, over: Partial<Doctor> = {}): Doctor => ({
@@ -46,6 +46,13 @@ describe('rankCandidates', () => {
     expect(a.after!).toBeGreaterThan(a.before!)
     expect(a.group).toBeCloseTo(50 / 3)
     expect(r.map((c) => c.doctorId)).toEqual(['B', 'C', 'A'])
+  })
+
+  it('candidateGap : négatif pour un médecin en retard, null si inconnu', () => {
+    const r = rankCandidates({ ...base, date: '2027-03-06', post: 'J1', assignments, doctors })
+    expect(candidateGap(r.find((c) => c.doctorId === 'B')!)).toBeCloseTo(-50 / 3)
+    expect(candidateGap(r.find((c) => c.doctorId === 'A')!)).toBeCloseTo(50 - 50 / 3)
+    expect(candidateGap({ ...r[0], before: null })).toBeNull()
   })
 
   it('remplace le titulaire actuel dans after', () => {

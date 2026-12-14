@@ -51,6 +51,11 @@ function metricFor(m: DoctorMetrics | undefined, ind: Indicator): number | null 
   return m ? m[ind] : null
 }
 
+/** Écart (en points de pourcentage, ou en score pour la pénibilité) entre le médecin et le groupe ; négatif = en retard. */
+export function candidateGap(c: Candidate): number | null {
+  return c.before === null || c.group === null ? null : c.before - c.group
+}
+
 export function rankCandidates(input: {
   date: IsoDate
   post: PostCode
@@ -99,8 +104,7 @@ export function rankCandidates(input: {
     return candidate
   })
 
-  const gap = (c: Candidate): number | null =>
-    c.before === null || c.group === null ? null : c.before - c.group
+  const gap = candidateGap
   const blocked = (c: Candidate): number => (c.onLeave || c.hasDesiderata ? 1 : 0)
   // Tri stable : l'ordre alphabétique de départ départage les égalités.
   return candidates.sort((a, b) => {
