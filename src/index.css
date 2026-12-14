@@ -12,9 +12,10 @@ body {
   color: var(--color-text);
 }
 
-/* Case du planning colorée : teinte douce de la couleur du médecin. */
+/* Case du planning colorée : pleine couleur du médecin. */
 .planning-post[data-highlighted='true'] {
-  background: color-mix(in srgb, var(--cell-color) var(--highlight-strength), var(--color-bg));
+  background: var(--cell-color);
+  color: var(--cell-ink);
   font-weight: 600;
 }
 

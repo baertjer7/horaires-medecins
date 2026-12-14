@@ -107,7 +107,7 @@ interface PostButtonProps {
 
 function PostButton({ date, post, assignment, doctor, highlighted, alert, dense, onPostClick }: PostButtonProps) {
   const name = assignment?.doctorId ? (doctor?.shortName ?? '?') : ''
-  const style = highlighted && doctor ? ({ '--cell-color': colorVar(doctor.color) } as CSSProperties) : undefined
+  const style = highlighted && doctor ? ({ '--cell-color': colorVar(doctor.color), '--cell-ink': `var(--doctor-${doctor.color}-ink)` } as CSSProperties) : undefined
   const night = post.startsWith('N')
   return (
     <button

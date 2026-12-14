@@ -42,7 +42,6 @@
   --color-row-holiday: rgba(255, 149, 0, 0.09);
   --color-holiday-text: #c26a00;
   --color-alert: #ff9500;
-  --highlight-strength: 42%; /* part de la couleur du médecin dans une case colorée */
   --blur-bar: saturate(180%) blur(20px);
   --color-bar: rgba(255, 255, 255, 0.78);
 
@@ -58,29 +57,29 @@
   /* Statistiques : part de la couleur d'alerte dans le fond d'une cellule écartée. */
   --deviation-tint: 22%;
 
-  /* Palette de 20 teintes très distinctes pour les médecins (clés 1 à 20), identiques en
-     mode clair et sombre : rouge, orange, jaune, vert pomme, vert foncé, turquoise, cyan, bleu, marine, violet, magenta, rose, brun, olive, gris ardoise, anthracite, sable, corail, lavande, menthe.
-     La case colorée n'en garde que --highlight-strength (mélangé au fond), le texte reste donc lisible. */
-  --doctor-1: #c62828; /* rouge */
-  --doctor-2: #fb8c00; /* orange */
-  --doctor-3: #fdd835; /* jaune */
-  --doctor-4: #8bc34a; /* vert pomme */
-  --doctor-5: #2e7d32; /* vert foncé */
-  --doctor-6: #1abc9c; /* turquoise */
-  --doctor-7: #00bcd4; /* cyan */
-  --doctor-8: #1e88e5; /* bleu */
-  --doctor-9: #1a3a8a; /* marine */
-  --doctor-10: #8e24aa; /* violet */
-  --doctor-11: #e91e8c; /* magenta */
-  --doctor-12: #f8a5c2; /* rose */
-  --doctor-13: #795548; /* brun */
-  --doctor-14: #8a8a1f; /* olive */
-  --doctor-15: #90a4ae; /* gris ardoise */
-  --doctor-16: #37474f; /* anthracite */
-  --doctor-17: #d7c49e; /* sable */
-  --doctor-18: #ff8a80; /* corail */
-  --doctor-19: #b39ddb; /* lavande */
-  --doctor-20: #a5e8c8; /* menthe */
+  /* Palette de 20 teintes de contraste maximal (Kelly) pour les médecins, clés 1 à 20, identiques en
+     mode clair et sombre : rouge vif, orange, jaune, vert, bleu, pourpre, bleu ciel, rose, brun, vert jaune, rouge orangé, violet, beige, gris, pêche, framboise, jaune orangé, jaune citron, brun rouille, vert forêt.
+     --doctor-N-ink : encre (blanc ou quasi noir) lisible, contraste >= 4,5:1, pour le texte d'une case colorée. */
+  --doctor-1: #be0032; --doctor-1-ink: #ffffff; /* rouge vif */
+  --doctor-2: #f38400; --doctor-2-ink: #1d1d1f; /* orange */
+  --doctor-3: #f3c300; --doctor-3-ink: #1d1d1f; /* jaune */
+  --doctor-4: #008856; --doctor-4-ink: #ffffff; /* vert */
+  --doctor-5: #0067a5; --doctor-5-ink: #ffffff; /* bleu */
+  --doctor-6: #875692; --doctor-6-ink: #ffffff; /* pourpre */
+  --doctor-7: #a1caf1; --doctor-7-ink: #1d1d1f; /* bleu ciel */
+  --doctor-8: #e68fac; --doctor-8-ink: #1d1d1f; /* rose */
+  --doctor-9: #654522; --doctor-9-ink: #ffffff; /* brun */
+  --doctor-10: #8db600; --doctor-10-ink: #1d1d1f; /* vert jaune */
+  --doctor-11: #e25822; --doctor-11-ink: #1d1d1f; /* rouge orangé */
+  --doctor-12: #604e97; --doctor-12-ink: #ffffff; /* violet */
+  --doctor-13: #c2b280; --doctor-13-ink: #1d1d1f; /* beige */
+  --doctor-14: #878785; --doctor-14-ink: #1d1d1f; /* gris */
+  --doctor-15: #f99379; --doctor-15-ink: #1d1d1f; /* pêche */
+  --doctor-16: #b3446c; --doctor-16-ink: #ffffff; /* framboise */
+  --doctor-17: #f6a600; --doctor-17-ink: #1d1d1f; /* jaune orangé */
+  --doctor-18: #dcd300; --doctor-18-ink: #1d1d1f; /* jaune citron */
+  --doctor-19: #882d17; --doctor-19-ink: #ffffff; /* brun rouille */
+  --doctor-20: #2b3d26; --doctor-20-ink: #ffffff; /* vert forêt */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -98,7 +97,6 @@
     --color-row-holiday: rgba(255, 159, 10, 0.1);
     --color-holiday-text: #ffb340;
     --color-alert: #ff9f0a;
-    --highlight-strength: 48%;
     --color-bar: rgba(28, 28, 30, 0.78);
     --color-leave-pending: #409cff;
     --color-leave-valid: #30d158;
