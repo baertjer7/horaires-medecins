@@ -24,7 +24,7 @@ describe('describeAudit', () => {
       tableName: 'months', before: { year: 2027, month: 3, status: 'preparation' }, after: { year: 2027, month: 3, status: 'publie' },
     })
     expect(describeAudit(month, ctx)).toBe('Mois 03/2027 : préparation → publié')
-    expect(describeAudit(month, ctx, 'nl')).toBe('Maand 03/2027: in voorbereiding → gepubliceerd')
+    expect(describeAudit(month, ctx, 'nl')).toBe('Maand 03/2027: In voorbereiding → Gepubliceerd')
 
     const doctor = entry({
       tableName: 'doctors',
@@ -40,11 +40,18 @@ describe('describeAudit', () => {
       tableName: 'exchange_requests', before: { status: 'ouverte', kind: 'cession', requester_id: 'a' },
       after: { status: 'conclue', kind: 'cession', requester_id: 'a', taker_id: 'b' },
     })
-    expect(describeAudit(exchange, ctx, 'nl')).toBe('Overdracht van Alpha: open → afgerond (overgenomen door Bravo)')
+    expect(describeAudit(exchange, ctx, 'nl')).toBe('Overdracht van Alpha: Open → Afgerond (overgenomen door Bravo)')
     const leave = entry({ tableName: 'leave_requests', action: 'INSERT', after: { doctor_id: 'a', start_date: '2027-03-01', end_date: '2027-03-05' } })
     expect(describeAudit(leave, ctx, 'nl')).toBe('Verlof Alpha 01/03–05/03: aangevraagd')
     const alert = entry({ tableName: 'alert_dismissals', action: 'INSERT', after: { doctor_id: 'a', date: '2027-03-01', comment: 'ok' } })
     expect(describeAudit(alert, ctx, 'nl')).toBe('Melding weggenomen: Alpha 01/03 (ok)')
+  })
+
+  it('statuts d’une sélection en néerlandais : Gekozen / Niet gekozen', () => {
+    const offer = (before: string, after: string) =>
+      entry({ tableName: 'exchange_offers', before: { status: before, offerer_id: 'a' }, after: { status: after, offerer_id: 'a' } })
+    expect(describeAudit(offer('proposee', 'retenue'), ctx, 'nl')).toBe('Aanbod van Alpha: Voorgesteld → Gekozen')
+    expect(describeAudit(offer('proposee', 'ecartee'), ctx, 'nl')).toBe('Aanbod van Alpha: Voorgesteld → Niet gekozen')
   })
 
   it('libellés de table et auteur', () => {

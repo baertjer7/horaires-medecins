@@ -23,3 +23,11 @@ describe('format', () => {
     expect(fmtDelta(0.001, 2)).toBe('±0')
   })
 })
+
+describe('fmtHours selon la langue', () => {
+  it('« h » en français, « u » en néerlandais', () => {
+    expect(fmtHours(62)).toBe('62\u00a0h')
+    expect(fmtHours(62, 'nl')).toBe('62\u00a0u')
+    expect(fmtHours(null, 'nl')).toBe('—')
+  })
+})

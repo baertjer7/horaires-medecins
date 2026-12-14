@@ -70,7 +70,7 @@ function Evolution({ title, rows, t, lang }: { title: string; rows: MonthRow[]; 
             {rows.map(({ month, m }) => (
               <tr key={month} className="border-t border-[var(--color-separator)]">
                 <th scope="row" className="px-3 py-1.5 text-left font-medium">{capitalize(monthNames(lang)[month - 1])}</th>
-                <td className={tdClass}>{fmtHours(m ? m.totalHours : null)}</td>
+                <td className={tdClass}>{fmtHours(m ? m.totalHours : null, lang)}</td>
                 <td className={tdClass}>{fmtPct(m?.pctNight ?? null)}</td>
                 <td className={tdClass}>{fmtPct(m?.pctWeekend ?? null)}</td>
                 <td className={tdClass}>{fmtPct(m?.pctHoliday ?? null)}</td>
@@ -113,7 +113,7 @@ export default function DoctorSheet({
           <div>
             <h2 className="text-[22px] font-bold tracking-tight">{doctor.shortName}</h2>
             <p className="text-[13px] text-[var(--color-text-muted)]">
-              {t('stats.sheet.worked', { hours: fmtHours(total), year })}
+              {t('stats.sheet.worked', { hours: fmtHours(total, lang), year })}
             </p>
             {doctor.fixedDays && (
               <p className="pt-1 text-[13px] font-medium text-[var(--color-text-muted)]">{t('doctors.fixedDays')}</p>
@@ -148,7 +148,7 @@ export default function DoctorSheet({
                       {[w.jour, w.nuit].map((h, i) => (
                         <td key={i} className={tdClass}>
                           <span className="font-semibold">{fmtPct(share(h, total))}</span>{' '}
-                          <span className="text-[12px] text-[var(--color-text-muted)]">{fmtHours(h)}</span>
+                          <span className="text-[12px] text-[var(--color-text-muted)]">{fmtHours(h, lang)}</span>
                         </td>
                       ))}
                     </tr>
@@ -160,7 +160,7 @@ export default function DoctorSheet({
           <p className="px-1 pt-2 text-[14px]">
             {t('stats.sheet.xShare')}{' '}
             <span className="font-semibold">{fmtPct(share(metrics?.j3Hours ?? 0, total))}</span>{' '}
-            <span className="text-[12px] text-[var(--color-text-muted)]">{fmtHours(metrics?.j3Hours ?? 0)}</span>
+            <span className="text-[12px] text-[var(--color-text-muted)]">{fmtHours(metrics?.j3Hours ?? 0, lang)}</span>
           </p>
         </section>
 

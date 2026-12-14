@@ -3,7 +3,7 @@ import { deviationLevel } from '../../domain/stats'
 import type { DoctorMetrics, GroupMetrics } from '../../domain/stats'
 import type { Doctor, Thresholds } from '../../domain/types'
 import { LOCALES, useLang, useT } from '../../i18n'
-import type { MessageKey, TFunction } from '../../i18n'
+import type { Lang, MessageKey, TFunction } from '../../i18n'
 
 export type EquityView = 'annee' | 'moyenne' | 'comparaison'
 
@@ -72,6 +72,7 @@ function buildCell(
   view: EquityView,
   thresholds: Thresholds,
   t: TFunction,
+  lang: Lang,
 ): Cell {
   const perMonth = view === 'moyenne'
   const v = col.value(row, group)
@@ -81,7 +82,7 @@ function buildCell(
   let small: string | null = null
   if (col.hours && v !== null) {
     const h = col.hours(row)
-    small = fmtHours(perMonth && row.activeMonths > 0 ? h / row.activeMonths : h)
+    small = fmtHours(perMonth && row.activeMonths > 0 ? h / row.activeMonths : h, lang)
     if (perMonth) small += t('stats.perMonth')
   }
   const cell: Cell = { main, small, level }
@@ -147,7 +148,7 @@ export default function EquityTable({ doctors, data, previous, view, thresholds,
                 {COLUMNS.map((c) => (
                   <CellView
                     key={c.key}
-                    cell={buildCell(c, r, data.group, { row: prevRows.get(r.doctorId), group: previous.group }, view, thresholds, t)}
+                    cell={buildCell(c, r, data.group, { row: prevRows.get(r.doctorId), group: previous.group }, view, thresholds, t, lang)}
                   />
                 ))}
               </tr>

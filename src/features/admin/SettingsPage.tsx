@@ -225,7 +225,7 @@ function HolidaysSection({
     return overrides.removed
       .filter((d) => d.startsWith(`${year}-`))
       .sort()
-      .map((d) => [d, standard.get(d) ?? 'Jour férié'] as const)
+      .map((d) => [d, standard.get(d) ?? null] as const)
   }, [year, overrides])
 
   async function apply(next: Settings['holidayOverrides']) {
@@ -301,7 +301,7 @@ function HolidaysSection({
         {removed.map(([date, name]) => (
           <li key={date} className={rowClass}>
             <span className="text-[var(--color-text-muted)]">
-              <s>{dayLabel(date, lang)}</s> · {holidayName(name, lang)} {t('settings.holidays.removed')}
+              <s>{dayLabel(date, lang)}</s> · {name ? holidayName(name, lang) : t('holiday.other')} {t('settings.holidays.removed')}
             </span>
             <button
               type="button"
