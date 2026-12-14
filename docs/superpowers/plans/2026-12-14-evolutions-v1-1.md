@@ -80,3 +80,13 @@
 
 **Interfaces :** tous les écrans Gestion via `t()` ; journal affiché dans la langue choisie ; « Toegelaten arts », « Verdeling », « Zwaarte », « Vertrokken » selon le glossaire. L'export Excel reste en français.
 - [ ] Step 1 : tests (Gestion, Médecins et Statistiques rendus en NL ; un libellé du journal en NL). Step 2 : FAIL. Step 3 : implémenter. Step 4 : PASS. Step 5 : commit `Bilingue : gestion et statistiques`.
+
+### Task 7 : Date de début des statistiques
+
+**Files :** Modify `src/domain/types.ts` (Settings), `src/lib/api/settings.ts` (clé stockée `stats_start`, défaut `2026-12-01`), `src/features/admin/SettingsPage.tsx` (champ date « Début des statistiques » / NL « Start van de statistieken »), `src/features/stats/*`, `src/features/fill/FillMode.tsx` et tout appel qui construit une période annuelle (`yearPeriod`, `from: \`${year}-01-01\``) ; dictionnaires FR/NL ; tests.
+
+**Interfaces :**
+- Décision de l'utilisateur : tous les médecins démarrent le 1/12/2026 et les statistiques sont évaluées **à partir du 1er décembre 2026**. Les shifts encodés avant cette date restent visibles au planning mais ne comptent dans aucune statistique, moyenne, suggestion ni alerte d'équité.
+- Toute période statistique commence à `max(1er janvier de l'année, stats_start)` ; une année entièrement antérieure à `stats_start` affiche « — ». La vue « Comparaison année précédente » affiche « — » pour l'an dernier si celui-ci est antérieur à `stats_start`.
+- Réglage modifiable par un admin (valeur par défaut si la clé est absente : `2026-12-01`).
+- [ ] Step 1 : tests (un shift du 15/11/2026 n'entre pas dans les stats 2026 ; un shift du 5/12/2026 oui ; le réglage est enregistré). Step 2 : FAIL. Step 3 : implémenter. Step 4 : PASS. Step 5 : commit `Date de début des statistiques`.
