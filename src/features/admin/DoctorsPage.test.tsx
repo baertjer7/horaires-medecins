@@ -80,6 +80,14 @@ describe('DoctorsPage', () => {
     expect(within(screen.getByRole('region', { name: 'Partis' })).getByText('Anne Leroy')).toBeInTheDocument()
   })
 
+  it('un parti est en rouge avec son dernier mois', async () => {
+    renderPage()
+    const partis = await screen.findByRole('region', { name: 'Partis' })
+    expect(within(partis).getByText('Anne Leroy')).toHaveClass('text-[var(--color-danger)]')
+    expect(within(partis).getByText(/Parti · dernier mois : juin 2020/)).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Actifs' })).getByText('Jeanne Martin')).not.toHaveClass('text-[var(--color-danger)]')
+  })
+
   it('affiche le mot de passe provisoire après création', async () => {
     renderPage()
     await userEvent.click(await screen.findByRole('button', { name: 'Nouveau médecin' }))
@@ -218,6 +226,16 @@ describe('DoctorsPage', () => {
 })
 
 describe('DoctorsPage (néerlandais)', () => {
+  it('een vertrokken arts is rood met zijn laatste maand', async () => {
+    localStorage.setItem('langue', 'nl')
+    render(<I18nProvider><MemoryRouter><DoctorsPage /></MemoryRouter></I18nProvider>)
+    const vertrokken = await screen.findByRole('region', { name: 'Vertrokken' })
+    expect(within(vertrokken).getByText('Anne Leroy')).toHaveClass('text-[var(--color-danger)]')
+    expect(within(vertrokken).getByText(/Vertrokken · laatste maand: juni 2020/)).toBeInTheDocument()
+    localStorage.removeItem('langue')
+  })
+
+
   it('toont groepen, verwijderbevestiging en een vertaalde fout', async () => {
     localStorage.setItem('langue', 'nl')
     api.deleteDoctor.mockRejectedValue(new LocalizedError('doctors.error.hasHistory'))

@@ -24,8 +24,8 @@ import {
   updateDoctor,
 } from '../../lib/api/doctors'
 import type { AdminDoctor } from '../../lib/api/doctors'
-import { errorMessage, useT } from '../../i18n'
-import type { Message, MessageKey } from '../../i18n'
+import { errorMessage, LOCALES, useLang, useT } from '../../i18n'
+import type { Lang, Message, MessageKey } from '../../i18n'
 
 const labelClass = 'flex flex-col gap-1 text-sm text-[var(--color-text-muted)]'
 const linkButtonClass = 'text-left text-[var(--color-accent)] disabled:opacity-50'
@@ -149,9 +149,18 @@ function Swatch({ color }: { color: string }) {
   )
 }
 
+/** « décembre 2026 » à partir d'une date AAAA-MM-JJ. */
+function lastMonthLabel(endDate: string, lang: Lang): string {
+  const [y, m] = endDate.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(LOCALES[lang], { month: 'long', year: 'numeric', timeZone: 'UTC' })
+}
+
 function DoctorRow({ doctor, open, onToggle }: { doctor: AdminDoctor; open: boolean; onToggle(): void }) {
   const t = useT()
+  const { lang } = useLang()
+  const departed = doctor.endDate !== null
   const details = [
+    departed ? t('doctors.departedLastMonth', { month: lastMonthLabel(doctor.endDate!, lang) }) : null,
     doctor.shortName,
     doctor.isExternal ? t('doctors.external') : t(`role.${doctor.role}`),
     doctor.email,
@@ -166,7 +175,7 @@ function DoctorRow({ doctor, open, onToggle }: { doctor: AdminDoctor; open: bool
     >
       <Swatch color={doctor.color} />
       <span className="flex min-w-0 flex-col">
-        <span>{doctor.displayName}</span>
+        <span className={departed ? 'text-[var(--color-danger)]' : undefined}>{doctor.displayName}</span>
         <span className="truncate text-sm text-[var(--color-text-muted)]">{details.join(' · ')}</span>
       </span>
     </button>

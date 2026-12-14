@@ -366,6 +366,7 @@ export const fr = {
   'doctors.group.parti': 'Partis',
   'doctors.loadError': 'Impossible de charger les médecins.',
   'doctors.external': 'extérieur',
+  'doctors.departedLastMonth': 'Parti · dernier mois : {month}',
   'doctors.fixedDaysLower': 'jours fixes',
   'doctors.fixedDays': 'Jours fixes',
   'role.utilisateur': 'utilisateur',

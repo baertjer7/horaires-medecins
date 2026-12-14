@@ -366,6 +366,7 @@ export const nl: Dictionary = {
   'doctors.group.parti': 'Vertrokken',
   'doctors.loadError': 'De artsen konden niet worden geladen.',
   'doctors.external': 'toegelaten arts',
+  'doctors.departedLastMonth': 'Vertrokken · laatste maand: {month}',
   'doctors.fixedDaysLower': 'vaste dagen',
   'doctors.fixedDays': 'Vaste dagen',
   'role.utilisateur': 'Gebruiker',
