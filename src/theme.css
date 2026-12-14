@@ -1,0 +1,59 @@
+/* Toutes les valeurs visuelles de l'application vivent ici. */
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro', system-ui, sans-serif;
+
+  --color-bg: #ffffff;
+  --color-surface: #f5f5f7;
+  --color-text: #1d1d1f;
+  --color-text-muted: #6e6e73;
+  --color-accent: #3b5b8c;
+  --color-danger: #d92d20;
+  --color-badge: #ff3b30;
+  --color-separator: rgba(0, 0, 0, 0.08);
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --shadow-soft: 0 1px 3px rgba(0, 0, 0, 0.08), 0 4px 12px rgba(0, 0, 0, 0.04);
+
+  --nav-height: 56px;
+  --sidebar-width: 220px;
+
+  /* Palette de 16 teintes pour les médecins. */
+  --doctor-1: #e57373;
+  --doctor-2: #f06292;
+  --doctor-3: #ba68c8;
+  --doctor-4: #9575cd;
+  --doctor-5: #7986cb;
+  --doctor-6: #64b5f6;
+  --doctor-7: #4fc3f7;
+  --doctor-8: #4dd0e1;
+  --doctor-9: #4db6ac;
+  --doctor-10: #81c784;
+  --doctor-11: #aed581;
+  --doctor-12: #dce775;
+  --doctor-13: #fff176;
+  --doctor-14: #ffd54f;
+  --doctor-15: #ffb74d;
+  --doctor-16: #a1887f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #000000;
+    --color-surface: #1c1c1e;
+    --color-text: #f5f5f7;
+    --color-text-muted: #98989d;
+    --color-accent: #7ea6e0;
+    --color-separator: rgba(255, 255, 255, 0.12);
+    --shadow-soft: 0 1px 3px rgba(0, 0, 0, 0.5);
+  }
+}
