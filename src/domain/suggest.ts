@@ -69,7 +69,9 @@ export function rankCandidates(input: {
   /** `null` : année antérieure à `stats_start`. */
   yearPeriod: Period | null
 }): Candidate[] {
-  const { date, post, assignments, doctors, settings, yearPeriod } = input
+  const { date, post, assignments, doctors, settings } = input
+  // Date à remplir avant stats_start : ni écart ni projection (comme sans période).
+  const yearPeriod = date < settings.statsStart ? null : input.yearPeriod
   const year = Number(date.slice(0, 4))
   const holidays = holidaysOfYear(year, settings)
   const indicator = indicatorFor(date, post, holidays)

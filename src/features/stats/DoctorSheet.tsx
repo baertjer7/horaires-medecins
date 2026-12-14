@@ -63,32 +63,32 @@ function Evolution({ title, rows, t, lang }: { title: string; rows: MonthRow[]; 
       {rows.length === 0 ? (
         <p className="rounded-[var(--radius-lg)] bg-[var(--color-surface)] px-4 py-3 text-[15px] text-[var(--color-text-muted)]">—</p>
       ) : (
-      <div className={card}>
-        <table className="w-full min-w-[26rem] border-collapse text-[14px]">
-          <thead>
-            <tr className="text-[13px] text-[var(--color-text-muted)]">
-              <th scope="col" className="px-3 py-2 text-left font-medium">{t('stats.sheet.month')}</th>
-              <th scope="col" className={thClass}>{t('stats.sheet.hours')}</th>
-              <th scope="col" className={thClass}>{t('stats.col.nuits')}</th>
-              <th scope="col" className={thClass}>{t('stats.col.weekends')}</th>
-              <th scope="col" className={thClass}>{t('stats.col.feries')}</th>
-              <th scope="col" className={thClass}>{t('stats.col.penibilite')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ month, m }) => (
-              <tr key={month} className="border-t border-[var(--color-separator)]">
-                <th scope="row" className="px-3 py-1.5 text-left font-medium">{capitalize(monthNames(lang)[month - 1])}</th>
-                <td className={tdClass}>{fmtHours(m ? m.totalHours : null, lang)}</td>
-                <td className={tdClass}>{fmtPct(m?.pctNight ?? null)}</td>
-                <td className={tdClass}>{fmtPct(m?.pctWeekend ?? null)}</td>
-                <td className={tdClass}>{fmtPct(m?.pctHoliday ?? null)}</td>
-                <td className={tdClass}>{fmtScore(m?.penibilite ?? null)}</td>
+        <div className={card}>
+          <table className="w-full min-w-[26rem] border-collapse text-[14px]">
+            <thead>
+              <tr className="text-[13px] text-[var(--color-text-muted)]">
+                <th scope="col" className="px-3 py-2 text-left font-medium">{t('stats.sheet.month')}</th>
+                <th scope="col" className={thClass}>{t('stats.sheet.hours')}</th>
+                <th scope="col" className={thClass}>{t('stats.col.nuits')}</th>
+                <th scope="col" className={thClass}>{t('stats.col.weekends')}</th>
+                <th scope="col" className={thClass}>{t('stats.col.feries')}</th>
+                <th scope="col" className={thClass}>{t('stats.col.penibilite')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {rows.map(({ month, m }) => (
+                <tr key={month} className="border-t border-[var(--color-separator)]">
+                  <th scope="row" className="px-3 py-1.5 text-left font-medium">{capitalize(monthNames(lang)[month - 1])}</th>
+                  <td className={tdClass}>{fmtHours(m ? m.totalHours : null, lang)}</td>
+                  <td className={tdClass}>{fmtPct(m?.pctNight ?? null)}</td>
+                  <td className={tdClass}>{fmtPct(m?.pctWeekend ?? null)}</td>
+                  <td className={tdClass}>{fmtPct(m?.pctHoliday ?? null)}</td>
+                  <td className={tdClass}>{fmtScore(m?.penibilite ?? null)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   )

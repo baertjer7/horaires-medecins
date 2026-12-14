@@ -32,6 +32,8 @@ describe('settings', () => {
     expect((await getSettings()).statsStart).toBe('2027-02-01')
     select.mockResolvedValue({ data: [{ key: 'stats_start', value: 42 }], error: null })
     expect((await getSettings()).statsStart).toBe('2026-12-01')
+    select.mockResolvedValue({ data: [{ key: 'stats_start', value: '2026-13-45' }], error: null })
+    expect((await getSettings()).statsStart).toBe('2026-12-01')
   })
 
   it('saveSettings enregistre stats_start', async () => {

@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addDays, belgianHolidays, datesOfMonth, easterSunday, isHolidayPost, isWeekendPost, partOf, postHours, weekday,
+  addDays, isCalendarDate, belgianHolidays, datesOfMonth, easterSunday, isHolidayPost, isWeekendPost, partOf, postHours, weekday,
 } from './calendar'
 import { DEFAULT_SETTINGS } from './types'
 
 const none = { added: [], removed: [] }
+
+describe('isCalendarDate', () => {
+  it('accepte une vraie date, refuse le reste', () => {
+    expect(isCalendarDate('2026-12-01')).toBe(true)
+    expect(isCalendarDate('2028-02-29')).toBe(true)
+    for (const bad of ['2026-13-45', '2026-02-30', '2027-02-29', '2026-1-1', '', 'abc']) {
+      expect(isCalendarDate(bad)).toBe(false)
+    }
+  })
+})
 
 describe('easterSunday', () => {
   it('calcule Pâques', () => {

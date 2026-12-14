@@ -158,6 +158,12 @@ describe('stats_start dans les suggestions', () => {
     expect(c.find((x) => x.doctorId === 'A')!.before).toBeNull()
     expect(c.find((x) => x.doctorId === 'B')!.before).toBe(100)
   })
+  it('date à remplir antérieure à stats_start : ni écart ni projection', () => {
+    const assignments = [asg('2026-12-05', 'J1', 'B')]
+    const c = rankCandidates({ ...input, date: '2026-11-20', assignments })
+    expect(c.every((x) => x.before === null && x.after === null && x.group === null)).toBe(true)
+    expect(c.every((x) => candidateGap(x) === null)).toBe(true)
+  })
   it('sans période (année antérieure) : aucun écart calculable', () => {
     const c = rankCandidates({ ...input, yearPeriod: null, assignments: [asg('2026-12-05', 'J1', 'B')] })
     expect(c.every((x) => x.before === null)).toBe(true)

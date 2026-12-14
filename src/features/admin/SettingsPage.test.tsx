@@ -50,6 +50,13 @@ describe('SettingsPage', () => {
     await waitFor(() => expect(settingsApi.saveSettings).toHaveBeenCalledWith({ statsStart: '2027-01-01' }))
   })
 
+  it('une date impossible (2026-13-45) désactive l’enregistrement du début des statistiques', async () => {
+    await renderPage()
+    const sec = within(section('Début des statistiques'))
+    fireEvent.change(sec.getByLabelText('Début des statistiques'), { target: { value: '2026-13-45' } })
+    expect(sec.getByRole('button', { name: 'Enregistrer' })).toBeDisabled()
+  })
+
   it('modifier le coefficient du lundi enregistre la nouvelle valeur (virgule décimale acceptée)', async () => {
     const user = await renderPage()
     const field = screen.getByLabelText('Lundi (jour)')

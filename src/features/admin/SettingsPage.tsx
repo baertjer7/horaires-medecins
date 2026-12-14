@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { belgianHolidays } from '../../domain/calendar'
+import { belgianHolidays, isCalendarDate } from '../../domain/calendar'
 import type { IsoDate, PostCode, Settings } from '../../domain/types'
 import {
   createSchoolHoliday,
@@ -155,7 +155,7 @@ function StatsStartSection({ value, onSave }: { value: IsoDate; onSave(v: IsoDat
   const [draft, setDraft] = useState<string>(value)
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const id = useId()
-  const valid = /^\d{4}-\d{2}-\d{2}$/.test(draft)
+  const valid = isCalendarDate(draft)
 
   async function save(e: FormEvent) {
     e.preventDefault()

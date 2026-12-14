@@ -11,6 +11,14 @@ function fromUtc(dt: Date): IsoDate {
   return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`
 }
 
+/** `AAAA-MM-JJ` qui existe au calendrier (aller-retour par les composantes UTC). */
+export function isCalendarDate(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
+  const [y, m, d] = s.split('-').map(Number)
+  const dt = new Date(Date.UTC(y, m - 1, d))
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
+}
+
 export function addDays(date: IsoDate, n: number): IsoDate {
   const dt = toUtc(date)
   dt.setUTCDate(dt.getUTCDate() + n)

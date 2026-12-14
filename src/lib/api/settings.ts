@@ -1,3 +1,4 @@
+import { isCalendarDate } from '../../domain/calendar'
 import { DEFAULT_SETTINGS } from '../../domain/types'
 import type { Settings } from '../../domain/types'
 import { supabase } from '../supabase'
@@ -23,7 +24,7 @@ export async function getSettings(): Promise<Settings> {
     const field = KEYS[key as DbKey]
     if (field === 'statsStart') {
       // Une simple date (chaîne JSON), pas un objet.
-      if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) settings.statsStart = value
+      if (typeof value === 'string' && isCalendarDate(value)) settings.statsStart = value
       continue
     }
     if (value === null || typeof value !== 'object') continue
