@@ -77,7 +77,7 @@ describe('PlanningPage', () => {
     renderPage()
     expect(await screen.findByRole('heading', { name: 'Janvier 2027' })).toBeInTheDocument()
     expect(screen.getByText('Publié')).toBeInTheDocument()
-    expect(planningApi.getAssignments).toHaveBeenCalledWith('2027-01-01', '2027-01-31')
+    expect(planningApi.getAssignments).toHaveBeenCalledWith('2026-12-31', '2027-02-01')
 
     const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
     expect(headers.slice(1)).toEqual([
@@ -184,7 +184,7 @@ describe('PlanningPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Mois suivant' }))
     expect(await screen.findByRole('heading', { name: 'Février 2027' })).toBeInTheDocument()
     expect(monthsApi.getMonth).toHaveBeenLastCalledWith(2027, 2)
-    expect(planningApi.getAssignments).toHaveBeenLastCalledWith('2027-02-01', '2027-02-28')
+    expect(planningApi.getAssignments).toHaveBeenLastCalledWith('2027-01-31', '2027-03-01')
     await userEvent.click(screen.getByRole('button', { name: 'Mois précédent' }))
     await userEvent.click(screen.getByRole('button', { name: 'Mois précédent' }))
     expect(await screen.findByRole('heading', { name: 'Décembre 2026' })).toBeInTheDocument()

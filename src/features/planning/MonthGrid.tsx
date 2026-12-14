@@ -28,10 +28,10 @@ export const MONTH_NAMES = [
   'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
   'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
 ]
-const WEEKDAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
+export const WEEKDAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
 const WEEKDAYS_SHORT = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim']
 
-const POST_LABELS: Record<PostCode, string> = {
+export const POST_LABELS: Record<PostCode, string> = {
   J1: 'Poste 1 jour',
   N1: 'Poste 1 nuit',
   J2: 'Poste 2 jour',

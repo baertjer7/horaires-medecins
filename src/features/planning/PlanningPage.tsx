@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, TouchEvent } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
 import { detectAlerts } from '../../domain/alerts'
-import { datesOfMonth } from '../../domain/calendar'
+import { addDays, datesOfMonth } from '../../domain/calendar'
 import { colorVar, todayIso } from '../../domain/doctors'
 import { DEFAULT_SETTINGS } from '../../domain/types'
 import type { Assignment, Doctor, Settings } from '../../domain/types'
+import FillMode from '../fill/FillMode'
 import { listDoctors } from '../../lib/api/doctors'
 import { getMonth } from '../../lib/api/months'
 import type { MonthInfo } from '../../lib/api/months'
@@ -22,7 +23,10 @@ interface YearMonth {
 interface MonthData {
   key: string
   info: MonthInfo
-  /** `null` : mois non visible (en préparation, pour un utilisateur). */
+  /**
+   * Postes du mois, plus le jour qui précède et celui qui suit (alertes à cheval sur deux mois).
+   * `null` : mois non visible (en préparation, pour un utilisateur).
+   */
   assignments: Assignment[] | null
 }
 
@@ -114,7 +118,14 @@ export default function PlanningPage() {
   const [data, setData] = useState<MonthData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [highlighted, setHighlighted] = useState<Set<string>>(() => new Set(me ? [me.id] : []))
+  const [editing, setEditing] = useState(false)
   const touchStart = useRef<{ x: number; y: number } | null>(null)
+
+  // Le médecin connecté peut n'être connu qu'après l'ouverture de l'écran : il est alors coloré à son arrivée.
+  const myId = me?.id ?? null
+  useEffect(() => {
+    if (myId) setHighlighted((prev) => (prev.has(myId) ? prev : new Set(prev).add(myId)))
+  }, [myId])
 
   useEffect(() => {
     let active = true
@@ -138,7 +149,9 @@ export default function PlanningPage() {
     ;(async () => {
       const info = await getMonth(ym.year, ym.month)
       const visible = isAdmin || info.status !== 'preparation'
-      const assignments = visible ? await getAssignments(dates[0], dates[dates.length - 1]) : null
+      const assignments = visible
+        ? await getAssignments(addDays(dates[0], -1), addDays(dates[dates.length - 1], 1))
+        : null
       if (active) setData({ key, info, assignments })
     })().catch(() => active && setError('Impossible de charger le planning. Réessayez.'))
     return () => {
@@ -155,6 +168,18 @@ export default function PlanningPage() {
   )
 
   const highlightedDoctors = doctors.filter((d) => highlighted.has(d.id))
+  const canEdit = isAdmin && assignments !== null
+  const isEditing = editing && canEdit
+
+  // Liées au mois affiché : une réponse tardive (ex. annulation après erreur) ne touche pas un autre mois.
+  const shownKey = keyOf(ym)
+  function updateAssignments(update: (prev: Assignment[]) => Assignment[]) {
+    setData((d) => (d?.key === shownKey && d.assignments ? { ...d, assignments: update(d.assignments) } : d))
+  }
+
+  function updateInfo(info: MonthInfo) {
+    setData((d) => (d?.key === shownKey ? { ...d, info } : d))
+  }
 
   function toggle(target: Assignment | EmptyPost) {
     const doctorId = 'doctorId' in target ? target.doctorId : null
@@ -194,11 +219,22 @@ export default function PlanningPage() {
 
   return (
     <div
-      className={`mx-auto max-w-3xl ${highlightedDoctors.length > 0 ? 'pb-16 lg:pb-20' : ''}`}
-      onTouchStart={onTouchStart}
-      onTouchEnd={onTouchEnd}
+      className={`mx-auto ${isEditing ? 'max-w-6xl' : 'max-w-3xl'} ${highlightedDoctors.length > 0 ? 'pb-16 lg:pb-20' : ''}`}
     >
-      <header className="flex items-end justify-between gap-2 px-4 pb-2 pt-6">
+      <div className="flex h-11 items-center justify-end px-2">
+        {canEdit && (
+          <button
+            type="button"
+            onClick={() => setEditing((v) => !v)}
+            className={`rounded-full px-3 py-1.5 text-[17px] text-[var(--color-accent)] hover:bg-[var(--color-surface)] active:opacity-60 ${
+              isEditing ? 'font-semibold' : ''
+            }`}
+          >
+            {isEditing ? 'Terminé' : 'Modifier'}
+          </button>
+        )}
+      </div>
+      <header className="flex items-end justify-between gap-2 px-4 pb-2">
         <div className="min-w-0">
           <h1 className="text-[28px] font-bold leading-tight tracking-tight">
             {capitalize(MONTH_NAMES[ym.month - 1])} {ym.year}
@@ -224,27 +260,43 @@ export default function PlanningPage() {
         </nav>
       </header>
 
-      {error ? (
-        <p className="px-4 py-12 text-center text-[var(--color-danger)]">{error}</p>
-      ) : !current ? (
-        <p className="px-4 py-12 text-center text-[var(--color-text-muted)]">Chargement…</p>
-      ) : assignments === null ? (
-        <div className="mx-4 mt-6 rounded-[var(--radius-lg)] bg-[var(--color-surface)] px-6 py-12 text-center">
-          <p className="text-[17px] font-semibold">Ce mois n’est pas encore publié</p>
-          <p className="mt-1 text-[13px] text-[var(--color-text-muted)]">Il sera visible dès sa publication.</p>
-        </div>
-      ) : (
-        <MonthGrid
-          year={ym.year}
-          month={ym.month}
-          assignments={assignments}
-          doctors={doctors}
-          alerts={alerts}
-          highlighted={highlighted}
-          onPostClick={toggle}
-          holidayOverrides={settings.holidayOverrides}
-        />
-      )}
+      {/* Glisser pour changer de mois : seulement sur la grille, pas sur les barres flottantes. */}
+      <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+        {error ? (
+          <p className="px-4 py-12 text-center text-[var(--color-danger)]">{error}</p>
+        ) : !current ? (
+          <p className="px-4 py-12 text-center text-[var(--color-text-muted)]">Chargement…</p>
+        ) : assignments === null ? (
+          <div className="mx-4 mt-6 rounded-[var(--radius-lg)] bg-[var(--color-surface)] px-6 py-12 text-center">
+            <p className="text-[17px] font-semibold">Ce mois n’est pas encore publié</p>
+            <p className="mt-1 text-[13px] text-[var(--color-text-muted)]">Il sera visible dès sa publication.</p>
+          </div>
+        ) : isEditing ? (
+          <FillMode
+            key={keyOf(ym)}
+            year={ym.year}
+            month={ym.month}
+            info={current.info}
+            assignments={assignments}
+            doctors={doctors}
+            settings={settings}
+            highlighted={highlighted}
+            onAssignmentsChange={updateAssignments}
+            onStatusChange={updateInfo}
+          />
+        ) : (
+          <MonthGrid
+            year={ym.year}
+            month={ym.month}
+            assignments={assignments}
+            doctors={doctors}
+            alerts={alerts}
+            highlighted={highlighted}
+            onPostClick={toggle}
+            holidayOverrides={settings.holidayOverrides}
+          />
+        )}
+      </div>
 
       {highlightedDoctors.length > 0 && (
         <HighlightBar doctors={highlightedDoctors} onRemove={remove} onClear={() => setHighlighted(new Set())} />
