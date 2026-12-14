@@ -24,6 +24,8 @@
 - Médecins extérieurs (`is_external = true`) : pas de login, pas d'échanges, **exclus des statistiques et des moyennes**.
 - Rien n'est supprimé physiquement (sauf desiderata retirés pendant une campagne ouverte, tracés au journal) ; un départ coupe le login, garde l'historique.
 - Mobile d'abord ; la grille de remplissage est conçue pour grand écran (≥ 1024 px).
+- **Style** : minimaliste, esprit Apple — police système (`-apple-system, BlinkMacSystemFont, "SF Pro", system-ui`), fonds blancs / gris très clair (mode sombre suivi automatiquement), coins arrondis, ombres légères, aucune bordure lourde, navigation à 4 onglets maximum en bas sur mobile (Planning, Échanges, Mes congés, + « Gestion » pour les admins regroupant le reste). Pas de sous-menus imbriqués.
+- **Grille du mois** : 3 colonnes « Poste 1 » (jour J1 · nuit N1), « Poste 2 » (jour J2 · nuit N2), « 9 h » (J3), une ligne par jour, défilement vertical uniquement, même disposition sur téléphone et Mac. Abréviation de 3 lettres par médecin. Toucher une case colore toutes les cases de ce médecin dans sa couleur ; un autre médecin remplace ; re-toucher efface ; par défaut, les postes du médecin connecté sont colorés.
 - Pas d'e-mail de notification ; notifications dans l'app uniquement.
 
 ## Review Focus
@@ -119,7 +121,7 @@ Dépôt séparé `horaires-medecins-sauvegardes` : `.github/workflows/sauvegarde
 
 **Interfaces :**
 - Produces (tables, schéma `public`) :
-  - `doctors(id uuid pk default gen_random_uuid(), user_id uuid unique null references auth.users on delete set null, display_name text not null, email text null, role text not null default 'utilisateur' check (role in ('utilisateur','admin1','admin2')), is_external bool not null default false, fixed_days bool not null default false, start_date date not null default current_date, end_date date null, must_change_password bool not null default true, created_at timestamptz default now())`
+  - `doctors(id uuid pk default gen_random_uuid(), user_id uuid unique null references auth.users on delete set null, display_name text not null, short_name text not null check (char_length(short_name) between 2 and 4), color text not null, email text null, role text not null default 'utilisateur' check (role in ('utilisateur','admin1','admin2')), is_external bool not null default false, fixed_days bool not null default false, start_date date not null default current_date, end_date date null, must_change_password bool not null default true, created_at timestamptz default now())`
   - `months(year int, month int check 1..12, status text not null default 'preparation' check (status in ('preparation','publie','cloture')), closed_at timestamptz, corrected_after_close bool not null default false, primary key(year, month))`
   - `assignments(id uuid pk, date date not null, post text not null check (post in ('J1','J2','J3','N1','N2')), doctor_id uuid null references doctors, updated_at timestamptz default now(), unique(date, post))`
   - `settings(key text pk, value jsonb not null)` — clés initiales : `post_hours` `{"J1":12,"J2":12,"J3":9,"N1":12,"N2":12}`, `coefficients` `{"ferie":2.0,"weekend":1.5,"lundi":1.3,"vendredi":1.2,"nuit_semaine":1.2,"mercredi":1.1,"mardi":1.0,"jeudi":1.0}`, `holiday_overrides` `{"added":[],"removed":[]}` (dates ISO), `thresholds` `{"pct_orange":3,"pct_rouge":6,"pen_orange":0.05,"pen_rouge":0.10}`.
@@ -159,7 +161,7 @@ Dépôt séparé `horaires-medecins-sauvegardes` : `.github/workflows/sauvegarde
 **Interfaces :**
 - Produces (`types.ts`) :
   - `type PostCode = 'J1'|'J2'|'J3'|'N1'|'N2'`, `type Part = 'jour'|'nuit'`, `type IsoDate = string` (`YYYY-MM-DD`)
-  - `interface Doctor { id: string; displayName: string; role: 'utilisateur'|'admin1'|'admin2'; isExternal: boolean; fixedDays: boolean; startDate: IsoDate; endDate: IsoDate | null }`
+  - `interface Doctor { id: string; displayName: string; shortName: string; color: string; role: 'utilisateur'|'admin1'|'admin2'; isExternal: boolean; fixedDays: boolean; startDate: IsoDate; endDate: IsoDate | null }`
   - `interface Assignment { id: string; date: IsoDate; post: PostCode; doctorId: string | null }`
   - `interface Settings { postHours: Record<PostCode, number>; coefficients: Coefficients; holidayOverrides: { added: IsoDate[]; removed: IsoDate[] }; thresholds: Thresholds }` (+ `Coefficients`, `Thresholds` reprenant les clés de la Task 3) ; `DEFAULT_SETTINGS` avec les valeurs de la Task 3.
   - `interface LeaveRequest { id: string; doctorId: string; startDate: IsoDate; endDate: IsoDate; status: 'en_attente'|'valide'|'refuse'|'annule' }`
@@ -306,7 +308,7 @@ Convention pour toute la phase C : chaque `src/lib/api/*.ts` expose des fonction
   - Toute autre action ou appelant non admin → 403 `{ error: 'Accès réservé aux admins' }`.
 - `logic.ts` : `validateRequest(body: unknown): { ok: true; req: AdminRequest } | { ok: false; error: string }` (mot de passe provisoire ≥ 8 caractères, e-mail valide, rôle autorisé).
 - Client : `createDoctor`, `createExternal`, `removeLogin`, `resetPassword`, `updateDoctor(id, { displayName, role, fixedDays })` (ce dernier en update direct, RLS admin).
-- `DoctorsPage` : liste (actifs, extérieurs, partis), bouton « Nouveau médecin » (formulaire nom, e-mail, rôle, date d'arrivée, mot de passe provisoire généré et affiché une fois à copier), « Supprimer le login » (confirmation, date de départ), « Réinitialiser le mot de passe », case « jours fixes ».
+- `DoctorsPage` : liste (actifs, extérieurs, partis), bouton « Nouveau médecin » (formulaire nom, abréviation de 3 lettres, couleur choisie dans une palette de 16 teintes distinctes — la première libre est proposée —, e-mail, rôle, date d'arrivée, mot de passe provisoire généré et affiché une fois à copier), « Supprimer le login » (confirmation, date de départ), « Réinitialiser le mot de passe », case « jours fixes ».
 - [ ] **Step 1 : tests** : `validateRequest` refuse un mot de passe de 6 caractères et un rôle `superadmin` ; `DoctorsPage` affiche le mot de passe provisoire après création ; « Supprimer le login » demande une confirmation et appelle `removeLogin` avec la date choisie.
 - [ ] **Step 2 :** FAIL. **Step 3 :** implémenter. **Step 4 :** PASS. **Step 5 :** commit `Gestion des médecins et logins`.
 
@@ -323,8 +325,8 @@ Convention pour toute la phase C : chaque `src/lib/api/*.ts` expose des fonction
   - `getSettings(): Promise<Settings>` (fusion avec `DEFAULT_SETTINGS`), `saveSettings(partial)`
   - Les congés validés ne sont pas encore disponibles (table créée en Task 16) : `MonthGrid` les reçoit en prop `leaves`, `[]` par défaut ; la Task 17 branche les vraies données.
   - `MonthGrid` props : `{ year; month; assignments; doctors; leaves?: LeaveRequest[]; alerts?: Alert[]; highlightDoctorId?: string; onPostClick?(a: Assignment | {date; post}): void; dense?: boolean }`
-- Comportement : navigation mois précédent/suivant ; statut du mois affiché (« En préparation », « Publié », « Clôturé », « Corrigé après clôture ») ; filtre « Mes postes » ; ligne « En congé : … » par date ; point d'exclamation coloré (`aria-label="Alerte à contrôler"`) sur les postes qui ont une alerte ; sur mobile, une carte par date ; à partir de 1024 px, tableau dates × postes.
-- [ ] **Step 1 : tests** (api mockée) : affiche les 5 postes d'une date avec les noms ; « Mes postes » masque les dates sans poste du médecin connecté ; un poste avec alerte affiche le point d'exclamation ; un utilisateur sur un mois `preparation` voit « Ce mois n'est pas encore publié ».
+- Comportement : navigation mois précédent/suivant (glisser ou flèches discrètes dans l'en-tête) ; statut du mois en petit sous le titre (« En préparation », « Publié », « Clôturé », « Corrigé après clôture ») ; grille à 3 colonnes (Poste 1 jour·nuit, Poste 2 jour·nuit, 9 h) avec en-tête collant au défilement ; abréviations ; week-ends et fériés légèrement teintés ; ligne fine « En congé : … » sous la date quand il y en a ; point d'exclamation coloré (`aria-label="Alerte à contrôler"`) dans la case concernée. Mise en couleur : état `highlightDoctorId` (défaut = médecin connecté) ; toucher une case → ce médecin, re-toucher → aucun ; le nom complet s'affiche dans une petite barre en bas. Sur ses propres postes, un second toucher (ou appui long) ouvre l'action « Échanger / Céder » (Task 15).
+- [ ] **Step 1 : tests** (api mockée) : une ligne par jour avec 3 colonnes et les sous-cases jour/nuit dans les deux premières, abréviations affichées ; à l'ouverture, les cases du médecin connecté portent sa couleur ; toucher une case de BER colore toutes les cases de BER et seulement elles ; re-toucher efface ; un poste avec alerte affiche le point d'exclamation ; un utilisateur sur un mois `preparation` voit « Ce mois n'est pas encore publié ».
 - [ ] **Step 2 :** FAIL. **Step 3 :** implémenter. **Step 4 :** PASS. **Step 5 :** commit `Vue planning`.
 
 ### Task 13 : Remplissage assisté et cycle de vie du mois

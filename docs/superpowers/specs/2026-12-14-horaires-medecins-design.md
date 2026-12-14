@@ -120,10 +120,30 @@ Les médecins qui ont des **jours fixes** peuvent être marqués comme tels par 
 
 Utilisation principale : **smartphone**. L'écran de remplissage du planning est conçu aussi pour **grand écran (Mac)**, car c'est là que le chef construit les mois. L'app est installable sur l'écran d'accueil (PWA). Langue : français.
 
+### 5.0 Style général
+
+Visuellement beau, minimaliste, dans l'esprit Apple : beaucoup d'espace, typographie système (San Francisco sur iPhone/Mac), peu de couleurs hors des couleurs des médecins, coins arrondis, pas de bordures lourdes. Le moins de menus et sous-menus possible : uniquement ce qui est nécessaire, chaque action à un ou deux touchers. L'app doit se comprendre sans explication.
+
 ### 5.1 Planning (tous)
 
-- Vue mois : chaque date avec ses 5 postes et le nom du médecin.
-- Filtre « mes postes ».
+**Disposition de la grille du mois** (identique sur téléphone et sur Mac, sans défilement horizontal) : une ligne par jour, défilement vertical sur tout le mois. **Trois colonnes** :
+
+| Poste 1 | Poste 2 | 9 h |
+|---|---|---|
+| jour (J1) · nuit (N1) | jour (J2) · nuit (N2) | J3 |
+
+```
+            Poste 1        Poste 2        9 h
+            jour   nuit    jour   nuit
+ Lu 01      ALB    BER     COR    FAV     DEM
+ Ma 02      BER    COR     ALB    DEM     GIL
+```
+
+Chaque médecin est affiché par une **abréviation de 3 lettres** fixée par un admin (extérieurs compris) ; toucher une case montre le nom complet.
+
+**Mise en couleur** : chaque médecin a une couleur propre et fixe. Toucher une case colore **toutes les cases de ce médecin** dans le mois, dans sa couleur. Toucher un autre médecin remplace la mise en couleur ; toucher à nouveau la même case l'efface. Par défaut, à l'ouverture, ce sont les postes du médecin connecté qui sont colorés.
+
+
 - Les postes portant une alerte affichent un **point d'exclamation coloré**.
 - Depuis un de ses postes, un médecin lance un échange ou une cession (§6).
 - Statut du mois visible : en préparation / publié / clôturé.
