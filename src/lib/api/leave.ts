@@ -1,5 +1,6 @@
 import type { Desideratum, IsoDate, LeaveRequest, Part, SchoolHoliday } from '../../domain/types'
 import { supabase } from '../supabase'
+import { fetchAllPages } from './paginate'
 
 export type CampaignKind = 'conges' | 'desiderata'
 export type CampaignStatus = 'ouverte' | 'verrouillee'
@@ -90,39 +91,48 @@ async function openCampaignFor(kind: CampaignKind, date: IsoDate): Promise<Campa
 
 /** Congés validés (de tous) qui touchent la période du `from` au `to` inclus. */
 export async function getValidatedLeaves(from: IsoDate, to: IsoDate): Promise<LeaveRequest[]> {
-  const { data, error } = await supabase
-    .from('leave_requests')
-    .select(LEAVE_COLUMNS)
-    .eq('status', 'valide')
-    .lte('start_date', to)
-    .gte('end_date', from)
-    .order('start_date')
-  if (error) throw error
-  return (data as LeaveRow[]).map(toLeave)
+  const rows = await fetchAllPages<LeaveRow>((start, end) =>
+    supabase
+      .from('leave_requests')
+      .select(LEAVE_COLUMNS)
+      .eq('status', 'valide')
+      .lte('start_date', to)
+      .gte('end_date', from)
+      .order('start_date')
+      .order('id')
+      .range(start, end),
+  )
+  return rows.map(toLeave)
 }
 
 /** Toutes mes demandes (tous statuts). */
 export async function getMyLeaves(): Promise<LeaveRequestDetail[]> {
   const me = await currentDoctorId()
-  const { data, error } = await supabase
-    .from('leave_requests')
-    .select(LEAVE_COLUMNS)
-    .eq('doctor_id', me)
-    .order('start_date')
-  if (error) throw error
-  return (data as LeaveRow[]).map(toLeave)
+  const rows = await fetchAllPages<LeaveRow>((start, end) =>
+    supabase
+      .from('leave_requests')
+      .select(LEAVE_COLUMNS)
+      .eq('doctor_id', me)
+      .order('start_date')
+      .order('id')
+      .range(start, end),
+  )
+  return rows.map(toLeave)
 }
 
 /** Toutes les demandes qui touchent la période (admins ; la RLS limite les autres). */
 export async function getAllLeaves(from: IsoDate, to: IsoDate): Promise<LeaveRequestDetail[]> {
-  const { data, error } = await supabase
-    .from('leave_requests')
-    .select(LEAVE_COLUMNS)
-    .lte('start_date', to)
-    .gte('end_date', from)
-    .order('start_date')
-  if (error) throw error
-  return (data as LeaveRow[]).map(toLeave)
+  const rows = await fetchAllPages<LeaveRow>((start, end) =>
+    supabase
+      .from('leave_requests')
+      .select(LEAVE_COLUMNS)
+      .lte('start_date', to)
+      .gte('end_date', from)
+      .order('start_date')
+      .order('id')
+      .range(start, end),
+  )
+  return rows.map(toLeave)
 }
 
 /** Demande un congé pendant une campagne de congés ouverte qui couvre les dates (RLS). */
@@ -137,9 +147,12 @@ export async function requestLeave(start: IsoDate, end: IsoDate): Promise<void> 
   if (error) throw error
 }
 
-/** Retire sa propre demande en attente (campagne encore ouverte, RLS). */
+/**
+ * Retire sa propre demande en attente pendant la campagne ouverte : rien n'est supprimé,
+ * le statut passe à « annule » (fonction en base, seule voie de retrait d'un médecin).
+ */
 export async function cancelLeaveRequest(id: string): Promise<void> {
-  const { error } = await supabase.from('leave_requests').delete().eq('id', id)
+  const { error } = await supabase.rpc('withdraw_leave_request', { p_request_id: id })
   if (error) throw error
 }
 
@@ -170,25 +183,31 @@ export async function adminSetLeave(doctorId: string, start: IsoDate, end: IsoDa
 
 export async function getMyDesiderata(from: IsoDate, to: IsoDate): Promise<Desideratum[]> {
   const me = await currentDoctorId()
-  const { data, error } = await supabase
-    .from('desiderata')
-    .select('doctor_id, date, part')
-    .eq('doctor_id', me)
-    .gte('date', from)
-    .lte('date', to)
-  if (error) throw error
-  return (data as DesideratumRow[]).map(toDesideratum)
+  const rows = await fetchAllPages<DesideratumRow>((start, end) =>
+    supabase
+      .from('desiderata')
+      .select('doctor_id, date, part')
+      .eq('doctor_id', me)
+      .gte('date', from)
+      .lte('date', to)
+      .order('id')
+      .range(start, end),
+  )
+  return rows.map(toDesideratum)
 }
 
 /** Desiderata de tous (admins ; la RLS ne montre aux autres que les leurs). */
 export async function getAllDesiderata(from: IsoDate, to: IsoDate): Promise<Desideratum[]> {
-  const { data, error } = await supabase
-    .from('desiderata')
-    .select('doctor_id, date, part')
-    .gte('date', from)
-    .lte('date', to)
-  if (error) throw error
-  return (data as DesideratumRow[]).map(toDesideratum)
+  const rows = await fetchAllPages<DesideratumRow>((start, end) =>
+    supabase
+      .from('desiderata')
+      .select('doctor_id, date, part')
+      .gte('date', from)
+      .lte('date', to)
+      .order('id')
+      .range(start, end),
+  )
+  return rows.map(toDesideratum)
 }
 
 /**

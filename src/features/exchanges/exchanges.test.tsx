@@ -267,9 +267,9 @@ describe('api échanges', () => {
 })
 
 describe('pastilles des onglets', () => {
-  function renderShell() {
+  function renderShell(path = '/planning') {
     return render(
-      <MemoryRouter initialEntries={['/planning']}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route element={<AppLayout />}>
             <Route path="/planning" element={<p>Écran planning</p>} />
@@ -305,6 +305,22 @@ describe('pastilles des onglets', () => {
     renderShell()
     const tab = screen.getByRole('link', { name: /Mes congés/ })
     expect(await within(tab).findByLabelText('2 à traiter')).toBeInTheDocument()
+  })
+
+  it('un mois publié met une pastille sur Planning, lue à l’ouverture de Planning', async () => {
+    notificationsApi.listNotifications.mockResolvedValue([
+      { id: 'n1', kind: 'mois_publie', message: 'Le planning de 02/2027 est publié', link: '/planning', createdAt: '2027-01-15T08:00:00Z', readAt: null },
+    ])
+    renderShell('/echanges')
+    const tab = screen.getByRole('link', { name: /Planning/ })
+    expect(await within(tab).findByLabelText('1 à traiter')).toHaveTextContent('1')
+    expect(notificationsApi.markRead).not.toHaveBeenCalled()
+
+    notificationsApi.listNotifications.mockResolvedValue([])
+    await userEvent.click(tab)
+    expect(await screen.findByText('Écran planning')).toBeInTheDocument()
+    await waitFor(() => expect(within(tab).queryByLabelText(/à traiter/)).toBeNull())
+    expect(notificationsApi.markRead).toHaveBeenCalledWith(['mois_publie'])
   })
 })
 

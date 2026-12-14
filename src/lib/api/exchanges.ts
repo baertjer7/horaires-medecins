@@ -1,6 +1,7 @@
 import { todayIso } from '../../domain/doctors'
 import type { IsoDate, PostCode } from '../../domain/types'
 import { supabase } from '../supabase'
+import { fetchAllPages } from './paginate'
 
 export type ExchangeKind = 'echange' | 'cession'
 export type ExchangeMode = 'cible' | 'cantonade'
@@ -189,46 +190,60 @@ export function onlyPublished(requests: ExchangeRequest[], published: Set<string
 const selectRequests = () => supabase.from('exchange_requests').select(REQUEST_COLUMNS)
 
 async function toVisibleRequests(
-  query: PromiseLike<{ data: unknown; error: unknown }>,
+  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>,
 ): Promise<ExchangeRequest[]> {
-  const [result, published] = await Promise.all([query, publishedMonths()])
-  if (result.error) throw result.error
-  return onlyPublished((result.data as RequestRow[]).map(toRequest), published)
+  const [rows, published] = await Promise.all([fetchAllPages<RequestRow>(page), publishedMonths()])
+  return onlyPublished(rows.map(toRequest), published)
 }
 
 /** Demandes où le médecin est demandeur, sollicité ou preneur (plus récentes d'abord). */
 export function listMyExchanges(doctorId: string): Promise<ExchangeRequest[]> {
-  return toVisibleRequests(
+  return toVisibleRequests((from, to) =>
     selectRequests()
       .or(`requester_id.eq.${doctorId},target_doctor_id.eq.${doctorId},taker_id.eq.${doctorId}`)
-      .order('created_at', { ascending: false }),
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(from, to),
   )
 }
 
 /** Demandes ouvertes à la cantonade (échanges et cessions). */
 export function listOpenBroadcasts(): Promise<ExchangeRequest[]> {
-  return toVisibleRequests(
-    selectRequests().eq('status', 'ouverte').eq('mode', 'cantonade').order('created_at', { ascending: false }),
+  return toVisibleRequests((from, to) =>
+    selectRequests()
+      .eq('status', 'ouverte')
+      .eq('mode', 'cantonade')
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(from, to),
   )
 }
 
 /** Échanges conclus, pour l'historique des admins. */
 export function listConcludedExchanges(): Promise<ExchangeRequest[]> {
-  return toVisibleRequests(selectRequests().eq('status', 'conclue').order('concluded_at', { ascending: false }))
+  return toVisibleRequests((from, to) =>
+    selectRequests()
+      .eq('status', 'conclue')
+      .order('concluded_at', { ascending: false })
+      .order('id')
+      .range(from, to),
+  )
 }
 
 /** Postes à venir d'un médecin dans les mois publiés (ceux qui peuvent s'échanger). */
 export async function listUpcomingPosts(doctorId: string): Promise<PostRef[]> {
-  const [result, published] = await Promise.all([
-    supabase
-      .from('assignments')
-      .select('id, date, post')
-      .eq('doctor_id', doctorId)
-      .gte('date', todayIso())
-      .order('date')
-      .order('post'),
+  const [rows, published] = await Promise.all([
+    fetchAllPages<PostRow>((from, to) =>
+      supabase
+        .from('assignments')
+        .select('id, date, post')
+        .eq('doctor_id', doctorId)
+        .gte('date', todayIso())
+        .order('date')
+        .order('post')
+        .range(from, to),
+    ),
     publishedMonths(),
   ])
-  if (result.error) throw result.error
-  return (result.data as PostRow[]).filter((p) => published.has(monthKey(p.date))).map((p) => toPost(p)!)
+  return rows.filter((p) => published.has(monthKey(p.date))).map((p) => toPost(p)!)
 }

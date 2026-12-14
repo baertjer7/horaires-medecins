@@ -41,7 +41,7 @@ Les comptes sont créés uniquement par les admins : personne ne doit pouvoir s'
 ## 3. Créer les tables (migrations et données de départ)
 
 1. Dans Supabase, ouvrez **SQL Editor** (icône `>_` à gauche) puis **New query**.
-2. Vous allez exécuter **six fichiers, l'un après l'autre, dans cet ordre exact**. Ils se trouvent dans le dossier `supabase` du projet (sur GitHub : ouvrez le fichier, puis le bouton « Copy raw file »).
+2. Vous allez exécuter **sept fichiers, l'un après l'autre, dans cet ordre exact**. Ils se trouvent dans le dossier `supabase` du projet (sur GitHub : ouvrez le fichier, puis le bouton « Copy raw file »).
    Pour chacun : ouvrez le fichier, copiez tout son contenu, collez-le dans une nouvelle requête de l'éditeur SQL, cliquez sur **Run**. Attendez « Success. No rows returned » avant de passer au suivant.
 
    1. `supabase/migrations/0001_socle.sql`
@@ -49,7 +49,8 @@ Les comptes sont créés uniquement par les admins : personne ne doit pouvoir s'
    3. `supabase/migrations/0003_conges.sql`
    4. `supabase/migrations/0004_alertes.sql`
    5. `supabase/migrations/0005_journal_acteur.sql`
-   6. `supabase/seed/vacances_scolaires.sql` (vacances scolaires de départ)
+   6. `supabase/migrations/0006_corrections.sql`
+   7. `supabase/seed/vacances_scolaires.sql` (vacances scolaires de départ)
 
    Ne les exécutez **qu'une fois chacun**. Si un message d'erreur rouge apparaît, arrêtez-vous et envoyez-le à la personne qui vous aide.
 
@@ -124,6 +125,14 @@ Ouvrez `https://VOTRE-NOM-GITHUB.github.io/horaires-medecins/` :
 - **Mac** (Safari) : menu **Fichier > Ajouter au Dock**. Dans Chrome : icône d'installation à droite de la barre d'adresse.
 
 L'icône « Horaires » s'ouvre ensuite comme une vraie application, en plein écran.
+
+## Vérifications après mise en ligne
+
+À faire une fois, connecté en admin, juste après la mise en ligne :
+
+- [ ] **Comptes (fonction `admin-users`)** : dans **Gestion > Médecins**, créez un médecin de test avec un login, utilisez **Réinitialiser le mot de passe** (un mot de passe temporaire s'affiche), puis **Supprimer le login**. Les trois actions doivent réussir sans message d'erreur ; sinon, revoyez l'étape 4.
+- [ ] **Échanges** : avec un mois publié, créez une vraie demande d'échange (ou de cession) depuis le Planning, puis ouvrez l'onglet **Échanges** : la demande doit y apparaître. Retirez-la ensuite.
+- [ ] **Vacances scolaires** : dans **Gestion > Réglages**, comparez les dates des vacances scolaires avec le calendrier officiel de l'enseignement flamand (Vlaanderen, « schoolvakanties ») et corrigez-les si besoin.
 
 ---
 

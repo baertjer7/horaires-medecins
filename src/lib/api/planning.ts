@@ -1,5 +1,6 @@
 import type { Assignment, IsoDate, PostCode } from '../../domain/types'
 import { supabase } from '../supabase'
+import { fetchAllPages } from './paginate'
 
 interface AssignmentRow {
   id: string
@@ -10,14 +11,17 @@ interface AssignmentRow {
 
 /** Postes du `from` au `to` inclus (la RLS masque les mois non publiés aux utilisateurs). */
 export async function getAssignments(from: IsoDate, to: IsoDate): Promise<Assignment[]> {
-  const { data, error } = await supabase
-    .from('assignments')
-    .select('id, date, post, doctor_id')
-    .gte('date', from)
-    .lte('date', to)
-    .order('date')
-  if (error) throw error
-  return (data as AssignmentRow[]).map((r) => ({ id: r.id, date: r.date, post: r.post, doctorId: r.doctor_id }))
+  const rows = await fetchAllPages<AssignmentRow>((start, end) =>
+    supabase
+      .from('assignments')
+      .select('id, date, post, doctor_id')
+      .gte('date', from)
+      .lte('date', to)
+      .order('date')
+      .order('post')
+      .range(start, end),
+  )
+  return rows.map((r) => ({ id: r.id, date: r.date, post: r.post, doctorId: r.doctor_id }))
 }
 
 /** Attribue (ou vide, avec `null`) un poste ; une ligne par (date, poste). Admins (RLS). */

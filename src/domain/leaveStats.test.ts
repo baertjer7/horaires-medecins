@@ -37,6 +37,20 @@ describe('computeLeaveStats', () => {
     expect(r.rows[0].pctSchoolHoliday).toBe(100)
   })
 
+  it('une demande retirée (annulée) ou en attente ne compte ni en jours ni en refus', () => {
+    const r = computeLeaveStats({
+      year: 2027,
+      leaves: [
+        leave('1', 'a', '2027-04-02', '2027-04-10', 'annule'),
+        leave('2', 'a', '2027-05-02', '2027-05-03', 'en_attente'),
+      ],
+      doctors: [doc('a')],
+      schoolHolidays: [paques],
+    })
+    expect(r.rows[0].validatedDays).toBe(0)
+    expect(r.rows[0].refusedRequests).toBe(0)
+  })
+
   it('congé à cheval sur deux années', () => {
     const input = {
       leaves: [leave('1', 'a', '2027-12-28', '2028-01-03')],

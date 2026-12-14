@@ -1,4 +1,5 @@
 import { supabase } from '../supabase'
+import { fetchAllPages } from './paginate'
 
 export interface Notification {
   id: string
@@ -20,13 +21,16 @@ interface NotificationRow {
 
 /** Notifications non lues du médecin connecté (RLS), plus récentes d'abord. */
 export async function listNotifications(): Promise<Notification[]> {
-  const { data, error } = await supabase
-    .from('notifications')
-    .select('id, kind, message, link, created_at, read_at')
-    .is('read_at', null)
-    .order('created_at', { ascending: false })
-  if (error) throw error
-  return (data as NotificationRow[]).map((r) => ({
+  const rows = await fetchAllPages<NotificationRow>((start, end) =>
+    supabase
+      .from('notifications')
+      .select('id, kind, message, link, created_at, read_at')
+      .is('read_at', null)
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(start, end),
+  )
+  return rows.map((r) => ({
     id: r.id,
     kind: r.kind,
     message: r.message,

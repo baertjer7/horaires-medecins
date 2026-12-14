@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createSchoolHoliday, deleteSchoolHoliday, getSchoolHolidayRows, updateSchoolHoliday } from './leave'
+import {
+  cancelLeaveRequest,
+  createSchoolHoliday,
+  deleteSchoolHoliday,
+  getSchoolHolidayRows,
+  updateSchoolHoliday,
+} from './leave'
 
 const insert = vi.hoisted(() => vi.fn())
 const update = vi.hoisted(() => vi.fn())
@@ -7,9 +13,13 @@ const del = vi.hoisted(() => vi.fn())
 const eqUpdate = vi.hoisted(() => vi.fn())
 const eqDelete = vi.hoisted(() => vi.fn())
 const order = vi.hoisted(() => vi.fn())
+const rpc = vi.hoisted(() => vi.fn())
+const leaveTable = vi.hoisted(() => vi.fn())
 vi.mock('../supabase', () => ({
   supabase: {
+    rpc,
     from: (table: string) => {
+      if (table === 'leave_requests') return leaveTable()
       if (table !== 'school_holidays') throw new Error(`table inattendue ${table}`)
       return {
         select: () => ({ order }),
@@ -60,5 +70,19 @@ describe('vacances scolaires (écriture)', () => {
   it('propage l’erreur de la base', async () => {
     insert.mockResolvedValue({ error: new Error('refusé') })
     await expect(createSchoolHoliday(holiday)).rejects.toThrow('refusé')
+  })
+})
+
+describe('retrait d’une demande de congé', () => {
+  it('passe par la fonction de retrait (statut « annule »), sans suppression', async () => {
+    rpc.mockResolvedValue({ data: null, error: null })
+    await cancelLeaveRequest('l1')
+    expect(rpc).toHaveBeenCalledWith('withdraw_leave_request', { p_request_id: 'l1' })
+    expect(leaveTable).not.toHaveBeenCalled()
+  })
+
+  it('propage le refus de la base', async () => {
+    rpc.mockResolvedValue({ data: null, error: new Error('ne peut pas être retirée') })
+    await expect(cancelLeaveRequest('l1')).rejects.toThrow('ne peut pas être retirée')
   })
 })

@@ -1,6 +1,7 @@
 // Export complet en classeur Excel. Module volontairement indépendant de l'app (ni DOM, ni
 // Supabase) : il est aussi exécuté par Node dans le dépôt de sauvegarde quotidienne.
 import ExcelJS from 'exceljs'
+import { MESSAGES as ALERT_MESSAGES } from '../domain/alerts'
 import { describeAudit } from '../domain/audit'
 import type { AuditEntry } from '../domain/audit'
 
@@ -41,6 +42,7 @@ export interface DesiderataExportRow {
   part: string
 }
 export interface ExchangeExportRow {
+  id: string
   kind: string
   mode: string
   requester_id: string
@@ -52,6 +54,42 @@ export interface ExchangeExportRow {
   status: string
   created_at: string
   concluded_at: string | null
+}
+export interface CampaignExportRow {
+  id: string
+  kind: string
+  first_month: string
+  last_month: string
+  deadline: string | null
+  status: string
+  created_at: string
+}
+export interface ExchangeOfferExportRow {
+  id: string
+  request_id: string
+  offerer_id: string
+  offered_assignment_id: string
+  status: string
+  created_at: string
+}
+export interface SettingExportRow {
+  key: string
+  value: unknown
+}
+export interface SchoolHolidayExportRow {
+  id: string
+  label: string
+  start_date: string
+  end_date: string
+}
+export interface AlertDismissalExportRow {
+  signature: string
+  rule: string
+  doctor_id: string
+  date: string
+  comment: string | null
+  dismissed_by: string
+  dismissed_at: string
 }
 export interface AuditExportRow {
   id: number
@@ -73,9 +111,17 @@ export interface ExportData {
   desiderata: DesiderataExportRow[]
   exchangeRequests: ExchangeExportRow[]
   auditLog: AuditExportRow[]
+  campaigns: CampaignExportRow[]
+  exchangeOffers: ExchangeOfferExportRow[]
+  settings: SettingExportRow[]
+  schoolHolidays: SchoolHolidayExportRow[]
+  alertDismissals: AlertDismissalExportRow[]
 }
 
-export const SHEET_NAMES = ['Planning', 'Congés', 'Desiderata', 'Échanges', 'Médecins', 'Journal'] as const
+export const SHEET_NAMES = [
+  'Planning', 'Congés', 'Desiderata', 'Échanges', 'Médecins', 'Journal',
+  'Campagnes', 'Offres d’échange', 'Réglages', 'Vacances scolaires', 'Alertes retirées',
+] as const
 
 const ROLES: Record<string, string> = { utilisateur: 'utilisateur', admin1: 'admin 1', admin2: 'admin 2' }
 const MONTH_STATUS: Record<string, string> = { preparation: 'préparation', publie: 'publié', cloture: 'clôturé' }
@@ -84,6 +130,11 @@ const LEAVE_STATUS: Record<string, string> = {
 }
 const EXCHANGE_STATUS: Record<string, string> = {
   ouverte: 'ouverte', conclue: 'conclue', refusee: 'refusée', retiree: 'retirée', caduque: 'caduque', annulee: 'annulée',
+}
+const CAMPAIGN_KIND: Record<string, string> = { conges: 'congés', desiderata: 'desiderata' }
+const CAMPAIGN_STATUS: Record<string, string> = { ouverte: 'ouverte', verrouillee: 'verrouillée' }
+const OFFER_STATUS: Record<string, string> = {
+  proposee: 'proposée', retenue: 'retenue', ecartee: 'écartée', retiree: 'retirée',
 }
 const ACTIONS: Record<string, string> = { INSERT: 'ajout', UPDATE: 'modification', DELETE: 'suppression' }
 
@@ -99,7 +150,10 @@ function addSheet(wb: ExcelJS.Workbook, name: string, header: string[], rows: (s
   for (const r of rows) ws.addRow(r)
 }
 
-/** Classeur de six feuilles : Planning, Congés, Desiderata, Échanges, Médecins, Journal. */
+/**
+ * Classeur : Planning, Congés, Desiderata, Échanges, Médecins, Journal, puis Campagnes, Offres d’échange,
+ * Réglages, Vacances scolaires et Alertes retirées.
+ */
 export async function buildWorkbook(data: ExportData): Promise<ArrayBuffer> {
   const names = new Map(data.doctors.map((d) => [d.id, d.short_name]))
   const byUser = new Map(data.doctors.filter((d) => d.user_id).map((d) => [d.user_id as string, d]))
@@ -183,6 +237,49 @@ export async function buildWorkbook(data: ExportData): Promise<ArrayBuffer> {
       ]
     }),
     [20, 16, 12, 18, 14, 60, 40, 40],
+  )
+
+  addSheet(
+    wb, 'Campagnes', ['Type', 'Premier mois', 'Dernier mois', 'Date limite', 'Statut', 'Créée'],
+    data.campaigns.map((c) => [
+      CAMPAIGN_KIND[c.kind] ?? c.kind, c.first_month.slice(0, 7), c.last_month.slice(0, 7), day(c.deadline),
+      CAMPAIGN_STATUS[c.status] ?? c.status, stamp(c.created_at),
+    ]),
+    [12, 14, 14, 14, 12, 20],
+  )
+
+  const requests = new Map(data.exchangeRequests.map((x) => [x.id, x]))
+  addSheet(
+    wb, 'Offres d’échange', ['Demandeur', 'Poste du demandeur', 'Offert par', 'Poste offert', 'Statut', 'Créée'],
+    data.exchangeOffers.map((o) => {
+      const r = requests.get(o.request_id)
+      return [
+        name(r?.requester_id ?? null), postLabel(r?.assignment_id ?? null), name(o.offerer_id),
+        postLabel(o.offered_assignment_id), OFFER_STATUS[o.status] ?? o.status, stamp(o.created_at),
+      ]
+    }),
+    [18, 18, 18, 18, 12, 20],
+  )
+
+  addSheet(
+    wb, 'Réglages', ['Réglage', 'Valeur'],
+    data.settings.map((s) => [s.key, JSON.stringify(s.value)]),
+    [20, 80],
+  )
+
+  addSheet(
+    wb, 'Vacances scolaires', ['Nom', 'Début', 'Fin'],
+    data.schoolHolidays.map((h) => [h.label, h.start_date, h.end_date]),
+    [24, 12, 12],
+  )
+
+  addSheet(
+    wb, 'Alertes retirées', ['Date', 'Alerte', 'Médecin', 'Commentaire', 'Retirée par', 'Le'],
+    data.alertDismissals.map((a) => [
+      a.date, ALERT_MESSAGES[a.rule as keyof typeof ALERT_MESSAGES] ?? a.rule, name(a.doctor_id), a.comment ?? '',
+      name(a.dismissed_by), stamp(a.dismissed_at),
+    ]),
+    [12, 36, 18, 40, 18, 20],
   )
 
   // writeBuffer renvoie un Buffer (Node) ou un ArrayBuffer (navigateur) : on copie dans un ArrayBuffer à soi.

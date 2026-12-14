@@ -138,6 +138,22 @@ describe('MyCalendarPage', () => {
     expect(leaveApi.getMyLeaves).toHaveBeenCalledTimes(2)
   })
 
+  it('retirer une demande en attente : elle passe à « annulé » et n’apparaît plus comme en attente', async () => {
+    leaveApi.listCampaigns.mockResolvedValue([campaign({})])
+    const pending = leave({ startDate: '2027-01-18', endDate: '2027-01-19' })
+    leaveApi.getMyLeaves.mockResolvedValueOnce([pending]).mockResolvedValue([{ ...pending, status: 'annule' }])
+    leaveApi.cancelLeaveRequest.mockResolvedValue(undefined)
+    renderIn(<MyCalendarPage />)
+    await userEvent.click(await day(/^lundi 18 janvier, demande en attente/))
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer la demande' }))
+    expect(leaveApi.cancelLeaveRequest).toHaveBeenCalledWith(pending.id)
+    const cell = await day(/^lundi 18 janvier$/)
+    expect(cell).not.toHaveAttribute('data-leave')
+    // Toucher la date commence une nouvelle demande au lieu de proposer un retrait.
+    await userEvent.click(cell)
+    expect(screen.queryByRole('button', { name: 'Retirer la demande' })).not.toBeInTheDocument()
+  })
+
   it('campagne de desiderata ouverte : Jour / Nuit / Les deux / Retirer', async () => {
     leaveApi.listCampaigns.mockResolvedValue([campaign({ kind: 'desiderata' })])
     leaveApi.getMyDesiderata.mockResolvedValue([{ doctorId: 'd0', date: '2027-01-20', part: 'nuit' }])

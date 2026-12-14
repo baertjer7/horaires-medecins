@@ -1,25 +1,22 @@
 import type { ExportData } from '../exportWorkbook'
 import { supabase } from '../supabase'
+import { fetchAllPages } from './paginate'
 
-const CHUNK = 1000
-
-/** Lit toutes les lignes d'une table (PostgREST plafonne chaque réponse). */
-async function fetchAll<T>(table: string, columns: string, order: string[]): Promise<T[]> {
-  const rows: T[] = []
-  for (let from = 0; ; from += CHUNK) {
+/** Lit toutes les lignes d'une table, triées sur `order` (clé unique). */
+function fetchAll<T>(table: string, columns: string, order: string[]): Promise<T[]> {
+  return fetchAllPages<T>((from, to) => {
     let q = supabase.from(table).select(columns)
     for (const o of order) q = q.order(o)
-    const { data, error } = await q.range(from, from + CHUNK - 1)
-    if (error) throw error
-    const page = (data ?? []) as T[]
-    rows.push(...page)
-    if (page.length < CHUNK) return rows
-  }
+    return q.range(from, to)
+  })
 }
 
 /** Toutes les lignes brutes lisibles par un admin, pour « Tout exporter ». */
 export async function fetchExportData(): Promise<ExportData> {
-  const [doctors, months, assignments, leaveRequests, desiderata, exchangeRequests, auditLog] = await Promise.all([
+  const [
+    doctors, months, assignments, leaveRequests, desiderata, exchangeRequests, auditLog,
+    campaigns, exchangeOffers, settings, schoolHolidays, alertDismissals,
+  ] = await Promise.all([
     fetchAll<ExportData['doctors'][number]>(
       'doctors', 'id, user_id, display_name, short_name, email, role, is_external, fixed_days, start_date, end_date', ['id'],
     ),
@@ -37,6 +34,22 @@ export async function fetchExportData(): Promise<ExportData> {
     fetchAll<ExportData['auditLog'][number]>(
       'audit_log', 'id, at, actor, actor_doctor_id, table_name, row_id, action, before, after', ['id'],
     ),
+    fetchAll<ExportData['campaigns'][number]>(
+      'campaigns', 'id, kind, first_month, last_month, deadline, status, created_at', ['first_month', 'id'],
+    ),
+    fetchAll<ExportData['exchangeOffers'][number]>(
+      'exchange_offers', 'id, request_id, offerer_id, offered_assignment_id, status, created_at', ['created_at', 'id'],
+    ),
+    fetchAll<ExportData['settings'][number]>('settings', 'key, value', ['key']),
+    fetchAll<ExportData['schoolHolidays'][number]>(
+      'school_holidays', 'id, label, start_date, end_date', ['start_date', 'id'],
+    ),
+    fetchAll<ExportData['alertDismissals'][number]>(
+      'alert_dismissals', 'signature, rule, doctor_id, date, comment, dismissed_by, dismissed_at', ['date', 'signature'],
+    ),
   ])
-  return { doctors, months, assignments, leaveRequests, desiderata, exchangeRequests, auditLog }
+  return {
+    doctors, months, assignments, leaveRequests, desiderata, exchangeRequests, auditLog,
+    campaigns, exchangeOffers, settings, schoolHolidays, alertDismissals,
+  }
 }

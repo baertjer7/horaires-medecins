@@ -177,31 +177,47 @@ test('notification de décision', async () => {
   expect(decided.rows[0].decided_at).not.toBeNull()
 })
 
-test('retrait d’une demande en attente pendant la campagne', async () => {
+test('retrait d’une demande en attente pendant la campagne : statut « annule », rien de supprimé', async () => {
   const id = await campaign('conges', '2027-02-01', '2027-02-01')
   const pending = await requestLeave(A, '2027-02-10', '2027-02-12')
   const valid = await requestLeave(A, '2027-02-20', '2027-02-21')
   const other = await requestLeave(A, '2027-02-24', '2027-02-25')
   await setStatus(valid, 'valide')
 
-  const del = (who: Doc, rid: string) =>
-    asUser(who.userId, (c) => c.query('delete from leave_requests where id = $1', [rid])).then(
-      (r) => r.rowCount,
-    )
-  expect(await del(B, pending)).toBe(0)
-  expect(await del(A, valid)).toBe(0)
-  expect(await del(A, pending)).toBe(1)
+  const withdraw = (who: Doc, rid: string) =>
+    asUser(who.userId, (c) => c.query('select withdraw_leave_request($1)', [rid]))
+  const status = async (rid: string) =>
+    (await asService((c) => c.query('select status from leave_requests where id = $1', [rid]))).rows[0]
+      ?.status as string | undefined
+
+  await expect(withdraw(B, pending)).rejects.toThrow(/ne peut pas être retirée/)
+  await expect(withdraw(A, valid)).rejects.toThrow(/ne peut pas être retirée/)
+  await withdraw(A, pending)
+  expect(await status(pending)).toBe('annule')
+  expect(await status(valid)).toBe('valide')
+  await expect(withdraw(A, pending)).rejects.toThrow(/ne peut pas être retirée/)
 
   await lock(id)
-  expect(await del(A, other)).toBe(0)
+  await expect(withdraw(A, other)).rejects.toThrow(/ne peut pas être retirée/)
+  expect(await status(other)).toBe('en_attente')
+
+  // Plus de suppression physique, ni d'annulation directe (qui permettrait d'autres changements).
+  await expect(
+    asUser(A.userId, (c) => c.query('delete from leave_requests where id = $1', [other])),
+  ).rejects.toThrow(/permission denied/)
+  const direct = await asUser(A.userId, (c) =>
+    c.query(`update leave_requests set status = 'annule' where id = $1`, [other]),
+  )
+  expect(direct.rowCount).toBe(0)
 
   const log = await asService((c) =>
     c.query(
-      `select 1 from audit_log where table_name = 'leave_requests' and action = 'DELETE' and row_id = $1`,
+      `select action, actor_doctor_id, after ->> 'status' as status from audit_log
+       where table_name = 'leave_requests' and row_id = $1 and action <> 'INSERT'`,
       [pending],
     ),
   )
-  expect(log.rows).toHaveLength(1)
+  expect(log.rows).toEqual([{ action: 'UPDATE', actor_doctor_id: A.doctorId, status: 'annule' }])
 })
 
 test('desiderata jour/nuit', async () => {

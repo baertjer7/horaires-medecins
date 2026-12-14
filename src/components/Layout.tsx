@@ -3,6 +3,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { useBadges } from '../features/notifications/useBadges'
 
 export interface Badges {
+  planning?: number
   echanges?: number
   conges?: number
   gestion?: number
@@ -42,7 +43,7 @@ function TabLink({ tab }: { tab: Tab }) {
 export default function Layout({ badges = {} }: { badges?: Badges }) {
   const { isAdmin } = useAuth()
   const tabs: Tab[] = [
-    { to: '/planning', label: 'Planning' },
+    { to: '/planning', label: 'Planning', badge: badges.planning },
     { to: '/echanges', label: 'Échanges', badge: badges.echanges },
     { to: '/mes-conges', label: 'Mes congés', badge: badges.conges },
     ...(isAdmin ? [{ to: '/gestion', label: 'Gestion', badge: badges.gestion }] : []),

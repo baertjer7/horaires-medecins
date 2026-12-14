@@ -20,9 +20,22 @@ const data: ExportData = {
   leaveRequests: [{ doctor_id: 'b', start_date: '2027-03-20', end_date: '2027-03-25', status: 'valide', admin_comment: null }],
   desiderata: [{ doctor_id: 'b', date: '2027-03-12', part: 'nuit' }],
   exchangeRequests: [{
-    kind: 'cession', mode: 'cantonade', requester_id: 'b', assignment_id: 'p2', target_doctor_id: null,
+    id: 'x1', kind: 'cession', mode: 'cantonade', requester_id: 'b', assignment_id: 'p2', target_doctor_id: null,
     target_assignment_id: null, taker_id: 'c', taken_assignment_id: null, status: 'conclue',
     created_at: '2027-03-01T10:00:00Z', concluded_at: '2027-03-02T10:00:00Z',
+  }],
+  campaigns: [{
+    id: 'k1', kind: 'conges', first_month: '2027-01-01', last_month: '2027-03-01', deadline: '2026-12-31',
+    status: 'verrouillee', created_at: '2026-11-01T09:00:00Z',
+  }],
+  exchangeOffers: [{
+    id: 'o1', request_id: 'x1', offerer_id: 'a', offered_assignment_id: 'p3', status: 'ecartee', created_at: '2027-03-01T11:00:00Z',
+  }],
+  settings: [{ key: 'thresholds', value: { min: 2 } }],
+  schoolHolidays: [{ id: 'h1', label: 'Pâques', start_date: '2027-03-29', end_date: '2027-04-11' }],
+  alertDismissals: [{
+    signature: 's1', rule: 'double_jour', doctor_id: 'b', date: '2027-03-14', comment: 'accord',
+    dismissed_by: 'a', dismissed_at: '2027-03-10T08:00:00Z',
   }],
   auditLog: [{
     id: 1, at: '2027-03-12T14:05:00Z', actor: null, actor_doctor_id: 'a', table_name: 'assignments', row_id: 'p1', action: 'UPDATE',
@@ -37,10 +50,23 @@ async function load(): Promise<ExcelJS.Workbook> {
 }
 
 describe('buildWorkbook', () => {
-  it('produit les six feuilles nommées', async () => {
+  it('produit les feuilles nommées : les six d’origine, puis les tables restantes', async () => {
     const wb = await load()
     expect(wb.worksheets.map((w) => w.name)).toEqual([...SHEET_NAMES])
-    expect(SHEET_NAMES).toEqual(['Planning', 'Congés', 'Desiderata', 'Échanges', 'Médecins', 'Journal'])
+    expect(SHEET_NAMES).toEqual([
+      'Planning', 'Congés', 'Desiderata', 'Échanges', 'Médecins', 'Journal',
+      'Campagnes', 'Offres d’échange', 'Réglages', 'Vacances scolaires', 'Alertes retirées',
+    ])
+  })
+
+  it('les feuilles ajoutées portent campagnes, offres, réglages, vacances et alertes retirées', async () => {
+    const wb = await load()
+    const values = (sheet: string) => (wb.getWorksheet(sheet)!.getRow(2).values as unknown[]).slice(1)
+    expect(values('Campagnes')).toEqual(['congés', '2027-01', '2027-03', '2026-12-31', 'verrouillée', '2026-11-01 09:00:00'])
+    expect(values('Offres d’échange')).toEqual(['Bravo', '2027-03-14 J1', 'Alpha', '2027-03-15 J1', 'écartée', '2027-03-01 11:00:00'])
+    expect(values('Réglages')).toEqual(['thresholds', '{"min":2}'])
+    expect(values('Vacances scolaires')).toEqual(['Pâques', '2027-03-29', '2027-04-11'])
+    expect(values('Alertes retirées')).toEqual(['2027-03-14', 'Deux postes de jour le même jour', 'Bravo', 'accord', 'Alpha', '2027-03-10 08:00:00'])
   })
 
   it('la feuille Planning a une ligne par poste attribué, avec le statut du mois', async () => {

@@ -12,7 +12,7 @@ export interface Alert {
   message: string
 }
 
-const MESSAGES: Record<AlertRule, string> = {
+export const MESSAGES: Record<AlertRule, string> = {
   double_jour: 'Deux postes de jour le même jour',
   double_nuit: 'Deux postes de nuit la même nuit',
   nuit_puis_jour: "Nuit suivie d'un poste de jour le lendemain",

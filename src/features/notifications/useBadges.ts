@@ -6,22 +6,25 @@ import { listNotifications, markRead } from '../../lib/api/notifications'
 import type { Notification } from '../../lib/api/notifications'
 
 export interface BadgeCounts {
+  planning: number
   echanges: number
   conges: number
   gestion: number
 }
 
-type NotificationTab = 'echanges' | 'conges'
+type NotificationTab = 'planning' | 'echanges' | 'conges'
 
 const REFRESH_MS = 60_000
 
 const TAB_PATHS: Record<NotificationTab, string> = {
+  planning: '/planning',
   echanges: '/echanges',
   conges: '/mes-conges',
 }
 
 /** Onglet d'une notification selon son type. */
 export function tabOfKind(kind: string): NotificationTab | null {
+  if (kind.startsWith('mois_')) return 'planning'
   if (kind.startsWith('echange_')) return 'echanges'
   if (kind.startsWith('conge_') || kind.startsWith('campagne_')) return 'conges'
   return null
@@ -95,5 +98,10 @@ export function useBadges(): BadgeCounts {
 
   const count = (tab: NotificationTab) => unread.filter((n) => tabOfKind(n.kind) === tab).length
   // Gestion : alertes non retirées de la fenêtre des Alertes (admins seulement).
-  return { echanges: count('echanges'), conges: count('conges'), gestion: isAdmin ? alertCount : 0 }
+  return {
+    planning: count('planning'),
+    echanges: count('echanges'),
+    conges: count('conges'),
+    gestion: isAdmin ? alertCount : 0,
+  }
 }

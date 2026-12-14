@@ -1,16 +1,20 @@
 import type { Alert } from '../../domain/alerts'
 import type { IsoDate } from '../../domain/types'
 import { supabase } from '../supabase'
+import { fetchAllPages } from './paginate'
 
 /** Signatures des alertes retirées dont la date tombe du `from` au `to` inclus. */
 export async function listDismissedSignatures(from: IsoDate, to: IsoDate): Promise<Set<string>> {
-  const { data, error } = await supabase
-    .from('alert_dismissals')
-    .select('signature')
-    .gte('date', from)
-    .lte('date', to)
-  if (error) throw error
-  return new Set((data as { signature: string }[]).map((r) => r.signature))
+  const rows = await fetchAllPages<{ signature: string }>((start, end) =>
+    supabase
+      .from('alert_dismissals')
+      .select('signature')
+      .gte('date', from)
+      .lte('date', to)
+      .order('signature')
+      .range(start, end),
+  )
+  return new Set(rows.map((r) => r.signature))
 }
 
 /** Retire une alerte (admins, RLS) ; l'auteur est posé par la base. */
