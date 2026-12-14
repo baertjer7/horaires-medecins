@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Assignment, Doctor } from '../../domain/types'
+import { I18nProvider } from '../../i18n'
 import AlertsPage from './AlertsPage'
 
 const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn() }))
@@ -65,7 +66,7 @@ describe('AlertsPage', () => {
     expect(leaveApi.getValidatedLeaves).toHaveBeenCalledWith('2025-12-01', '2027-03-31')
     const section = screen.getByRole('region', { name: 'Novembre 2026' })
     expect(within(section).getByText('Martin')).toBeTruthy()
-    expect(within(section).getByText('Deux postes de jour le même jour')).toBeTruthy()
+    expect(within(section).getByText('Deux shifts de jour le même jour')).toBeTruthy()
     expect(within(section).getByRole('link', { name: /voir/i }).getAttribute('href')).toBe(
       '/planning?mois=2026-11',
     )
@@ -104,12 +105,30 @@ describe('AlertsPage', () => {
     planningApi.getAssignments.mockResolvedValue([...base, a('2026-11-10', 'J3')])
     renderPage()
     const section = await screen.findByRole('region', { name: 'Novembre 2026' })
-    expect(within(section).getByText('Deux postes de jour le même jour')).toBeTruthy()
+    expect(within(section).getByText('Deux shifts de jour le même jour')).toBeTruthy()
   })
 
   it('affiche un message quand il n’y a aucune alerte', async () => {
     planningApi.getAssignments.mockResolvedValue([])
     renderPage()
     expect(await screen.findByText('Aucune alerte à traiter')).toBeTruthy()
+  })
+})
+
+describe('AlertsPage (néerlandais)', () => {
+  it('toont de meldingen in het Nederlands, per maand', async () => {
+    localStorage.setItem('langue', 'nl')
+    const user = userEvent.setup({ advanceTimers: () => undefined })
+    render(<I18nProvider><MemoryRouter><AlertsPage /></MemoryRouter></I18nProvider>)
+    expect(await screen.findByRole('heading', { name: 'Meldingen' })).toBeTruthy()
+    const section = await screen.findByRole('region', { name: 'November 2026' })
+    expect(within(section).getByText('Twee dagshifts op dezelfde dag')).toBeTruthy()
+    expect(within(section).getByText('10 november')).toBeTruthy()
+    expect(within(section).getByRole('link', { name: 'Bekijken in de planning' })).toBeTruthy()
+    await user.type(within(section).getByLabelText('Opmerking (optioneel)'), 'ok')
+    alertsApi.dismissAlert.mockRejectedValueOnce(new Error('x'))
+    await user.click(within(section).getByRole('button', { name: 'Melding wegnemen' }))
+    expect(await within(section).findByRole('alert')).toHaveTextContent('Deze melding kon niet worden weggenomen')
+    localStorage.removeItem('langue')
   })
 })

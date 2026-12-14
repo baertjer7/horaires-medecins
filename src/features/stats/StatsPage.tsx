@@ -4,6 +4,8 @@ import { computeEquity, samePeriodLastYear } from '../../domain/stats'
 import type { Period } from '../../domain/stats'
 import { upcomingHolidays } from '../../domain/suggest'
 import type { Assignment, Doctor, Settings } from '../../domain/types'
+import { useT } from '../../i18n'
+import type { MessageKey } from '../../i18n'
 import { listDoctors } from '../../lib/api/doctors'
 import { getPublishedMonths } from '../../lib/api/months'
 import { getAssignments } from '../../lib/api/planning'
@@ -16,16 +18,16 @@ import UpcomingHolidays from './UpcomingHolidays'
 
 type Tab = 'equite' | 'conges' | 'feries'
 
-const TABS: [Tab, string][] = [
-  ['equite', 'Équité'],
-  ['conges', 'Congés'],
-  ['feries', 'Fériés à venir'],
+const TABS: [Tab, MessageKey][] = [
+  ['equite', 'stats.tab.equite'],
+  ['conges', 'stats.tab.conges'],
+  ['feries', 'stats.tab.feries'],
 ]
 
-const VIEWS: [EquityView, string][] = [
-  ['annee', 'Année en cours'],
-  ['moyenne', 'Moyenne par mois'],
-  ['comparaison', 'Comparaison année précédente'],
+const VIEWS: [EquityView, MessageKey][] = [
+  ['annee', 'stats.view.annee'],
+  ['moyenne', 'stats.view.moyenne'],
+  ['comparaison', 'stats.view.comparaison'],
 ]
 
 const selectClass =
@@ -42,6 +44,7 @@ const monthKey = (date: string) => date.slice(0, 7)
 
 /** Gestion › Statistiques (admins) : équité, congés, fériés à venir. Indicateurs, jamais bloquants. */
 export default function StatsPage() {
+  const t = useT()
   const today = todayIso()
   const thisYear = Number(today.slice(0, 4))
   const [tab, setTab] = useState<Tab>('equite')
@@ -103,10 +106,10 @@ export default function StatsPage() {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-4 px-4 pb-6">
       <header className="pt-11">
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight">Statistiques</h1>
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight">{t('manage.stats')}</h1>
       </header>
 
-      <div role="tablist" aria-label="Statistiques" className="flex gap-1 rounded-[var(--radius-md)] bg-[var(--color-surface)] p-1">
+      <div role="tablist" aria-label={t('manage.stats')} className="flex gap-1 rounded-[var(--radius-md)] bg-[var(--color-surface)] p-1">
         {TABS.map(([key, label]) => (
           <button
             key={key}
@@ -120,22 +123,22 @@ export default function StatsPage() {
                 : 'text-[var(--color-text-muted)]'
             }`}
           >
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>
 
       {tab !== 'feries' && (
         <div className="flex flex-wrap gap-2">
-          <select aria-label="Année" value={year} onChange={(e) => setYear(Number(e.target.value))} className={selectClass}>
+          <select aria-label={t('stats.year')} value={year} onChange={(e) => setYear(Number(e.target.value))} className={selectClass}>
             {[thisYear, thisYear - 1].map((y) => (
               <option key={y} value={y}>{y}</option>
             ))}
           </select>
           {tab === 'equite' && (
-            <select aria-label="Vue" value={view} onChange={(e) => setView(e.target.value as EquityView)} className={selectClass}>
+            <select aria-label={t('stats.view')} value={view} onChange={(e) => setView(e.target.value as EquityView)} className={selectClass}>
               {VIEWS.map(([key, label]) => (
-                <option key={key} value={key}>{label}</option>
+                <option key={key} value={key}>{t(label)}</option>
               ))}
             </select>
           )}
@@ -143,13 +146,13 @@ export default function StatsPage() {
       )}
 
       {error ? (
-        <p className="py-12 text-center text-[var(--color-danger)]">Impossible de charger les statistiques. Réessayez.</p>
+        <p className="py-12 text-center text-[var(--color-danger)]">{t('stats.loadError')}</p>
       ) : !data || !equity || !lastEquity ? (
-        <p className="py-12 text-center text-[var(--color-text-muted)]">Chargement…</p>
+        <p className="py-12 text-center text-[var(--color-text-muted)]">{t('common.loading')}</p>
       ) : tab === 'equite' ? (
         <>
           <p className="px-1 text-[13px] text-[var(--color-text-muted)]">
-            Mois publiés et clôturés, en heures prestées, au prorata de chacun. Indicateurs seulement.
+            {t('stats.equityNote')}
           </p>
           <EquityTable
             doctors={doctors}

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AdminDoctor } from '../../lib/api/doctors'
+import { I18nProvider, LocalizedError } from '../../i18n'
 import DoctorsPage from './DoctorsPage'
 
 const api = vi.hoisted(() => ({
@@ -199,7 +200,7 @@ describe('DoctorsPage', () => {
 
   it('refus pour historique : le message s’affiche et la fiche reste', async () => {
     const message = 'Ce médecin a un historique : utilisez « Marquer comme parti » ou « Supprimer le login ».'
-    api.deleteDoctor.mockRejectedValue(new Error(message))
+    api.deleteDoctor.mockRejectedValue(new LocalizedError('doctors.error.hasHistory'))
     renderPage()
     const row = await openDoctor('Jeanne Martin')
     await userEvent.click(within(row).getByRole('button', { name: 'Supprimer définitivement' }))
@@ -213,5 +214,39 @@ describe('DoctorsPage', () => {
     renderPage()
     const row = await openDoctor('Moi Admin')
     expect(within(row).queryByRole('button', { name: 'Supprimer définitivement' })).not.toBeInTheDocument()
+  })
+})
+
+describe('DoctorsPage (néerlandais)', () => {
+  it('toont groepen, verwijderbevestiging en een vertaalde fout', async () => {
+    localStorage.setItem('langue', 'nl')
+    api.deleteDoctor.mockRejectedValue(new LocalizedError('doctors.error.hasHistory'))
+    render(<I18nProvider><MemoryRouter><DoctorsPage /></MemoryRouter></I18nProvider>)
+    expect(await screen.findByRole('heading', { name: 'Artsen' })).toBeTruthy()
+    expect(within(await screen.findByRole('region', { name: 'Actief' })).getByText('Jeanne Martin')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Toegelaten artsen' })).getByText('Paul Durand')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Vertrokken' })).getByText('Anne Leroy')).toBeInTheDocument()
+    expect(screen.getAllByText(/Gebruiker · jeanne@example.be/).length).toBeGreaterThan(0)
+    const li = await openDoctor('Jeanne Martin')
+    expect(within(li).getByRole('button', { name: 'Login verwijderen' })).toBeInTheDocument()
+    await userEvent.click(within(li).getByRole('button', { name: 'Definitief verwijderen' }))
+    expect(within(li).getByRole('alertdialog')).toHaveTextContent('Jeanne Martin definitief verwijderen? Deze actie kan niet ongedaan worden gemaakt.')
+    expect(li.textContent).not.toMatch(/\b(Supprimer|Marquer|Confirmer|Annuler|Enregistrer|Rôle|Nom|Couleur|Jours fixes|Réinitialiser)\b/)
+    await userEvent.click(within(li).getByRole('button', { name: 'Definitieve verwijdering bevestigen' }))
+    expect(await within(li).findByRole('alert')).toHaveTextContent('Deze arts heeft een geschiedenis: gebruik "Als vertrokken markeren" of "Login verwijderen".')
+    localStorage.removeItem('langue')
+  })
+
+  it('nieuwe arts: formulier in het Nederlands', async () => {
+    localStorage.setItem('langue', 'nl')
+    render(<I18nProvider><MemoryRouter><DoctorsPage /></MemoryRouter></I18nProvider>)
+    await userEvent.click(await screen.findByRole('button', { name: 'Nieuwe arts' }))
+    expect(screen.getByLabelText('Voornaam')).toBeInTheDocument()
+    expect(screen.getByLabelText('Naam in de planning')).toBeInTheDocument()
+    expect(screen.getByLabelText('Toegelaten arts (zonder login)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Kleur 3' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Aanmaken' })).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/\b(Médecin|Médecins|Chargement|Retirer|Statistiques|Alertes?|Journal|Réglages|Enregistrer|Annuler|Fermer|Supprimer|Modifier|Groupe|Poste|Gestion)\b/)
+    localStorage.removeItem('langue')
   })
 })

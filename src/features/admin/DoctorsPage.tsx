@@ -7,10 +7,8 @@ import {
   doctorGroup,
   generateTempPassword,
   isShortNameTaken,
-  NAME_TAKEN,
   nextColorKey,
   PALETTE_KEYS,
-  ROLE_LABELS,
   todayIso,
 } from '../../domain/doctors'
 import type { DoctorGroup } from '../../domain/doctors'
@@ -26,21 +24,22 @@ import {
   updateDoctor,
 } from '../../lib/api/doctors'
 import type { AdminDoctor } from '../../lib/api/doctors'
+import { errorMessage, useT } from '../../i18n'
+import type { Message, MessageKey } from '../../i18n'
 
 const labelClass = 'flex flex-col gap-1 text-sm text-[var(--color-text-muted)]'
 const linkButtonClass = 'text-left text-[var(--color-accent)] disabled:opacity-50'
 const dangerButtonClass = 'text-left text-[var(--color-danger)] disabled:opacity-50'
-const ROLES = Object.keys(ROLE_LABELS) as Doctor['role'][]
+const ROLES: Doctor['role'][] = ['utilisateur', 'admin1', 'admin2']
 
-const GROUPS: [DoctorGroup, string][] = [
-  ['actif', 'Actifs'],
-  ['exterieur', 'Extérieurs'],
-  ['parti', 'Partis'],
+const GROUPS: [DoctorGroup, MessageKey][] = [
+  ['actif', 'doctors.group.actif'],
+  ['exterieur', 'doctors.group.exterieur'],
+  ['parti', 'doctors.group.parti'],
 ]
 
-function errorMessage(e: unknown): string {
-  return e instanceof Error ? e.message : 'Opération impossible pour le moment. Réessayez.'
-}
+const NAME_TAKEN_MESSAGE: Message = { key: 'doctors.error.nameTaken' }
+const failure = (e: unknown) => errorMessage(e, 'doctors.error.generic')
 
 interface Revealed {
   name: string
@@ -48,8 +47,9 @@ interface Revealed {
 }
 
 export default function DoctorsPage() {
+  const t = useT()
   const [doctors, setDoctors] = useState<AdminDoctor[] | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState(false)
   const [creating, setCreating] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [revealed, setRevealed] = useState<Revealed | null>(null)
@@ -59,9 +59,9 @@ export default function DoctorsPage() {
   const reload = useCallback(async () => {
     try {
       setDoctors(await listDoctorsForAdmin())
-      setLoadError(null)
+      setLoadError(false)
     } catch {
-      setLoadError('Impossible de charger les médecins.')
+      setLoadError(true)
     }
   }, [])
 
@@ -78,17 +78,17 @@ export default function DoctorsPage() {
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
       <header className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Médecins</h1>
+        <h1 className="text-2xl font-semibold">{t('manage.doctors')}</h1>
         {!creating && (
           <button type="button" onClick={() => setCreating(true)} className={linkButtonClass}>
-            Nouveau médecin
+            {t('doctors.new')}
           </button>
         )}
       </header>
 
       {loadError && (
         <p role="alert" className="text-sm text-[var(--color-danger)]">
-          {loadError}
+          {t('doctors.loadError')}
         </p>
       )}
 
@@ -104,13 +104,13 @@ export default function DoctorsPage() {
       )}
 
       {doctors &&
-        GROUPS.map(([group, title]) => {
+        GROUPS.map(([group, titleKey]) => {
           const list = doctors.filter((d) => doctorGroup(d, today) === group)
           if (list.length === 0) return null
           return (
             <section key={group} aria-labelledby={`groupe-${group}`} className="flex flex-col gap-2">
               <h2 id={`groupe-${group}`} className="px-1 text-sm text-[var(--color-text-muted)]">
-                {title}
+                {t(titleKey)}
               </h2>
               <ul className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--color-surface)]">
                 {list.map((d) => (
@@ -150,11 +150,12 @@ function Swatch({ color }: { color: string }) {
 }
 
 function DoctorRow({ doctor, open, onToggle }: { doctor: AdminDoctor; open: boolean; onToggle(): void }) {
+  const t = useT()
   const details = [
     doctor.shortName,
-    doctor.isExternal ? 'extérieur' : ROLE_LABELS[doctor.role],
+    doctor.isExternal ? t('doctors.external') : t(`role.${doctor.role}`),
     doctor.email,
-    doctor.fixedDays ? 'jours fixes' : null,
+    doctor.fixedDays ? t('doctors.fixedDaysLower') : null,
   ].filter(Boolean)
   return (
     <button
@@ -173,15 +174,16 @@ function DoctorRow({ doctor, open, onToggle }: { doctor: AdminDoctor; open: bool
 }
 
 function ColorPicker({ value, onChange }: { value: string; onChange(key: string): void }) {
+  const t = useT()
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1 text-sm text-[var(--color-text-muted)]">Couleur</legend>
+      <legend className="mb-1 text-sm text-[var(--color-text-muted)]">{t('doctors.color')}</legend>
       <div className="flex flex-wrap gap-2">
         {PALETTE_KEYS.map((k) => (
           <button
             key={k}
             type="button"
-            aria-label={`Couleur ${k}`}
+            aria-label={t('doctors.colorN', { n: k })}
             aria-pressed={value === k}
             onClick={() => onChange(k)}
             className={`size-7 rounded-full ${
@@ -204,6 +206,7 @@ function ErrorText({ children }: { children: ReactNode }) {
 }
 
 function PasswordReveal({ name, password, onClose }: Revealed & { onClose(): void }) {
+  const t = useT()
   const [copied, setCopied] = useState(false)
   async function copy() {
     try {
@@ -219,15 +222,15 @@ function PasswordReveal({ name, password, onClose }: Revealed & { onClose(): voi
       className="flex flex-col gap-3 rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-soft)]"
     >
       <p className="text-sm text-[var(--color-text-muted)]">
-        Mot de passe provisoire de {name}. Il ne sera plus affiché : copiez-le et transmettez-le.
+        {t('doctors.tempPasswordOf', { name })}
       </p>
       <code className="select-all text-xl font-semibold tracking-wider">{password}</code>
       <div className="flex gap-6">
         <button type="button" onClick={copy} className={linkButtonClass}>
-          {copied ? 'Copié' : 'Copier'}
+          {copied ? t('doctors.copied') : t('doctors.copy')}
         </button>
         <button type="button" onClick={onClose} className={linkButtonClass}>
-          Fermer
+          {t('common.close')}
         </button>
       </div>
     </div>
@@ -245,6 +248,7 @@ function NewDoctorForm({
   onCancel(): void
   onCreated(name: string, password: string | null): Promise<void>
 }) {
+  const t = useT()
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [shortName, setShortName] = useState('')
@@ -256,14 +260,14 @@ function NewDoctorForm({
   const [color, setColor] = useState(() =>
     nextColorKey(doctors.filter((d) => doctorGroup(d, today) !== 'parti').map((d) => d.color)),
   )
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Message | null>(null)
   const [busy, setBusy] = useState(false)
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     const displayName = `${firstName.trim()} ${lastName.trim()}`.trim()
     if (isShortNameTaken(shortName, doctors)) {
-      setError(NAME_TAKEN)
+      setError(NAME_TAKEN_MESSAGE)
       return
     }
     setBusy(true)
@@ -279,7 +283,7 @@ function NewDoctorForm({
         await onCreated(displayName, tempPassword)
       }
     } catch (err) {
-      setError(errorMessage(err))
+      setError(failure(err))
       setBusy(false)
     }
   }
@@ -289,14 +293,14 @@ function NewDoctorForm({
       onSubmit={onSubmit}
       className="flex flex-col gap-4 rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-4"
     >
-      <h2 className="text-lg font-semibold">Nouveau médecin</h2>
+      <h2 className="text-lg font-semibold">{t('doctors.new')}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={labelClass}>
-          Prénom
+          {t('doctors.firstName')}
           <input required value={firstName} onChange={(e) => setFirstName(e.target.value)} className={fieldClass} />
         </label>
         <label className={labelClass}>
-          Nom
+          {t('doctors.lastName')}
           <input
             required
             value={lastName}
@@ -309,7 +313,7 @@ function NewDoctorForm({
         </label>
       </div>
       <label className={labelClass}>
-        Nom dans la grille
+        {t('doctors.shortName')}
         <input
           required
           maxLength={30}
@@ -323,12 +327,12 @@ function NewDoctorForm({
       </label>
       <label className="flex items-center gap-3">
         <input type="checkbox" checked={external} onChange={(e) => setExternal(e.target.checked)} />
-        Médecin extérieur (sans login)
+        {t('doctors.externalCheckbox')}
       </label>
       {!external && (
         <div className="grid gap-4 sm:grid-cols-2">
           <label className={labelClass}>
-            E-mail
+            {t('login.email')}
             <input
               type="email"
               required
@@ -338,11 +342,11 @@ function NewDoctorForm({
             />
           </label>
           <label className={labelClass}>
-            Rôle
+            {t('doctors.role')}
             <select value={role} onChange={(e) => setRole(e.target.value as Doctor['role'])} className={fieldClass}>
               {ROLES.map((r) => (
                 <option key={r} value={r}>
-                  {ROLE_LABELS[r]}
+                  {t(`role.${r}`)}
                 </option>
               ))}
             </select>
@@ -350,7 +354,7 @@ function NewDoctorForm({
         </div>
       )}
       <label className={labelClass}>
-        Date d'arrivée
+        {t('doctors.startDate')}
         <input
           type="date"
           required
@@ -362,16 +366,16 @@ function NewDoctorForm({
       <ColorPicker value={color} onChange={setColor} />
       {!external && (
         <p className="text-sm text-[var(--color-text-muted)]">
-          Un mot de passe provisoire sera généré et affiché une seule fois.
+          {t('doctors.tempPasswordNote')}
         </p>
       )}
-      {error && <ErrorText>{error}</ErrorText>}
+      {error && <ErrorText>{t(error.key, error.params)}</ErrorText>}
       <div className="flex items-center gap-6">
         <button type="submit" disabled={busy} className={`${buttonClass} sm:w-auto`}>
-          Créer
+          {t('doctors.create')}
         </button>
         <button type="button" onClick={onCancel} className={linkButtonClass}>
-          Annuler
+          {t('common.cancel')}
         </button>
       </div>
     </form>
@@ -392,6 +396,7 @@ function DoctorEditor({
   isSelf: boolean
   onChanged(): Promise<void>
 }) {
+  const t = useT()
   const [displayName, setDisplayName] = useState(doctor.displayName)
   const [shortName, setShortName] = useState(doctor.shortName)
   const [color, setColor] = useState(doctor.color)
@@ -401,7 +406,7 @@ function DoctorEditor({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [endDate, setEndDate] = useState(today)
   const [password, setPassword] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Message | null>(null)
   const [busy, setBusy] = useState(false)
 
   async function run(action: () => Promise<void>) {
@@ -411,7 +416,7 @@ function DoctorEditor({
       await action()
       await onChanged()
     } catch (err) {
-      setError(errorMessage(err))
+      setError(failure(err))
     }
     setBusy(false)
   }
@@ -419,7 +424,7 @@ function DoctorEditor({
   function onSave(e: FormEvent) {
     e.preventDefault()
     if (isShortNameTaken(shortName, doctors, doctor.id)) {
-      setError(NAME_TAKEN)
+      setError(NAME_TAKEN_MESSAGE)
       return
     }
     void run(() => updateDoctor(doctor.id, { displayName: displayName.trim(), shortName, color, role, fixedDays }))
@@ -436,11 +441,11 @@ function DoctorEditor({
   // Avec login : supprimer le login fixe aussi la date de départ.
   // Extérieur (sans login) : seule la date de départ est enregistrée.
   const departure = doctor.hasLogin
-    ? { open: 'Supprimer le login', confirm: 'Confirmer la suppression', action: removeLogin,
-        question: `Supprimer le login de ${doctor.displayName} ? Sa fiche et son historique sont conservés.` }
+    ? { open: t('doctors.removeLogin'), confirm: t('doctors.removeLoginConfirm'), action: removeLogin,
+        question: t('doctors.removeLoginQuestion', { name: doctor.displayName }) }
     : doctor.isExternal
-      ? { open: 'Marquer comme parti', confirm: 'Confirmer le départ', action: markDeparted,
-          question: `Marquer ${doctor.displayName} comme parti ? Sa fiche et son historique sont conservés.` }
+      ? { open: t('doctors.markDeparted'), confirm: t('doctors.markDepartedConfirm'), action: markDeparted,
+          question: t('doctors.markDepartedQuestion', { name: doctor.displayName }) }
       : null
 
   function onDeparture() {
@@ -468,11 +473,11 @@ function DoctorEditor({
     <form onSubmit={onSave} className="flex flex-col gap-4 px-4 pb-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={labelClass}>
-          Nom complet
+          {t('doctors.fullName')}
           <input required value={displayName} onChange={(e) => setDisplayName(e.target.value)} className={fieldClass} />
         </label>
         <label className={labelClass}>
-          Nom dans la grille
+          {t('doctors.shortName')}
           <input
             required
             maxLength={30}
@@ -484,7 +489,7 @@ function DoctorEditor({
       </div>
       {!doctor.isExternal && (
         <label className={labelClass}>
-          Rôle
+          {t('doctors.role')}
           <select
             value={role}
             disabled={isSelf}
@@ -493,7 +498,7 @@ function DoctorEditor({
           >
             {ROLES.map((r) => (
               <option key={r} value={r}>
-                {ROLE_LABELS[r]}
+                {t(`role.${r}`)}
               </option>
             ))}
           </select>
@@ -502,11 +507,11 @@ function DoctorEditor({
       <ColorPicker value={color} onChange={setColor} />
       <label className="flex items-center gap-3">
         <input type="checkbox" checked={fixedDays} onChange={(e) => setFixedDays(e.target.checked)} />
-        Jours fixes
+        {t('doctors.fixedDays')}
       </label>
-      {error && <ErrorText>{error}</ErrorText>}
+      {error && <ErrorText>{t(error.key, error.params)}</ErrorText>}
       <button type="submit" disabled={busy} className={`${buttonClass} sm:w-auto sm:self-start`}>
-        Enregistrer
+        {t('common.save')}
       </button>
 
       {password && (
@@ -517,7 +522,7 @@ function DoctorEditor({
         <div className="flex flex-col gap-3 pt-2">
           {doctor.hasLogin && (
             <button type="button" disabled={busy} onClick={onReset} className={linkButtonClass}>
-              Réinitialiser le mot de passe
+              {t('doctors.resetPassword')}
             </button>
           )}
           {departure && !confirmDeparture && (
@@ -532,12 +537,12 @@ function DoctorEditor({
           )}
           {isSelf && (
             <p className="text-sm text-[var(--color-text-muted)]">
-              Votre propre rôle et votre propre login ne se modifient pas ici.
+              {t('doctors.selfNote')}
             </p>
           )}
           {!isSelf && !confirmDelete && (
             <button type="button" disabled={busy} onClick={() => setConfirmDelete(true)} className={dangerButtonClass}>
-              Supprimer définitivement
+              {t('doctors.deleteForever')}
             </button>
           )}
           {!isSelf && confirmDelete && (
@@ -547,18 +552,17 @@ function DoctorEditor({
               className="flex flex-col gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg)] p-4 shadow-[var(--shadow-soft)]"
             >
               <p id={`suppr-${doctor.id}`}>
-                Supprimer définitivement {doctor.displayName} ? Cette action est irréversible.
+                {t('doctors.deleteQuestion', { name: doctor.displayName })}
               </p>
               <p className="text-sm text-[var(--color-text-muted)]">
-                Possible seulement sans historique (shifts, congés, échanges, alertes). Sinon, utilisez « Marquer comme
-                parti » ou « Supprimer le login ».
+                {t('doctors.deleteHint')}
               </p>
               <div className="flex gap-6">
                 <button type="button" disabled={busy} onClick={onDelete} className={dangerButtonClass}>
-                  Confirmer la suppression définitive
+                  {t('doctors.deleteConfirm')}
                 </button>
                 <button type="button" onClick={() => setConfirmDelete(false)} className={linkButtonClass}>
-                  Annuler
+                  {t('common.cancel')}
                 </button>
               </div>
             </div>
@@ -571,7 +575,7 @@ function DoctorEditor({
             >
               <p id={`depart-${doctor.id}`}>{departure.question}</p>
               <label className={labelClass}>
-                Date de départ
+                {t('doctors.endDate')}
                 <input
                   type="date"
                   required
@@ -590,7 +594,7 @@ function DoctorEditor({
                   {departure.confirm}
                 </button>
                 <button type="button" onClick={() => setConfirmDeparture(false)} className={linkButtonClass}>
-                  Annuler
+                  {t('common.cancel')}
                 </button>
               </div>
             </div>

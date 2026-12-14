@@ -1,5 +1,7 @@
 import { ADMIN_ONLY, NAME_TAKEN, SELF_FORBIDDEN } from '../../domain/doctors'
 import type { Doctor } from '../../domain/types'
+import { LocalizedError } from '../../i18n'
+import type { Message, MessageKey } from '../../i18n'
 import { supabase } from '../supabase'
 
 export type MyDoctor = Doctor & { mustChangePassword: boolean }
@@ -60,7 +62,43 @@ export async function listDoctors(): Promise<Doctor[]> {
 
 export type AdminDoctor = Doctor & { email: string | null; hasLogin: boolean }
 
-const GENERIC_ERROR = 'Opération impossible pour le moment. Réessayez.'
+/** Messages français de la fonction `admin-users` (inchangés côté serveur) → clé traduite côté client. */
+const ADMIN_USERS_ERRORS: Record<string, MessageKey> = {
+  [NAME_TAKEN]: 'doctors.error.nameTaken',
+  [ADMIN_ONLY]: 'doctors.error.adminOnly',
+  [SELF_FORBIDDEN]: 'doctors.error.selfForbidden',
+  'Ce médecin a un historique : utilisez « Marquer comme parti » ou « Supprimer le login ».': 'doctors.error.hasHistory',
+  'Le médecin a été supprimé, mais son login n’a pas pu l’être : supprimez-le dans Supabase (Authentication > Users).':
+    'doctors.error.loginNotDeleted',
+  'Nom manquant': 'doctors.error.nameMissing',
+  'Nom dans la grille manquant ou trop long (30 caractères maximum)': 'doctors.error.shortNameInvalid',
+  'Couleur invalide': 'doctors.error.colorInvalid',
+  "Date d'arrivée invalide": 'doctors.error.startDateInvalid',
+  'E-mail invalide': 'doctors.error.emailInvalid',
+  'Rôle invalide': 'doctors.error.roleInvalid',
+  'Médecin manquant': 'doctors.error.doctorMissing',
+  'Date de départ invalide': 'doctors.error.endDateInvalid',
+  'Impossible de créer le login (e-mail déjà utilisé ?)': 'doctors.error.loginCreateFailed',
+  'Création impossible': 'doctors.error.createFailed',
+  'Médecin introuvable': 'doctors.error.notFound',
+  'Enregistrement de la date de départ impossible': 'doctors.error.endDateSaveFailed',
+  'Suppression du login impossible': 'doctors.error.loginRemoveFailed',
+  'Suppression impossible': 'doctors.error.deleteFailed',
+  "Ce médecin n'a pas de login": 'doctors.error.noLogin',
+  'Réinitialisation impossible': 'doctors.error.resetFailed',
+}
+
+/** Message traduisible d'une erreur de `admin-users` ; un message inconnu donne le message générique. */
+export function adminUsersMessage(message: string): Message {
+  if (Object.hasOwn(ADMIN_USERS_ERRORS, message)) return { key: ADMIN_USERS_ERRORS[message] }
+  const tooShort = /^Le mot de passe provisoire doit contenir au moins (\d+) caractères$/.exec(message)
+  if (tooShort) return { key: 'doctors.error.passwordTooShort', params: { n: Number(tooShort[1]) } }
+  const orphan = /^Création impossible ; le login (.+) a été créé sans fiche et doit être supprimé dans Supabase$/.exec(message)
+  if (orphan) return { key: 'doctors.error.loginWithoutRecord', params: { email: orphan[1] } }
+  return { key: 'doctors.error.generic' }
+}
+
+const genericError = () => new LocalizedError('doctors.error.generic')
 
 export async function listDoctorsForAdmin(): Promise<AdminDoctor[]> {
   const { data, error } = await supabase
@@ -88,19 +126,20 @@ export interface NewDoctor extends NewDoctorBase {
   tempPassword: string
 }
 
-/** Appelle l'Edge Function admin-users ; ses erreurs deviennent des messages en français. */
+/** Appelle l'Edge Function admin-users ; ses erreurs (messages français du serveur) deviennent des erreurs traduisibles. */
 async function invokeAdminUsers<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke('admin-users', { body })
   if (!error) return data as T
   const response = (error as { context?: unknown }).context
-  let message = GENERIC_ERROR
+  let message: string | null = null
   if (response instanceof Response) {
     const payload = (await response.json().catch(() => null)) as { error?: unknown } | null
     const bodyError = typeof payload?.error === 'string' ? payload.error : null
     if (response.status === 403) message = bodyError === SELF_FORBIDDEN ? SELF_FORBIDDEN : ADMIN_ONLY
     else if (bodyError) message = bodyError
   }
-  throw new Error(message)
+  const { key, params } = adminUsersMessage(message ?? '')
+  throw new LocalizedError(key, params)
 }
 
 /** Crée le login et la fiche ; renvoie l'id du médecin. */
@@ -149,13 +188,13 @@ export async function updateDoctor(id: string, u: DoctorUpdate): Promise<void> {
       fixed_days: u.fixedDays,
     })
     .eq('id', id)
-  if (error) throw new Error(error.code === '23505' ? NAME_TAKEN : GENERIC_ERROR)
+  if (error) throw error.code === '23505' ? new LocalizedError('doctors.error.nameTaken') : genericError()
 }
 
 /** Départ d'un médecin sans login (extérieur) : simple date de fin (RLS admin). */
 export async function markDeparted(id: string, endDate: string): Promise<void> {
   const { error } = await supabase.from('doctors').update({ end_date: endDate }).eq('id', id)
-  if (error) throw new Error(GENERIC_ERROR)
+  if (error) throw genericError()
 }
 
 /** Médecins avec l'identifiant de leur compte (auteur d'une ligne du journal). Admins : lecture du journal. */

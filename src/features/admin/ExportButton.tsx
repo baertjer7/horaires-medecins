@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { todayIso } from '../../domain/doctors'
+import { useT } from '../../i18n'
 import { fetchExportData } from '../../lib/api/exportData'
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 /** « Tout exporter » : télécharge horaires-export-AAAA-MM-JJ.xlsx (admins). */
 export default function ExportButton() {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
 
@@ -37,11 +39,11 @@ export default function ExportButton() {
         onClick={() => void run()}
         className="rounded-full bg-[var(--color-accent)] px-5 py-2.5 text-[15px] font-semibold text-white active:opacity-70 disabled:opacity-50"
       >
-        {busy ? 'Export en cours…' : 'Tout exporter'}
+        {busy ? t('export.busy') : t('export.button')}
       </button>
       {error && (
         <p role="alert" className="text-[13px] text-[var(--color-danger)]">
-          L’export a échoué. Réessayez.
+          {t('export.error')}
         </p>
       )}
     </div>

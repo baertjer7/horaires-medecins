@@ -87,6 +87,6 @@ describe('buildWorkbook', () => {
     const journal = wb.getWorksheet('Journal')!.getRow(2)
     expect(journal.getCell(2).value).toBe('Alpha')
     expect(journal.getCell(3).value).toBe('admin 1')
-    expect(journal.getCell(6).value).toBe('Poste 14/03 N1 : Bravo → Externe')
+    expect(journal.getCell(6).value).toBe('Shift 14/03 N1 : Bravo → Externe')
   })
 })

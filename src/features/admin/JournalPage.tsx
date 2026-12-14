@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { actorLabel, auditTimestamp, describeAudit, TABLE_LABELS } from '../../domain/audit'
+import { actorLabel, AUDIT_TABLES, auditTimestamp, describeAudit, tableLabel } from '../../domain/audit'
 import type { AuditEntry } from '../../domain/audit'
 import { todayIso } from '../../domain/doctors'
 import type { Doctor } from '../../domain/types'
 import { listDoctorsWithAccount } from '../../lib/api/doctors'
 import { AUDIT_PAGE_SIZE, listAudit } from '../../lib/api/journal'
+import { useLang, useT } from '../../i18n'
 import ExportButton from './ExportButton'
 
 type DoctorWithAccount = Doctor & { userId: string | null }
@@ -21,6 +22,8 @@ function monthRange(month: string): { from: string; to: string } {
 
 /** Gestion › Journal et export : modifications filtrables par mois, médecin et type, et export complet. */
 export default function JournalPage() {
+  const t = useT()
+  const { lang } = useLang()
   const [doctors, setDoctors] = useState<DoctorWithAccount[] | null>(null)
   const [month, setMonth] = useState(todayIso().slice(0, 7))
   const [doctorId, setDoctorId] = useState('')
@@ -62,31 +65,31 @@ export default function JournalPage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 pb-6">
       <header className="flex flex-col gap-4 pt-11">
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight">Journal et export</h1>
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight">{t('manage.journal')}</h1>
         <ExportButton />
       </header>
 
       <div className="flex flex-wrap gap-2">
         <input
           type="month"
-          aria-label="Mois"
+          aria-label={t('journal.month')}
           value={month}
           onChange={change(setMonth)}
           className={fieldClass}
         />
-        <select aria-label="Médecin" value={doctorId} onChange={change(setDoctorId)} className={fieldClass}>
-          <option value="">Tous les médecins</option>
+        <select aria-label={t('journal.doctor')} value={doctorId} onChange={change(setDoctorId)} className={fieldClass}>
+          <option value="">{t('journal.allDoctors')}</option>
           {(doctors ?? []).map((d) => (
             <option key={d.id} value={d.id}>
               {d.shortName}
             </option>
           ))}
         </select>
-        <select aria-label="Type" value={table} onChange={change(setTable)} className={fieldClass}>
-          <option value="">Tout</option>
-          {Object.entries(TABLE_LABELS).map(([key, label]) => (
+        <select aria-label={t('journal.type')} value={table} onChange={change(setTable)} className={fieldClass}>
+          <option value="">{t('journal.all')}</option>
+          {AUDIT_TABLES.map((key) => (
             <option key={key} value={key}>
-              {label}
+              {tableLabel(key, lang)}
             </option>
           ))}
         </select>
@@ -94,42 +97,42 @@ export default function JournalPage() {
 
       {error ? (
         <p role="alert" className="py-12 text-center text-[var(--color-danger)]">
-          Impossible de charger le journal. Réessayez.
+          {t('journal.loadError')}
         </p>
       ) : !entries ? (
-        <p className="py-12 text-center text-[var(--color-text-muted)]">Chargement…</p>
+        <p className="py-12 text-center text-[var(--color-text-muted)]">{t('common.loading')}</p>
       ) : entries.length === 0 ? (
         <p className="py-12 text-center text-[var(--color-text-muted)]">
-          {page > 0 ? 'Plus aucune modification' : 'Aucune modification'}
+          {page > 0 ? t('journal.noMore') : t('journal.none')}
         </p>
       ) : (
         <ul className="divide-y divide-[var(--color-bg)] overflow-hidden rounded-[var(--radius-lg)] bg-[var(--color-surface)]">
           {entries.map((e) => (
             <li key={e.id} className="px-4 py-3 text-[15px]">
-              {auditTimestamp(e.at)} — {actorLabel(e, ctx.doctorsById, byUser)} — {describeAudit(e, ctx)}
+              {auditTimestamp(e.at)} — {actorLabel(e, ctx.doctorsById, byUser, lang)} — {describeAudit(e, ctx, lang)}
             </li>
           ))}
         </ul>
       )}
 
       {(page > 0 || (entries?.length ?? 0) >= AUDIT_PAGE_SIZE) && (
-        <nav aria-label="Pages du journal" className="flex items-center justify-between">
+        <nav aria-label={t('journal.pages')} className="flex items-center justify-between">
           <button
             type="button"
             disabled={page === 0}
             onClick={() => setPage(page - 1)}
             className="rounded-full px-3 py-1.5 text-[15px] font-medium text-[var(--color-accent)] active:opacity-60 disabled:opacity-40"
           >
-            Plus récent
+            {t('journal.newer')}
           </button>
-          <span className="text-[13px] text-[var(--color-text-muted)]">Page {page + 1}</span>
+          <span className="text-[13px] text-[var(--color-text-muted)]">{t('journal.page', { n: page + 1 })}</span>
           <button
             type="button"
             disabled={(entries?.length ?? 0) < AUDIT_PAGE_SIZE}
             onClick={() => setPage(page + 1)}
             className="rounded-full px-3 py-1.5 text-[15px] font-medium text-[var(--color-accent)] active:opacity-60 disabled:opacity-40"
           >
-            Plus ancien
+            {t('journal.older')}
           </button>
         </nav>
       )}

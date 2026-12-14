@@ -1,4 +1,6 @@
-import type { Doctor } from './types'
+import { postLabel, translate } from '../i18n'
+import type { Lang, MessageKey, Params } from '../i18n'
+import type { Doctor, PostCode } from './types'
 
 /** Ligne du journal (table public.audit_log). */
 export interface AuditEntry {
@@ -19,60 +21,45 @@ export interface AuditContext {
   doctorsById: Map<string, Pick<Doctor, 'shortName'>>
 }
 
-const ROLE_WORDS: Record<string, string> = { utilisateur: 'utilisateur', admin1: 'admin 1', admin2: 'admin 2' }
+/** Tables du journal, dans l'ordre de la liste de filtre. */
+export const AUDIT_TABLES = [
+  'assignments',
+  'doctors',
+  'months',
+  'settings',
+  'exchange_requests',
+  'exchange_offers',
+  'campaigns',
+  'leave_requests',
+  'desiderata',
+  'school_holidays',
+  'alert_dismissals',
+] as const
 
-const STATUS_WORDS: Record<string, string> = {
-  preparation: 'préparation',
-  publie: 'publié',
-  cloture: 'clôturé',
-  ouverte: 'ouverte',
-  verrouillee: 'verrouillée',
-  conclue: 'conclue',
-  refusee: 'refusée',
-  retiree: 'retirée',
-  caduque: 'caduque',
-  annulee: 'annulée',
-  en_attente: 'en attente',
-  valide: 'validé',
-  refuse: 'refusé',
-  annule: 'annulé',
-  proposee: 'proposée',
-  retenue: 'retenue',
-  ecartee: 'écartée',
-}
+const SETTING_KEYS = ['post_hours', 'coefficients', 'holiday_overrides', 'thresholds'] as const
+const DOCTOR_FIELDS = [
+  'display_name',
+  'short_name',
+  'color',
+  'email',
+  'role',
+  'is_external',
+  'fixed_days',
+  'start_date',
+  'end_date',
+  'user_id',
+] as const
+const STATUSES = [
+  'preparation', 'publie', 'cloture', 'ouverte', 'verrouillee', 'conclue', 'refusee', 'retiree', 'caduque',
+  'annulee', 'en_attente', 'valide', 'refuse', 'annule', 'proposee', 'retenue', 'ecartee',
+] as const
+const ROLES = ['utilisateur', 'admin1', 'admin2'] as const
 
-export const TABLE_LABELS: Record<string, string> = {
-  assignments: 'Poste',
-  doctors: 'Médecin',
-  months: 'Mois',
-  settings: 'Réglage',
-  exchange_requests: 'Échange',
-  exchange_offers: 'Offre d’échange',
-  campaigns: 'Campagne',
-  leave_requests: 'Congé',
-  desiderata: 'Desiderata',
-  school_holidays: 'Vacances scolaires',
-  alert_dismissals: 'Alerte',
-}
+const includes = <T extends string>(list: readonly T[], v: unknown): v is T => list.includes(v as T)
 
-const SETTING_LABELS: Record<string, string> = {
-  post_hours: 'durées des postes',
-  coefficients: 'coefficients de pénibilité',
-  holiday_overrides: 'jours fériés',
-  thresholds: 'seuils d’alerte',
-}
-
-const DOCTOR_FIELDS: Record<string, string> = {
-  display_name: 'nom complet',
-  short_name: 'nom',
-  color: 'couleur',
-  email: 'e-mail',
-  role: 'rôle',
-  is_external: 'extérieur',
-  fixed_days: 'jours fixes',
-  start_date: 'arrivée',
-  end_date: 'départ',
-  user_id: 'accès',
+/** Libellé d'une table du journal, dans la langue demandée. */
+export function tableLabel(table: string, lang: Lang = 'fr'): string {
+  return includes(AUDIT_TABLES, table) ? translate(lang, `audit.table.${table}`) : table
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -88,13 +75,18 @@ export function auditTimestamp(at: string): string {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-const word = (v: unknown) => STATUS_WORDS[String(v)] ?? String(v)
+/** Rend tel quel ce qui n'est pas dans la liste (valeur inattendue de la base). */
+function pick<T extends string>(list: readonly T[], prefix: string, v: unknown, lang: Lang): string {
+  return includes(list, v) ? translate(lang, `${prefix}.${v}` as MessageKey) : String(v)
+}
+
+const word = (v: unknown, lang: Lang) => pick(STATUSES, 'audit.status', v, lang)
 
 /** Valeur lisible pour l’affichage d’un changement de champ. */
-function fieldValue(field: string, v: unknown): string {
+function fieldValue(field: string, v: unknown, lang: Lang): string {
   if (v === null || v === undefined || v === '') return '—'
-  if (field === 'role') return ROLE_WORDS[String(v)] ?? String(v)
-  if (typeof v === 'boolean') return v ? 'oui' : 'non'
+  if (field === 'role') return pick(ROLES, 'role', v, lang)
+  if (typeof v === 'boolean') return translate(lang, v ? 'audit.yes' : 'audit.no')
   return String(v)
 }
 
@@ -103,101 +95,116 @@ export function actorLabel(
   entry: Pick<AuditEntry, 'actor' | 'actorDoctorId'>,
   doctorsById: Map<string, Pick<Doctor, 'shortName' | 'role'>>,
   doctorsByUserId: Map<string, Pick<Doctor, 'shortName' | 'role'>>,
+  lang: Lang = 'fr',
 ): string {
   const d =
     (entry.actorDoctorId ? doctorsById.get(entry.actorDoctorId) : undefined) ??
     (entry.actor ? doctorsByUserId.get(entry.actor) : undefined)
-  if (d) return `${d.shortName} (${ROLE_WORDS[d.role] ?? d.role})`
-  return entry.actor || entry.actorDoctorId ? 'Compte supprimé' : 'Système'
+  if (d) return `${d.shortName} (${pick(ROLES, 'role', d.role, lang)})`
+  return translate(lang, entry.actor || entry.actorDoctorId ? 'audit.actor.deleted' : 'audit.actor.system')
 }
 
-function changedFields(before: Record<string, unknown>, after: Record<string, unknown>, labels: Record<string, string>) {
-  return Object.keys(labels).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]))
+function changedFields(before: Record<string, unknown>, after: Record<string, unknown>) {
+  return DOCTOR_FIELDS.filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]))
 }
 
-/** Phrase lisible décrivant la modification, par table. */
-export function describeAudit(e: AuditEntry, ctx: AuditContext): string {
-  const name = (id: unknown) => (typeof id === 'string' ? (ctx.doctorsById.get(id)?.shortName ?? 'médecin inconnu') : '—')
+/**
+ * Phrase lisible décrivant la modification, par table. Le journal stocké reste en français ;
+ * `lang` ne sert qu'à l'affichage dans l'app.
+ */
+export function describeAudit(e: AuditEntry, ctx: AuditContext, lang: Lang = 'fr'): string {
+  const t = (key: MessageKey, params?: Params) => translate(lang, key, params)
+  const name = (id: unknown) =>
+    typeof id === 'string' ? (ctx.doctorsById.get(id)?.shortName ?? t('audit.unknownDoctor')) : '—'
   const row = e.after ?? e.before ?? {}
   const before = e.before ?? {}
   const after = e.after ?? {}
+  const change = (): Params => ({ from: word(before.status, lang), to: word(after.status, lang) })
 
   switch (e.tableName) {
     case 'assignments': {
       const from = before.doctor_id == null ? '—' : name(before.doctor_id)
       const to = after.doctor_id == null ? '—' : name(after.doctor_id)
-      return `Poste ${shortDate(row.date)} ${String(row.post)} : ${from} → ${to}`
+      const post = includes(['J1', 'J2', 'J3', 'N1', 'N2'] as const, row.post)
+        ? postLabel(row.post as PostCode, lang)
+        : String(row.post)
+      return t('audit.assignment', { date: shortDate(row.date), post, from, to })
     }
     case 'doctors': {
       const who = String(row.short_name ?? '')
-      if (e.action === 'INSERT') return `Médecin ajouté : ${who}`
-      if (e.action === 'DELETE') return `Médecin supprimé : ${who}`
-      const fields = changedFields(before, after, DOCTOR_FIELDS).filter((f) => f !== 'user_id')
-      const parts = fields.map((f) => `${DOCTOR_FIELDS[f]} ${fieldValue(f, before[f])} → ${fieldValue(f, after[f])}`)
+      if (e.action === 'INSERT') return t('audit.doctor.added', { who })
+      if (e.action === 'DELETE') return t('audit.doctor.deleted', { who })
+      const fields = changedFields(before, after).filter((f) => f !== 'user_id')
+      const parts = fields.map(
+        (f) => `${t(`audit.field.${f}`)} ${fieldValue(f, before[f], lang)} → ${fieldValue(f, after[f], lang)}`,
+      )
       if (JSON.stringify(before.user_id) !== JSON.stringify(after.user_id)) {
-        parts.push(after.user_id ? 'accès créé' : 'accès supprimé')
+        parts.push(t(after.user_id ? 'audit.doctor.accessCreated' : 'audit.doctor.accessRemoved'))
       }
-      return `Médecin ${who}${parts.length ? ` : ${parts.join(', ')}` : ' modifié'}`
+      return parts.length
+        ? t('audit.doctor.changed', { who, parts: parts.join(', ') })
+        : t('audit.doctor.modified', { who })
     }
     case 'months': {
       const label = `${pad(Number(row.month))}/${String(row.year)}`
-      if (e.action === 'INSERT') return `Mois ${label} créé (${word(after.status)})`
-      if (before.status !== after.status) return `Mois ${label} : ${word(before.status)} → ${word(after.status)}`
-      if (before.corrected_after_close !== after.corrected_after_close) return `Mois ${label} : corrigé après clôture`
-      return `Mois ${label} modifié`
+      if (e.action === 'INSERT') return t('audit.month.created', { label, status: word(after.status, lang) })
+      if (before.status !== after.status) return t('audit.month.status', { label, ...change() })
+      if (before.corrected_after_close !== after.corrected_after_close) return t('audit.month.corrected', { label })
+      return t('audit.month.modified', { label })
     }
     case 'settings': {
-      const label = SETTING_LABELS[String(row.key)] ?? String(row.key)
-      return `Réglage modifié : ${label}`
+      const label = includes(SETTING_KEYS, row.key) ? t(`audit.setting.${row.key}`) : String(row.key)
+      return t('audit.setting.changed', { label })
     }
     case 'exchange_requests': {
-      const kind = row.kind === 'cession' ? 'Cession' : 'Échange'
-      const post = `${row.requester_id ? name(row.requester_id) : ''}`
-      if (e.action === 'INSERT') return `${kind} demandé(e) par ${post}`
+      const kind = t(row.kind === 'cession' ? 'audit.kind.cession' : 'audit.kind.echange')
+      const who = `${row.requester_id ? name(row.requester_id) : ''}`
+      if (e.action === 'INSERT') return t('audit.exchange.requested', { kind, who })
       if (before.status !== after.status) {
-        const taker = after.status === 'conclue' && after.taker_id ? ` (repris par ${name(after.taker_id)})` : ''
-        return `${kind} de ${post} : ${word(before.status)} → ${word(after.status)}${taker}`
+        const taker =
+          after.status === 'conclue' && after.taker_id ? t('audit.exchange.takenBy', { name: name(after.taker_id) }) : ''
+        return t('audit.exchange.status', { kind, who, taker, ...change() })
       }
-      return `${kind} de ${post} modifié(e)`
+      return t('audit.exchange.modified', { kind, who })
     }
     case 'exchange_offers': {
       const who = name(row.offerer_id)
-      if (e.action === 'INSERT') return `Offre de ${who} sur une cession`
-      if (before.status !== after.status) return `Offre de ${who} : ${word(before.status)} → ${word(after.status)}`
-      return `Offre de ${who} modifiée`
+      if (e.action === 'INSERT') return t('audit.offer.created', { who })
+      if (before.status !== after.status) return t('audit.offer.status', { who, ...change() })
+      return t('audit.offer.modified', { who })
     }
     case 'campaigns': {
-      const kind = row.kind === 'desiderata' ? 'desiderata' : 'congés'
+      const kind = t(row.kind === 'desiderata' ? 'audit.campaign.desiderata' : 'audit.campaign.conges')
       const range = `${String(row.first_month).slice(5, 7)}/${String(row.first_month).slice(0, 4)} → ${String(row.last_month).slice(5, 7)}/${String(row.last_month).slice(0, 4)}`
-      if (e.action === 'INSERT') return `Campagne ${kind} ouverte (${range})`
-      if (before.status !== after.status) return `Campagne ${kind} (${range}) : ${word(before.status)} → ${word(after.status)}`
-      return `Campagne ${kind} (${range}) modifiée`
+      if (e.action === 'INSERT') return t('audit.campaign.opened', { kind, range })
+      if (before.status !== after.status) return t('audit.campaign.status', { kind, range, ...change() })
+      return t('audit.campaign.modified', { kind, range })
     }
     case 'leave_requests': {
       const range = `${shortDate(row.start_date)}–${shortDate(row.end_date)}`
       const who = name(row.doctor_id)
-      if (e.action === 'INSERT') return `Congé ${who} ${range} : demandé`
-      if (before.status !== after.status) return `Congé ${who} ${range} : ${word(before.status)} → ${word(after.status)}`
-      return `Congé ${who} ${range} modifié`
+      if (e.action === 'INSERT') return t('audit.leave.requested', { who, range })
+      if (before.status !== after.status) return t('audit.leave.status', { who, range, ...change() })
+      return t('audit.leave.modified', { who, range })
     }
     case 'desiderata': {
-      const what = `${name(row.doctor_id)} ${shortDate(row.date)} ${String(row.part)}`
-      if (e.action === 'DELETE') return `Desiderata retiré : ${what}`
-      return `Desiderata ajouté : ${what}`
+      const part = pick(['jour', 'nuit'] as const, 'audit.part', row.part, lang)
+      const what = `${name(row.doctor_id)} ${shortDate(row.date)} ${part}`
+      return t(e.action === 'DELETE' ? 'audit.desiderata.removed' : 'audit.desiderata.added', { what })
     }
     case 'school_holidays': {
       const label = String(row.label ?? '')
-      if (e.action === 'INSERT') return `Vacances scolaires ajoutées : ${label}`
-      if (e.action === 'DELETE') return `Vacances scolaires supprimées : ${label}`
-      return `Vacances scolaires modifiées : ${label}`
+      if (e.action === 'INSERT') return t('audit.school.added', { label })
+      if (e.action === 'DELETE') return t('audit.school.deleted', { label })
+      return t('audit.school.modified', { label })
     }
     case 'alert_dismissals': {
       const what = `${name(row.doctor_id)} ${shortDate(row.date)}`
       const comment = row.comment ? ` (${String(row.comment)})` : ''
-      if (e.action === 'DELETE') return `Alerte rétablie : ${what}`
-      return `Alerte retirée : ${what}${comment}`
+      if (e.action === 'DELETE') return t('audit.alert.restored', { what })
+      return t('audit.alert.dismissed', { what, comment })
     }
     default:
-      return `${TABLE_LABELS[e.tableName] ?? e.tableName} : ${e.action}`
+      return t('audit.default', { table: tableLabel(e.tableName, lang), action: e.action })
   }
 }

@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createDoctor, removeLogin, updateDoctor } from './doctors'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { LocalizedError, translate } from '../../i18n'
+import { adminUsersMessage, createDoctor, removeLogin, updateDoctor } from './doctors'
 
 const invoke = vi.hoisted(() => vi.fn())
 const eq = vi.hoisted(() => vi.fn())
@@ -51,5 +54,40 @@ describe('updateDoctor', () => {
     await expect(
       updateDoctor('d1', { displayName: 'A B', shortName: 'B', color: '1', role: 'utilisateur', fixedDays: true }),
     ).rejects.toThrow('Ce nom est déjà utilisé, ajoutez une initiale')
+  })
+})
+
+describe('messages de admin-users traduits côté client', () => {
+  it('un message connu devient une erreur à clé, traduite en NL', async () => {
+    invoke.mockResolvedValue(httpError(409, { error: 'Ce nom est déjà utilisé, ajoutez une initiale' }))
+    const err = await createDoctor(newDoctor).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(LocalizedError)
+    expect((err as LocalizedError).key).toBe('doctors.error.nameTaken')
+    expect((err as LocalizedError).message).toBe('Ce nom est déjà utilisé, ajoutez une initiale')
+    expect(translate('nl', (err as LocalizedError).key)).toBe('Deze naam is al in gebruik, voeg een initiaal toe')
+  })
+
+  it('les paramètres sont extraits (longueur du mot de passe, e-mail)', () => {
+    expect(adminUsersMessage('Le mot de passe provisoire doit contenir au moins 8 caractères')).toEqual({
+      key: 'doctors.error.passwordTooShort', params: { n: 8 },
+    })
+    expect(adminUsersMessage('Création impossible ; le login a@b.be a été créé sans fiche et doit être supprimé dans Supabase')).toEqual({
+      key: 'doctors.error.loginWithoutRecord', params: { email: 'a@b.be' },
+    })
+  })
+
+  it('un message inconnu donne le message générique', () => {
+    expect(adminUsersMessage('Something else').key).toBe('doctors.error.generic')
+  })
+
+  it('chaque message de la fonction a une traduction dédiée', () => {
+    const root = resolve(__dirname, '../../../supabase/functions/admin-users')
+    const source = ['logic.ts', 'index.ts'].map((f) => readFileSync(resolve(root, f), 'utf8')).join('\n')
+    const found = new Set<string>()
+    for (const m of source.matchAll(/(?:error:|fail\(|return |HAS_HISTORY =|LOGIN_NOT_DELETED =|ADMIN_ONLY =|NAME_TAKEN =|SELF_FORBIDDEN =)\s*(['"`])((?:(?!\1)[^\n])+)\1/g)) {
+      if (/[éèàêç]|[A-Z][a-z]+ [a-z]/.test(m[2]) && !/^\d/.test(m[2])) found.add(m[2].replace(/\$\{MIN_PASSWORD_LENGTH\}/g, '8').replace(/\$\{req\.email\}/g, 'a@b.be'))
+    }
+    expect(found.size).toBeGreaterThan(15)
+    for (const text of found) expect(adminUsersMessage(text).key, text).not.toBe('doctors.error.generic')
   })
 })

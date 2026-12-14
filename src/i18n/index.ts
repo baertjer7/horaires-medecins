@@ -53,6 +53,11 @@ export function errorKey(error: unknown, fallback: MessageKey): MessageKey {
   return error instanceof LocalizedError ? error.key : fallback
 }
 
+/** Message à afficher pour une erreur : celui de l'erreur traduisible, sinon `fallback`. */
+export function errorMessage(error: unknown, fallback: MessageKey): Message {
+  return error instanceof LocalizedError ? { key: error.key, params: error.params } : { key: fallback }
+}
+
 /** Langue du navigateur : le premier code français ou néerlandais décide ; par défaut le français. */
 export function detectLang(languages: readonly string[]): Lang {
   for (const code of languages) {

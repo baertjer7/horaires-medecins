@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS } from '../../domain/types'
 import type { Assignment, Doctor, LeaveRequest, PostCode } from '../../domain/types'
+import { I18nProvider } from '../../i18n'
 import StatsPage from './StatsPage'
 
 const doctorsApi = vi.hoisted(() => ({ listDoctors: vi.fn() }))
@@ -159,5 +160,45 @@ describe('StatsPage › erreur', () => {
     doctorsApi.listDoctors.mockRejectedValue(new Error('x'))
     render(<StatsPage />)
     expect(await screen.findByText(/Impossible de charger les statistiques/)).toBeInTheDocument()
+  })
+})
+
+describe('StatsPage (néerlandais)', () => {
+  const renderNl = () => {
+    localStorage.setItem('langue', 'nl')
+    return render(<I18nProvider><StatsPage /></I18nProvider>)
+  }
+  afterEach(() => localStorage.removeItem('langue'))
+
+  it('toont tabs, kolommen en groeprij in het Nederlands', async () => {
+    const u = user()
+    renderNl()
+    expect(screen.getByRole('heading', { name: 'Statistieken' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Verdeling' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Komende feestdagen' })).toBeTruthy()
+    const aliceRow = (await screen.findByRole('button', { name: 'alice' })).closest('tr')!
+    for (const col of ['Arts', 'Nachten', 'Weekends', 'Feestdagen', 'Zwaarte', 'Totaal']) {
+      expect(screen.getByRole('columnheader', { name: col })).toBeTruthy()
+    }
+    expect(screen.getByRole('rowheader', { name: 'Groep' })).toBeTruthy()
+    await u.selectOptions(screen.getByLabelText('Weergave'), 'comparaison')
+    expect(within(aliceRow).getAllByText(/^vorig jaar: /).length).toBeGreaterThan(0)
+    await u.click(screen.getByRole('button', { name: 'alice' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Overzicht van alice' })
+    expect(within(dialog).getByText('Verdeling over de week')).toBeInTheDocument()
+    expect(within(dialog).getByRole('rowheader', { name: 'Maandag' })).toBeInTheDocument()
+    expect(within(dialog).getByText('Maandelijks verloop 2026')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/\b(Médecin|Médecins|Chargement|Retirer|Statistiques|Alertes?|Journal|Réglages|Enregistrer|Annuler|Fermer|Supprimer|Modifier|Groupe|Poste|Gestion)\b/)
+  })
+
+  it('verlof- en feestdagentab', async () => {
+    const u = user()
+    renderNl()
+    await u.click(await screen.findByRole('tab', { name: 'Verlof' }))
+    expect(await screen.findByRole('columnheader', { name: 'Goedgekeurd verlof' })).toBeTruthy()
+    expect(screen.getByRole('columnheader', { name: 'waarvan schoolvakanties' })).toBeTruthy()
+    await u.click(screen.getByRole('tab', { name: 'Komende feestdagen' }))
+    expect(await screen.findByText('Nieuwjaar')).toBeTruthy()
+    expect(screen.getAllByText(/^Vorig jaar: /).length).toBeGreaterThan(0)
   })
 })

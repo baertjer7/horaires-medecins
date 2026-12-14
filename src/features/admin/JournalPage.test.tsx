@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuditEntry } from '../../domain/audit'
 import type { Doctor } from '../../domain/types'
+import { I18nProvider } from '../../i18n'
 import JournalPage from './JournalPage'
 
 const journalApi = vi.hoisted(() => ({ listAudit: vi.fn(), AUDIT_PAGE_SIZE: 2 }))
@@ -32,9 +33,9 @@ beforeEach(() => {
 })
 
 describe('JournalPage', () => {
-  it('affiche le libellé lisible d’un changement de poste', async () => {
+  it('affiche le libellé lisible d’un changement de shift', async () => {
     render(<JournalPage />)
-    expect(await screen.findByText('12/03 14:05 — Alpha (admin 1) — Poste 14/03 N1 : Bravo → Charlie')).toBeTruthy()
+    expect(await screen.findByText('12/03 14:05 — Alpha (admin 1) — Shift 14/03 N1 : Bravo → Charlie')).toBeTruthy()
     const q = journalApi.listAudit.mock.calls[0][0]
     expect(q).toMatchObject({ from: '2027-03-01', to: '2027-03-31', page: 0 })
   })
@@ -45,7 +46,7 @@ describe('JournalPage', () => {
     ])
     journalApi.listAudit.mockResolvedValue([{ ...change, actor: null }])
     render(<JournalPage />)
-    expect(await screen.findByText('12/03 14:05 — Alpha (admin 1) — Poste 14/03 N1 : Bravo → Charlie')).toBeTruthy()
+    expect(await screen.findByText('12/03 14:05 — Alpha (admin 1) — Shift 14/03 N1 : Bravo → Charlie')).toBeTruthy()
     expect(journalApi.listAudit).toHaveBeenCalledTimes(1)
   })
 
@@ -63,5 +64,19 @@ describe('JournalPage', () => {
     await screen.findByText(/Bravo → Charlie/)
     await user.click(screen.getByRole('button', { name: 'Plus ancien' }))
     await waitFor(() => expect(journalApi.listAudit).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 })))
+  })
+})
+
+describe('JournalPage (néerlandais)', () => {
+  it('toont een logboekregel en de filters in het Nederlands', async () => {
+    localStorage.setItem('langue', 'nl')
+    render(<I18nProvider><JournalPage /></I18nProvider>)
+    expect(await screen.findByText('12/03 14:05 — Alpha (Admin 1) — Shift 14/03 N1: Bravo → Charlie')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Logboek en export' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Alles exporteren' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'Alle artsen' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'Schoolvakanties' })).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/\b(Médecin|Médecins|Chargement|Retirer|Statistiques|Alertes?|Journal|Réglages|Enregistrer|Annuler|Fermer|Supprimer|Modifier|Groupe|Poste|Gestion)\b/)
+    localStorage.removeItem('langue')
   })
 })

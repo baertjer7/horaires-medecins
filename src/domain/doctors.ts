@@ -42,12 +42,6 @@ export const NAME_TAKEN = 'Ce nom est déjà utilisé, ajoutez une initiale'
 export const ADMIN_ONLY = 'Accès réservé aux admins'
 export const SELF_FORBIDDEN = 'Vous ne pouvez pas modifier votre propre compte ainsi'
 
-export const ROLE_LABELS: Record<Doctor['role'], string> = {
-  utilisateur: 'utilisateur',
-  admin1: 'admin 1',
-  admin2: 'admin 2',
-}
-
 /** Date du jour (heure locale) au format YYYY-MM-DD. */
 export function todayIso(now = new Date()): IsoDate {
   const pad = (n: number) => String(n).padStart(2, '0')
