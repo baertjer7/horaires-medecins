@@ -161,7 +161,7 @@ export default function PrintPage() {
                 {PRINT_POSTS.map((post) => {
                   const doctorId = byDatePost.get(`${date}|${post}`)?.doctorId ?? null
                   return (
-                    <td key={post} className="truncate px-0.5 py-[3px]">
+                    <td key={post} className="break-words px-0.5 py-[3px] leading-tight">
                       {doctorId ? (names.get(doctorId) ?? '?') : ''}
                     </td>
                   )
