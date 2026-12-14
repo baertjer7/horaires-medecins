@@ -1,0 +1,160 @@
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
+import { asService, asUser, closeDb, createDoctor, resetDb } from './helpers'
+
+let admin: { doctorId: string; userId: string }
+let user: { doctorId: string; userId: string }
+
+beforeAll(resetDb)
+afterAll(closeDb)
+
+beforeEach(async () => {
+  await resetDb()
+  const a = await createDoctor({ name: 'Admin', role: 'admin1' })
+  const u = await createDoctor({ name: 'Dupont' })
+  admin = { doctorId: a.doctorId, userId: a.userId! }
+  user = { doctorId: u.doctorId, userId: u.userId! }
+})
+
+async function insertPost(date: string, post: string, doctorId: string): Promise<string> {
+  const r = await asUser(admin.userId, (c) =>
+    c.query('insert into assignments (date, post, doctor_id) values ($1, $2, $3) returning id', [
+      date,
+      post,
+      doctorId,
+    ]),
+  )
+  return r.rows[0].id as string
+}
+
+test('un utilisateur ne voit pas les postes d’un mois en préparation', async () => {
+  await insertPost('2027-01-15', 'J1', user.doctorId)
+  const status = await asService((c) =>
+    c.query('select status from months where year = 2027 and month = 1'),
+  )
+  expect(status.rows[0].status).toBe('preparation')
+
+  const count = () =>
+    asUser(user.userId, (c) => c.query('select count(*)::int as n from assignments')).then(
+      (r) => r.rows[0].n as number,
+    )
+  expect(await count()).toBe(0)
+
+  await asUser(admin.userId, (c) =>
+    c.query(`update months set status = 'publie' where year = 2027 and month = 1`),
+  )
+  expect(await count()).toBe(1)
+})
+
+test('un utilisateur ne peut pas écrire un poste', async () => {
+  await expect(
+    asUser(user.userId, (c) =>
+      c.query(`insert into assignments (date, post, doctor_id) values ('2027-01-15', 'J1', $1)`, [
+        user.doctorId,
+      ]),
+    ),
+  ).rejects.toThrow(/row-level security/)
+})
+
+test('chaque modification est journalisée', async () => {
+  const other = await createDoctor({ name: 'Martin' })
+  const id = await insertPost('2027-01-15', 'J1', user.doctorId)
+  await asUser(admin.userId, (c) =>
+    c.query('update assignments set doctor_id = $1 where id = $2', [other.doctorId, id]),
+  )
+  const log = await asService((c) =>
+    c.query(
+      `select actor, before, after from audit_log
+       where table_name = 'assignments' and row_id = $1 and action = 'UPDATE'`,
+      [id],
+    ),
+  )
+  expect(log.rows).toHaveLength(1)
+  expect(log.rows[0].before.doctor_id).toBe(user.doctorId)
+  expect(log.rows[0].after.doctor_id).toBe(other.doctorId)
+  expect(log.rows[0].actor).toBe(admin.userId)
+})
+
+test('correction après clôture', async () => {
+  const id = await insertPost('2027-01-15', 'J1', user.doctorId)
+  await asService((c) =>
+    c.query(`update months set status = 'cloture', closed_at = now() where year = 2027 and month = 1`),
+  )
+  await asUser(admin.userId, (c) =>
+    c.query('update assignments set doctor_id = null where id = $1', [id]),
+  )
+  const r = await asService((c) =>
+    c.query(
+      `select a.doctor_id, m.corrected_after_close from assignments a, months m
+       where a.id = $1 and m.year = 2027 and m.month = 1`,
+      [id],
+    ),
+  )
+  expect(r.rows[0]).toEqual({ doctor_id: null, corrected_after_close: true })
+})
+
+test('un utilisateur ne lit pas le journal', async () => {
+  await insertPost('2027-01-15', 'J1', user.doctorId)
+  const total = await asService((c) => c.query('select count(*)::int as n from audit_log'))
+  expect(total.rows[0].n).toBeGreaterThan(0)
+  const r = await asUser(user.userId, (c) => c.query('select count(*)::int as n from audit_log'))
+  expect(r.rows[0].n).toBe(0)
+})
+
+test('personne n’écrit directement dans le journal', async () => {
+  await expect(
+    asUser(admin.userId, (c) =>
+      c.query(`insert into audit_log (table_name, action) values ('x', 'INSERT')`),
+    ),
+  ).rejects.toThrow()
+})
+
+test('un utilisateur lit les médecins mais ne peut pas les modifier', async () => {
+  const r = await asUser(user.userId, (c) => c.query('select count(*)::int as n from doctors'))
+  expect(r.rows[0].n).toBe(2)
+  await asUser(user.userId, (c) =>
+    c.query(`update doctors set role = 'admin2', must_change_password = false`),
+  )
+  const after = await asService((c) =>
+    c.query('select role, must_change_password from doctors where id = $1', [user.doctorId]),
+  )
+  expect(after.rows[0]).toEqual({ role: 'utilisateur', must_change_password: true })
+})
+
+test('mark_password_changed ne touche que la ligne de l’appelant', async () => {
+  await asUser(user.userId, (c) => c.query('select mark_password_changed()'))
+  const r = await asService((c) =>
+    c.query('select id, must_change_password from doctors order by short_name'),
+  )
+  const byId = Object.fromEntries(r.rows.map((x) => [x.id, x.must_change_password]))
+  expect(byId[user.doctorId]).toBe(false)
+  expect(byId[admin.doctorId]).toBe(true)
+})
+
+test('current_doctor_id et is_admin', async () => {
+  const u = await asUser(user.userId, (c) =>
+    c.query('select current_doctor_id() as id, is_admin() as adm'),
+  )
+  expect(u.rows[0]).toEqual({ id: user.doctorId, adm: false })
+  const a = await asUser(admin.userId, (c) =>
+    c.query('select current_doctor_id() as id, is_admin() as adm'),
+  )
+  expect(a.rows[0]).toEqual({ id: admin.doctorId, adm: true })
+})
+
+test('réglages initiaux lisibles, non modifiables par un utilisateur', async () => {
+  const r = await asUser(user.userId, (c) =>
+    c.query(`select value from settings where key = 'post_hours'`),
+  )
+  expect(r.rows[0].value).toEqual({ J1: 12, J2: 12, J3: 9, N1: 12, N2: 12 })
+  await asUser(user.userId, (c) =>
+    c.query(`update settings set value = '{}' where key = 'post_hours'`),
+  )
+  const s = await asService((c) => c.query(`select value from settings where key = 'post_hours'`))
+  expect(s.rows[0].value.J3).toBe(9)
+})
+
+test('un anonyme ne lit rien', async () => {
+  await expect(
+    asUser(null, (c) => c.query('select count(*) from doctors')),
+  ).rejects.toThrow(/permission denied/)
+})

@@ -16,7 +16,9 @@ create table if not exists auth.users (
 
 create or replace function auth.uid() returns uuid
 language sql stable as $$
-  select nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', '')::uuid
+  -- nullif : une fois posé par set_config(..., true), le réglage revient à '' (pas NULL)
+  -- en fin de transaction ; Supabase fait de même.
+  select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')::uuid
 $$;
 
 grant usage on schema auth to anon, authenticated, service_role;
