@@ -105,7 +105,27 @@ test('personne n’écrit directement dans le journal', async () => {
     asUser(admin.userId, (c) =>
       c.query(`insert into audit_log (table_name, action) values ('x', 'INSERT')`),
     ),
-  ).rejects.toThrow()
+  ).rejects.toThrow(/permission denied/)
+})
+
+test('un utilisateur authentifié ne peut pas vider une table', async () => {
+  await expect(
+    asUser(admin.userId, (c) => c.query('truncate assignments')),
+  ).rejects.toThrow(/permission denied/)
+})
+
+test('rien n’est supprimé physiquement : ni poste ni médecin', async () => {
+  await insertPost('2027-01-15', 'J1', user.doctorId)
+  await expect(
+    asUser(admin.userId, (c) => c.query('delete from assignments')),
+  ).rejects.toThrow(/permission denied/)
+  await expect(
+    asUser(admin.userId, (c) => c.query('delete from doctors where id = $1', [user.doctorId])),
+  ).rejects.toThrow(/permission denied/)
+  const r = await asService((c) =>
+    c.query('select (select count(*) from assignments)::int as a, (select count(*) from doctors)::int as d'),
+  )
+  expect(r.rows[0]).toEqual({ a: 1, d: 2 })
 })
 
 test('un utilisateur lit les médecins mais ne peut pas les modifier', async () => {

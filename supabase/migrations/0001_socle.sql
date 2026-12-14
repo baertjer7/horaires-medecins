@@ -150,19 +150,23 @@ create trigger assignments_month_guard before insert or update or delete on publ
 
 -- ─────────────────────────────────────────────────────────────── Droits
 
+-- Supabase accorde par défaut ALL (dont TRUNCATE, REFERENCES, TRIGGER) à anon et
+-- authenticated sur tout objet de public : on repart de zéro puis on accorde le strict
+-- nécessaire. Pas de DELETE sur doctors ni assignments : rien n'est supprimé
+-- physiquement (un départ coupe le login, un poste vide = doctor_id null).
 revoke execute on function public.current_doctor_id(), public.is_admin(),
   public.mark_password_changed(), public.audit_row(), public.assignments_month_guard()
-  from public, anon;
+  from public, anon, authenticated;
 grant execute on function public.current_doctor_id(), public.is_admin(),
   public.mark_password_changed() to authenticated;
 
 grant usage on schema public to authenticated, service_role;
 
 revoke all on public.doctors, public.months, public.assignments, public.settings,
-  public.audit_log from anon;
-grant select, insert, update, delete on public.doctors, public.months, public.assignments,
-  public.settings to authenticated;
-revoke all on public.audit_log from authenticated;
+  public.audit_log from anon, authenticated;
+revoke all on sequence public.audit_log_id_seq from anon, authenticated;
+grant select, insert, update on public.doctors, public.assignments to authenticated;
+grant select, insert, update, delete on public.months, public.settings to authenticated;
 grant select on public.audit_log to authenticated;
 grant all on public.doctors, public.months, public.assignments, public.settings,
   public.audit_log to service_role;
@@ -178,22 +182,20 @@ alter table public.audit_log enable row level security;
 
 create policy doctors_read on public.doctors for select to authenticated using (true);
 create policy doctors_admin_insert on public.doctors for insert to authenticated
-  with check (public.is_admin());
+  with check ((select public.is_admin()));
 create policy doctors_admin_update on public.doctors for update to authenticated
-  using (public.is_admin()) with check (public.is_admin());
-create policy doctors_admin_delete on public.doctors for delete to authenticated
-  using (public.is_admin());
+  using ((select public.is_admin())) with check ((select public.is_admin()));
 
 create policy months_read on public.months for select to authenticated using (true);
 create policy months_admin_insert on public.months for insert to authenticated
-  with check (public.is_admin());
+  with check ((select public.is_admin()));
 create policy months_admin_update on public.months for update to authenticated
-  using (public.is_admin()) with check (public.is_admin());
+  using ((select public.is_admin())) with check ((select public.is_admin()));
 create policy months_admin_delete on public.months for delete to authenticated
-  using (public.is_admin());
+  using ((select public.is_admin()));
 
 create policy assignments_read on public.assignments for select to authenticated using (
-  public.is_admin() or exists (
+  (select public.is_admin()) or exists (
     select 1 from public.months m
     where m.year = extract(year from assignments.date)::int
       and m.month = extract(month from assignments.date)::int
@@ -201,19 +203,17 @@ create policy assignments_read on public.assignments for select to authenticated
   )
 );
 create policy assignments_admin_insert on public.assignments for insert to authenticated
-  with check (public.is_admin());
+  with check ((select public.is_admin()));
 create policy assignments_admin_update on public.assignments for update to authenticated
-  using (public.is_admin()) with check (public.is_admin());
-create policy assignments_admin_delete on public.assignments for delete to authenticated
-  using (public.is_admin());
+  using ((select public.is_admin())) with check ((select public.is_admin()));
 
 create policy settings_read on public.settings for select to authenticated using (true);
 create policy settings_admin_insert on public.settings for insert to authenticated
-  with check (public.is_admin());
+  with check ((select public.is_admin()));
 create policy settings_admin_update on public.settings for update to authenticated
-  using (public.is_admin()) with check (public.is_admin());
+  using ((select public.is_admin())) with check ((select public.is_admin()));
 create policy settings_admin_delete on public.settings for delete to authenticated
-  using (public.is_admin());
+  using ((select public.is_admin()));
 
 create policy audit_log_admin_read on public.audit_log for select to authenticated
-  using (public.is_admin());
+  using ((select public.is_admin()));
