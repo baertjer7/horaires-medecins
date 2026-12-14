@@ -1,10 +1,10 @@
 import type { Doctor, IsoDate } from './types'
 
-/** Nombre de teintes de la palette des médecins (--doctor-1 … --doctor-16 dans theme.css). */
+/** Nombre de teintes de la palette des médecins (--doctor-1 … --doctor-20 dans theme.css). */
 export const PALETTE_SIZE = 20
 export const PALETTE_KEYS = Array.from({ length: PALETTE_SIZE }, (_, i) => String(i + 1))
 
-/** Valeur CSS d'une clé de palette ('1'..'16'). */
+/** Valeur CSS d'une clé de palette ('1'..'20'). */
 export function colorVar(key: string): string {
   return `var(--doctor-${key})`
 }

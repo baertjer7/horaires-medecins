@@ -15,13 +15,15 @@ import MyCalendarPage from './features/leave/MyCalendarPage'
 import PlanningPage from './features/planning/PlanningPage'
 import PrintPage from './features/planning/PrintPage'
 import StatsPage from './features/stats/StatsPage'
+import { useT } from './i18n'
 
 /** Gestion › Congés et campagnes : campagnes, puis validation des demandes. */
 function LeaveAdminPage() {
+  const t = useT()
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8 px-4 pb-6">
       <header className="pt-11">
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight">Congés et campagnes</h1>
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight">{t('manage.leave')}</h1>
       </header>
       <CampaignsPage />
       <LeaveValidationPage />

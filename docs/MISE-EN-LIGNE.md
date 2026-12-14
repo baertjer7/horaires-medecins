@@ -41,7 +41,7 @@ Les comptes sont créés uniquement par les admins : personne ne doit pouvoir s'
 ## 3. Créer les tables (migrations et données de départ)
 
 1. Dans Supabase, ouvrez **SQL Editor** (icône `>_` à gauche) puis **New query**.
-2. Vous allez exécuter **sept fichiers, l'un après l'autre, dans cet ordre exact**. Ils se trouvent dans le dossier `supabase` du projet (sur GitHub : ouvrez le fichier, puis le bouton « Copy raw file »).
+2. Vous allez exécuter **huit fichiers, l'un après l'autre, dans cet ordre exact**. Ils se trouvent dans le dossier `supabase` du projet (sur GitHub : ouvrez le fichier, puis le bouton « Copy raw file »).
    Pour chacun : ouvrez le fichier, copiez tout son contenu, collez-le dans une nouvelle requête de l'éditeur SQL, cliquez sur **Run**. Attendez « Success. No rows returned » avant de passer au suivant.
 
    1. `supabase/migrations/0001_socle.sql`
@@ -50,7 +50,12 @@ Les comptes sont créés uniquement par les admins : personne ne doit pouvoir s'
    4. `supabase/migrations/0004_alertes.sql`
    5. `supabase/migrations/0005_journal_acteur.sql`
    6. `supabase/migrations/0006_corrections.sql`
-   7. `supabase/seed/vacances_scolaires.sql` (vacances scolaires de départ)
+   7. `supabase/migrations/0007_evolutions.sql`
+   8. `supabase/seed/vacances_scolaires.sql` (vacances scolaires de départ)
+
+   Plus simple : le fichier unique `supabase/installation.sql` contient tout cela, dans le bon ordre.
+
+   **Mise à jour d'une base existante (v1.1)** : exécutez seulement `supabase/migrations/0007_evolutions.sql` (une seule fois), puis recollez `supabase/admin-users-un-fichier.ts` dans la fonction `admin-users` (étape 4).
 
    Ne les exécutez **qu'une fois chacun**. Si un message d'erreur rouge apparaît, arrêtez-vous et envoyez-le à la personne qui vous aide.
 

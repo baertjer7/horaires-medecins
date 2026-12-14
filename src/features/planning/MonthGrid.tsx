@@ -26,18 +26,6 @@ export interface MonthGridProps {
   holidayOverrides?: Settings['holidayOverrides']
 }
 
-/** Noms français : repris par les écrans encore en français seulement (échanges, congés, gestion). */
-export const MONTH_NAMES = monthNames('fr')
-export const WEEKDAYS = weekdayNames('fr')
-
-export const POST_LABELS: Record<PostCode, string> = {
-  J1: postName('J1', 'fr'),
-  N1: postName('N1', 'fr'),
-  J2: postName('J2', 'fr'),
-  N2: postName('N2', 'fr'),
-  J3: postName('J3', 'fr'),
-}
-
 /** Les 3 colonnes de la grille et leurs sous-cases. */
 const COLUMNS: { title: MessageKey; subtitle: MessageKey; posts: PostCode[] }[] = [
   { title: 'grid.shift1', subtitle: 'grid.dayNight', posts: ['J1', 'N1'] },
