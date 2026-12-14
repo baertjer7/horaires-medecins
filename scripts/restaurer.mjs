@@ -29,13 +29,21 @@ export async function restaurer(client, dossier) {
       )
       console.log(`${table} : ${lignes.length} lignes`)
     }
-    // Recale la séquence du journal après l'insertion d'identifiants explicites.
-    await client.query(
-      "select setval(pg_get_serial_sequence('public.audit_log', 'id'), greatest((select max(id) from public.audit_log), 1))",
+    // Recale toute séquence / identité (colonne serial ou identity) après l'insertion d'identifiants explicites.
+    const { rows } = await client.query(
+      `select table_name, column_name from information_schema.columns
+       where table_schema = 'public' and table_name = any($1) and (column_default like 'nextval(%' or is_identity = 'YES')`,
+      [ORDRE],
     )
+    for (const { table_name: t, column_name: c } of rows) {
+      await client.query(
+        `select setval(pg_get_serial_sequence('public.${t}', '${c}'), greatest((select max(${c}) from public.${t}), 1))`,
+      )
+    }
     await client.query('commit')
   } catch (e) {
-    await client.query('rollback')
+    // Un échec du rollback ne doit pas masquer l'erreur d'origine.
+    await client.query('rollback').catch(() => {})
     throw e
   }
 }

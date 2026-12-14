@@ -1,6 +1,9 @@
 import test from 'node:test'
+import { mkdtemp, readFile, readdir } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
-import { toRows, monthGrid, fetchAll, TABLES } from './export.mjs'
+import { toRows, monthGrid, fetchAll, run, TABLES } from './export.mjs'
 
 test('toRows : BOM, séparateur ; et échappement', () => {
   const csv = toRows('doctors', [
@@ -43,7 +46,7 @@ test('monthGrid : une ligne par date, 5 colonnes de postes', () => {
   assert.equal(lines[1], '2028-02-01;Dupont;;;"Externe; Jean";')
   assert.equal(lines[2], '2028-02-02;;;;;')
   assert.equal(lines[29], '2028-02-29;;;;;Dupont')
-  for (const l of lines.slice(1)) assert.equal(l.split(';').length >= 6, true)
+  for (const l of lines) assert.equal(l.replace(/"[^"]*"/g, 'x').split(';').length, 6)
 })
 
 test('fetchAll : pagine par 1000 jusqu’à une page courte', async () => {
@@ -68,4 +71,60 @@ test('fetchAll : une erreur HTTP fait échouer', async () => {
 test('TABLES : les 13 tables attendues', () => {
   assert.equal(TABLES.length, 13)
   assert.ok(TABLES.every((t) => t.name && t.order.length))
+})
+
+const noWait = async () => {}
+
+test('fetchAll : 2 nouvelles tentatives sur 5xx puis succès', async () => {
+  let n = 0
+  const fakeFetch = async () => (++n < 3
+    ? { ok: false, status: 503, text: async () => 'indispo' }
+    : { ok: true, json: async () => [{ id: 1 }] })
+  assert.deepEqual(await fetchAll('http://x', 'k', 'doctors', fakeFetch, noWait), [{ id: 1 }])
+  assert.equal(n, 3)
+})
+
+test('fetchAll : erreur réseau répétée = échec après 3 essais ; 4xx = aucun nouvel essai', async () => {
+  let n = 0
+  await assert.rejects(fetchAll('http://x', 'k', 'doctors', async () => { n++; throw new Error('coupé') }, noWait), /réseau/)
+  assert.equal(n, 3)
+  n = 0
+  await assert.rejects(
+    fetchAll('http://x', 'k', 'doctors', async () => { n++; return { ok: false, status: 401, text: async () => '' } }, noWait),
+    /401/,
+  )
+  assert.equal(n, 1)
+})
+
+const DATA = {
+  months: [{ year: 2026, month: 11, status: 'cloture' }],
+  doctors: [{ id: 'd1', user_id: null, display_name: 'A Dupont', short_name: 'Dupont', email: null, role: 'utilisateur', is_external: false, fixed_days: false, start_date: '2020-01-01', end_date: null }],
+  assignments: [{ id: 'a1', date: '2026-11-03', post: 'J1', doctor_id: 'd1' }],
+}
+const fakeFetch = async (u) => ({ ok: true, json: async () => DATA[new URL(u).pathname.split('/').pop()] ?? [] })
+const opts = (root, extra = {}) => ({ url: 'http://x', key: 'k', root, fetchFn: fakeFetch, log: () => {}, sleep: noWait, build: async () => new Uint8Array([1, 2, 3]).buffer, ...extra })
+
+test('run : deuxième passage sans changement = seul le témoin est réécrit', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'sauv-'))
+  const first = await run(opts(root, { now: () => new Date('2026-12-14T02:17:00Z') }))
+  assert.ok(first.includes('donnees/json/doctors.json') && first.includes('mois-clotures/2026-11.csv') && first.includes('donnees/horaires.xlsx'))
+  const second = await run(opts(root, { now: () => new Date('2026-12-15T02:17:00Z') }))
+  assert.deepEqual(second, ['donnees/derniere-sauvegarde.txt'])
+  const temoin = await readFile(join(root, 'donnees/derniere-sauvegarde.txt'), 'utf8')
+  assert.match(temoin, /2026-12-15T02:17:00.000Z/)
+  assert.match(temoin, /doctors : 1 lignes/)
+})
+
+test('run : échec du classeur = données et témoin écrits, puis erreur', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'sauv-'))
+  await assert.rejects(run(opts(root, { build: async () => { throw new Error('exceljs HS') } })), /Classeur Excel : exceljs HS/)
+  assert.equal((await readdir(join(root, 'donnees/json'))).length, 13)
+  assert.match(await readFile(join(root, 'donnees/derniere-sauvegarde.txt'), 'utf8'), /ATTENTION/)
+  assert.ok((await readdir(join(root, 'mois-clotures'))).includes('2026-11.csv'))
+})
+
+test('run : échec de lecture = rien n’est écrit', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'sauv-'))
+  await assert.rejects(run(opts(root, { fetchFn: async () => ({ ok: false, status: 400, text: async () => 'x' }) })), /400/)
+  assert.deepEqual(await readdir(root), [])
 })

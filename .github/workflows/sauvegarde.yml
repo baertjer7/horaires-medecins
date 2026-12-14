@@ -15,6 +15,7 @@ concurrency:
 jobs:
   sauvegarde:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,6 +24,9 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Exporter les données
+        id: export
+        # Si seul le classeur Excel échoue, les données sont écrites : on les enregistre quand même, puis le job échoue.
+        continue-on-error: true
         run: node scripts/export.mjs
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -38,3 +42,8 @@ jobs:
           else
             echo "Aucun changement depuis la dernière sauvegarde."
           fi
+      - name: Échec de l'export
+        if: steps.export.outcome == 'failure'
+        run: |
+          echo "L'export a échoué (voir l'étape « Exporter les données »)."
+          exit 1

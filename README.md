@@ -12,6 +12,10 @@ Contenu :
 - `donnees/horaires.xlsx` : le classeur Excel complet (identique à « Tout exporter » dans l'application) ;
 - `mois-clotures/AAAA-MM.csv` : la grille de chaque mois clôturé (une ligne par date, colonnes J1, J2, J3, N1, N2).
 
+Le fichier `donnees/derniere-sauvegarde.txt` (date et nombre de lignes par table) est mis à jour à chaque
+sauvegarde réussie : il y a donc un commit par jour, ce qui empêche GitHub de désactiver le robot après
+60 jours sans activité. Pas de commit pendant plus d'un jour = la sauvegarde ne tourne plus.
+
 Si une sauvegarde échoue, GitHub envoie un e-mail au propriétaire du dépôt.
 
 ## Mise en place (une seule fois)

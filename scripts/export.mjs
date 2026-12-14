@@ -25,15 +25,34 @@ export const TABLES = [
   { name: 'notifications', order: ['id'] },
 ]
 
+const RETRIES = 2
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+
+/** Une page, avec 2 nouvelles tentatives (pause 1 s puis 3 s) sur erreur réseau ou 5xx ; une 4xx échoue tout de suite. */
+async function fetchPage(url, key, table, fetchFn, sleep) {
+  for (let essai = 0; ; essai++) {
+    let res
+    try {
+      res = await fetchFn(url, { headers: { apikey: key, Authorization: `Bearer ${key}` } })
+    } catch (e) {
+      if (essai >= RETRIES) throw new Error(`Table ${table} : réseau (${e.message})`)
+      await sleep(1000 * (2 * essai + 1))
+      continue
+    }
+    if (res.ok) return res.json()
+    const detail = `Table ${table} : HTTP ${res.status} ${(await res.text()).slice(0, 200)}`
+    if (res.status < 500 || essai >= RETRIES) throw new Error(detail)
+    await sleep(1000 * (2 * essai + 1))
+  }
+}
+
 /** Lit toutes les lignes d'une table par pages de 1000 (PostgREST plafonne chaque réponse). */
-export async function fetchAll(baseUrl, key, table, fetchFn = fetch) {
+export async function fetchAll(baseUrl, key, table, fetchFn = fetch, sleep = wait) {
   const order = (TABLES.find((t) => t.name === table)?.order ?? ['id']).join(',')
   const rows = []
   for (let offset = 0; ; offset += PAGE) {
     const url = `${baseUrl.replace(/\/+$/, '')}/rest/v1/${table}?select=*&order=${order}&limit=${PAGE}&offset=${offset}`
-    const res = await fetchFn(url, { headers: { apikey: key, Authorization: `Bearer ${key}` } })
-    if (!res.ok) throw new Error(`Table ${table} : HTTP ${res.status} ${(await res.text()).slice(0, 200)}`)
-    const page = await res.json()
+    const page = await fetchPage(url, key, table, fetchFn, sleep)
     rows.push(...page)
     if (page.length < PAGE) return rows
   }
@@ -83,36 +102,63 @@ async function writeIfChanged(path, content) {
   return true
 }
 
-export async function run({ url, key, root = '.', fetchFn = fetch, log = console.log } = {}) {
+/**
+ * Exporte tout. Les fichiers de données sont écrits d'abord ; si le classeur Excel échoue, le reste est
+ * quand même écrit (et le témoin de sauvegarde mis à jour) puis l'erreur est relancée à la fin.
+ * Renvoie la liste des fichiers réellement écrits.
+ */
+export async function run({
+  url, key, root = '.', fetchFn = fetch, log = console.log, sleep = wait,
+  build, now = () => new Date(),
+} = {}) {
   const data = {}
   for (const { name } of TABLES) {
-    data[name] = await fetchAll(url, key, name, fetchFn)
+    data[name] = await fetchAll(url, key, name, fetchFn, sleep)
     log(`${name} : ${data[name].length} lignes`)
+  }
+  const written = []
+  const put = async (rel, content) => {
+    if (await writeIfChanged(join(root, rel), content)) written.push(rel)
+    return written.includes(rel)
   }
   let jsonChanged = false
   for (const { name } of TABLES) {
-    const j = await writeIfChanged(join(root, 'donnees/json', `${name}.json`), JSON.stringify(data[name], null, 2) + '\n')
-    await writeIfChanged(join(root, 'donnees/csv', `${name}.csv`), toRows(name, data[name]))
+    const j = await put(`donnees/json/${name}.json`, JSON.stringify(data[name], null, 2) + '\n')
+    await put(`donnees/csv/${name}.csv`, toRows(name, data[name]))
     jsonChanged ||= j
+  }
+  for (const m of data.months.filter((x) => x.status === 'cloture')) {
+    const file = `${m.year}-${String(m.month).padStart(2, '0')}.csv`
+    await put(`mois-clotures/${file}`, monthGrid(m.year, m.month, data.assignments, data.doctors))
   }
 
   // Le classeur xlsx n'est pas reproductible octet pour octet : on ne le réécrit que si les données ont changé.
-  const xlsx = join(root, 'donnees/horaires.xlsx')
-  const hasXlsx = await readFile(xlsx).then(() => true, () => false)
+  let xlsxError = null
+  const hasXlsx = await readFile(join(root, 'donnees/horaires.xlsx')).then(() => true, () => false)
   if (jsonChanged || !hasXlsx) {
-    const { buildWorkbook } = await import('./exportWorkbook.mjs')
-    const buf = await buildWorkbook({
-      doctors: data.doctors, months: data.months, assignments: data.assignments,
-      leaveRequests: data.leave_requests, desiderata: data.desiderata,
-      exchangeRequests: data.exchange_requests, auditLog: data.audit_log,
-    })
-    await writeIfChanged(xlsx, Buffer.from(buf))
+    try {
+      const buildWorkbook = build ?? (await import('./exportWorkbook.mjs')).buildWorkbook
+      const buf = await buildWorkbook({
+        doctors: data.doctors, months: data.months, assignments: data.assignments,
+        leaveRequests: data.leave_requests, desiderata: data.desiderata,
+        exchangeRequests: data.exchange_requests, auditLog: data.audit_log,
+      })
+      await put('donnees/horaires.xlsx', Buffer.from(buf))
+    } catch (e) {
+      xlsxError = e
+    }
   }
 
-  for (const m of data.months.filter((x) => x.status === 'cloture')) {
-    const file = `${m.year}-${String(m.month).padStart(2, '0')}.csv`
-    await writeIfChanged(join(root, 'mois-clotures', file), monthGrid(m.year, m.month, data.assignments, data.doctors))
-  }
+  // Témoin : modifié à chaque réussite, donc un commit par jour (évite que GitHub désactive le workflow
+  // planifié après 60 jours sans activité, et rend visible une sauvegarde manquante).
+  const temoin = [
+    `Dernière sauvegarde (UTC) : ${now().toISOString()}`,
+    ...TABLES.map((t) => `${t.name} : ${data[t.name].length} lignes`),
+    ...(xlsxError ? [`ATTENTION : classeur Excel non généré (${xlsxError.message})`] : []),
+  ]
+  await put('donnees/derniere-sauvegarde.txt', temoin.join('\n') + '\n')
+  if (xlsxError) throw new Error(`Classeur Excel : ${xlsxError.message}`, { cause: xlsxError })
+  return written
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
