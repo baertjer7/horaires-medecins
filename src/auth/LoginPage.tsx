@@ -56,6 +56,9 @@ export default function LoginPage() {
         <button type="submit" disabled={busy} className={buttonClass}>
           Se connecter
         </button>
+        <p className="text-center text-sm text-[var(--color-text-muted)]">
+          Mot de passe oublié ? Demandez à un admin.
+        </p>
       </form>
     </main>
   )
