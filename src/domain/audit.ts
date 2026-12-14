@@ -5,6 +5,8 @@ export interface AuditEntry {
   id: number
   at: string
   actor: string | null
+  /** Médecin auteur (survit à la suppression du login). */
+  actorDoctorId: string | null
   tableName: string
   rowId: string | null
   action: 'INSERT' | 'UPDATE' | 'DELETE'
@@ -96,15 +98,17 @@ function fieldValue(field: string, v: unknown): string {
   return String(v)
 }
 
-/** « Dr A (admin 1) » : médecin auteur d’une ligne du journal, avec son rôle. */
+/** « Alpha (admin 1) » : auteur d'une ligne du journal, retrouvé par médecin puis, à défaut, par compte. */
 export function actorLabel(
-  actor: string | null,
+  entry: Pick<AuditEntry, 'actor' | 'actorDoctorId'>,
+  doctorsById: Map<string, Pick<Doctor, 'shortName' | 'role'>>,
   doctorsByUserId: Map<string, Pick<Doctor, 'shortName' | 'role'>>,
 ): string {
-  if (!actor) return 'Système'
-  const d = doctorsByUserId.get(actor)
-  if (!d) return 'Compte supprimé'
-  return `${d.shortName} (${ROLE_WORDS[d.role] ?? d.role})`
+  const d =
+    (entry.actorDoctorId ? doctorsById.get(entry.actorDoctorId) : undefined) ??
+    (entry.actor ? doctorsByUserId.get(entry.actor) : undefined)
+  if (d) return `${d.shortName} (${ROLE_WORDS[d.role] ?? d.role})`
+  return entry.actor || entry.actorDoctorId ? 'Compte supprimé' : 'Système'
 }
 
 function changedFields(before: Record<string, unknown>, after: Record<string, unknown>, labels: Record<string, string>) {

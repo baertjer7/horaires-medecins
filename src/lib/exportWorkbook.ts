@@ -57,6 +57,7 @@ export interface AuditExportRow {
   id: number
   at: string
   actor: string | null
+  actor_doctor_id: string | null
   table_name: string
   row_id: string | null
   action: AuditEntry['action']
@@ -167,13 +168,15 @@ export async function buildWorkbook(data: ExportData): Promise<ArrayBuffer> {
   addSheet(
     wb, 'Journal', ['Date', 'Auteur', 'Rôle', 'Table', 'Action', 'Description', 'Avant', 'Après'],
     data.auditLog.map((r) => {
-      const author = r.actor ? byUser.get(r.actor) : undefined
+      const author =
+        (r.actor_doctor_id ? data.doctors.find((d) => d.id === r.actor_doctor_id) : undefined) ??
+        (r.actor ? byUser.get(r.actor) : undefined)
       const entry: AuditEntry = {
-        id: r.id, at: r.at, actor: r.actor, tableName: r.table_name, rowId: r.row_id,
+        id: r.id, at: r.at, actor: r.actor, actorDoctorId: r.actor_doctor_id, tableName: r.table_name, rowId: r.row_id,
         action: r.action, before: r.before, after: r.after,
       }
       return [
-        stamp(r.at), author?.short_name ?? (r.actor ? 'compte supprimé' : 'système'),
+        stamp(r.at), author?.short_name ?? (r.actor || r.actor_doctor_id ? 'compte supprimé' : 'système'),
         author ? (ROLES[author.role] ?? author.role) : '',
         r.table_name, ACTIONS[r.action] ?? r.action, describeAudit(entry, { doctorsById }),
         r.before ? JSON.stringify(r.before) : '', r.after ? JSON.stringify(r.after) : '',

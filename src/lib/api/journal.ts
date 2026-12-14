@@ -8,6 +8,7 @@ interface AuditRow {
   id: number
   at: string
   actor: string | null
+  actor_doctor_id: string | null
   table_name: string
   row_id: string | null
   action: AuditEntry['action']
@@ -19,6 +20,7 @@ export const toAuditEntry = (r: AuditRow): AuditEntry => ({
   id: r.id,
   at: r.at,
   actor: r.actor,
+  actorDoctorId: r.actor_doctor_id,
   tableName: r.table_name,
   rowId: r.row_id,
   action: r.action,
@@ -33,7 +35,7 @@ export interface AuditQuery {
   to: IsoDate
   /** Lignes concernant ce médecin (son compte comme auteur, ou lui comme sujet). */
   doctorId?: string
-  /** Compte (auth) du médecin, pour retrouver ce qu'il a lui-même modifié. */
+  /** Compte (auth) du médecin, pour les lignes d'avant la colonne actor_doctor_id. */
   doctorUserId?: string | null
   table?: string
   /** Page à partir de 0. */
@@ -48,13 +50,13 @@ const dayAfter = (d: IsoDate) => {
 }
 
 /** Colonnes d'une ligne de journal où peut figurer un médecin « sujet ». */
-const SUBJECT_KEYS = ['doctor_id', 'requester_id', 'target_doctor_id', 'offerer_id']
+const SUBJECT_KEYS = ['doctor_id', 'requester_id', 'target_doctor_id', 'taker_id', 'offerer_id', 'decided_by']
 
 /** Journal, du plus récent au plus ancien, par pages de 50 (admins : RLS). */
 export async function listAudit(q: AuditQuery): Promise<AuditEntry[]> {
   let query = supabase
     .from('audit_log')
-    .select('id, at, actor, table_name, row_id, action, before, after')
+    .select('id, at, actor, actor_doctor_id, table_name, row_id, action, before, after')
     .gte('at', startOf(q.from))
     .lt('at', dayAfter(q.to))
     .order('at', { ascending: false })
@@ -63,6 +65,7 @@ export async function listAudit(q: AuditQuery): Promise<AuditEntry[]> {
   if (q.table) query = query.eq('table_name', q.table)
   if (q.doctorId) {
     const terms = [
+      `actor_doctor_id.eq.${q.doctorId}`,
       `row_id.eq.${q.doctorId}`,
       ...SUBJECT_KEYS.flatMap((k) => [`after->>${k}.eq.${q.doctorId}`, `before->>${k}.eq.${q.doctorId}`]),
     ]

@@ -18,7 +18,7 @@ const doc = (id: string, shortName: string, role: Doctor['role'] = 'utilisateur'
 })
 
 const change: AuditEntry = {
-  id: 2, at: '2027-03-12T14:05:00', actor: 'u-a', tableName: 'assignments', rowId: 'p1', action: 'UPDATE',
+  id: 2, at: '2027-03-12T14:05:00', actor: 'u-a', actorDoctorId: 'a', tableName: 'assignments', rowId: 'p1', action: 'UPDATE',
   before: { date: '2027-03-14', post: 'N1', doctor_id: 'b' },
   after: { date: '2027-03-14', post: 'N1', doctor_id: 'c' },
 }
@@ -37,6 +37,16 @@ describe('JournalPage', () => {
     expect(await screen.findByText('12/03 14:05 — Alpha (admin 1) — Poste 14/03 N1 : Bravo → Charlie')).toBeTruthy()
     const q = journalApi.listAudit.mock.calls[0][0]
     expect(q).toMatchObject({ from: '2027-03-01', to: '2027-03-31', page: 0 })
+  })
+
+  it('affiche le nom d’un auteur parti (login supprimé)', async () => {
+    doctorsApi.listDoctorsWithAccount.mockResolvedValue([
+      { ...doc('a', 'Alpha', 'admin1'), userId: null }, doc('b', 'Bravo'), doc('c', 'Charlie'),
+    ])
+    journalApi.listAudit.mockResolvedValue([{ ...change, actor: null }])
+    render(<JournalPage />)
+    expect(await screen.findByText('12/03 14:05 — Alpha (admin 1) — Poste 14/03 N1 : Bravo → Charlie')).toBeTruthy()
+    expect(journalApi.listAudit).toHaveBeenCalledTimes(1)
   })
 
   it('filtre par médecin et pagine', async () => {

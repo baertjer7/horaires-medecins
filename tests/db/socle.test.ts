@@ -178,3 +178,13 @@ test('un anonyme ne lit rien', async () => {
     asUser(null, (c) => c.query('select count(*) from doctors')),
   ).rejects.toThrow(/permission denied/)
 })
+
+test('le journal retient le médecin auteur, même après la suppression de son login', async () => {
+  const id = await insertPost('2027-01-15', 'J1', user.doctorId)
+  await asService((c) => c.query('update doctors set user_id = null where id = $1', [admin.doctorId]))
+  const log = await asService((c) =>
+    c.query(`select actor, actor_doctor_id from audit_log where table_name = 'assignments' and row_id = $1`, [id]),
+  )
+  expect(log.rows[0].actor_doctor_id).toBe(admin.doctorId)
+  expect(log.rows[0].actor).toBe(admin.userId)
+})

@@ -21,7 +21,7 @@ function monthRange(month: string): { from: string; to: string } {
 
 /** Gestion › Journal et export : modifications filtrables par mois, médecin et type, et export complet. */
 export default function JournalPage() {
-  const [doctors, setDoctors] = useState<DoctorWithAccount[]>([])
+  const [doctors, setDoctors] = useState<DoctorWithAccount[] | null>(null)
   const [month, setMonth] = useState(todayIso().slice(0, 7))
   const [doctorId, setDoctorId] = useState('')
   const [table, setTable] = useState('')
@@ -34,11 +34,12 @@ export default function JournalPage() {
   }, [])
 
   useEffect(() => {
+    if (!doctors) return
     let active = true
     setEntries(null)
     setError(false)
     const { from, to } = monthRange(month)
-    const selected = doctors.find((d) => d.id === doctorId)
+    const selected = doctors?.find((d) => d.id === doctorId)
     listAudit({ from, to, doctorId: doctorId || undefined, doctorUserId: selected?.userId, table: table || undefined, page })
       .then((list) => active && setEntries(list))
       .catch(() => active && setError(true))
@@ -47,9 +48,9 @@ export default function JournalPage() {
     }
   }, [month, doctorId, table, page, doctors])
 
-  const ctx = useMemo(() => ({ doctorsById: new Map(doctors.map((d) => [d.id, d])) }), [doctors])
+  const ctx = useMemo(() => ({ doctorsById: new Map((doctors ?? []).map((d) => [d.id, d])) }), [doctors])
   const byUser = useMemo(
-    () => new Map(doctors.filter((d) => d.userId).map((d) => [d.userId as string, d])),
+    () => new Map((doctors ?? []).filter((d) => d.userId).map((d) => [d.userId as string, d])),
     [doctors],
   )
 
@@ -75,7 +76,7 @@ export default function JournalPage() {
         />
         <select aria-label="Médecin" value={doctorId} onChange={change(setDoctorId)} className={fieldClass}>
           <option value="">Tous les médecins</option>
-          {doctors.map((d) => (
+          {(doctors ?? []).map((d) => (
             <option key={d.id} value={d.id}>
               {d.shortName}
             </option>
@@ -105,7 +106,7 @@ export default function JournalPage() {
         <ul className="divide-y divide-[var(--color-bg)] overflow-hidden rounded-[var(--radius-lg)] bg-[var(--color-surface)]">
           {entries.map((e) => (
             <li key={e.id} className="px-4 py-3 text-[15px]">
-              {auditTimestamp(e.at)} — {actorLabel(e.actor, byUser)} — {describeAudit(e, ctx)}
+              {auditTimestamp(e.at)} — {actorLabel(e, ctx.doctorsById, byUser)} — {describeAudit(e, ctx)}
             </li>
           ))}
         </ul>

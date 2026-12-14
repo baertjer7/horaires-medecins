@@ -35,7 +35,7 @@ export async function fetchExportData(): Promise<ExportData> {
       ['created_at', 'id'],
     ),
     fetchAll<ExportData['auditLog'][number]>(
-      'audit_log', 'id, at, actor, table_name, row_id, action, before, after', ['id'],
+      'audit_log', 'id, at, actor, actor_doctor_id, table_name, row_id, action, before, after', ['id'],
     ),
   ])
   return { doctors, months, assignments, leaveRequests, desiderata, exchangeRequests, auditLog }

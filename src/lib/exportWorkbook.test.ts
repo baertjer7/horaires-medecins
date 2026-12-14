@@ -25,7 +25,7 @@ const data: ExportData = {
     created_at: '2027-03-01T10:00:00Z', concluded_at: '2027-03-02T10:00:00Z',
   }],
   auditLog: [{
-    id: 1, at: '2027-03-12T14:05:00Z', actor: 'u-a', table_name: 'assignments', row_id: 'p1', action: 'UPDATE',
+    id: 1, at: '2027-03-12T14:05:00Z', actor: null, actor_doctor_id: 'a', table_name: 'assignments', row_id: 'p1', action: 'UPDATE',
     before: { date: '2027-03-14', post: 'N1', doctor_id: 'b' }, after: { date: '2027-03-14', post: 'N1', doctor_id: 'c' },
   }],
 }
