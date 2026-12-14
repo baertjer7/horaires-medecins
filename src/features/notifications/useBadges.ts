@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthProvider'
+import { ALERTS_CHANGED_EVENT, loadActiveAlerts } from '../admin/activeAlerts'
 import { listNotifications, markRead } from '../../lib/api/notifications'
 import type { Notification } from '../../lib/api/notifications'
 
@@ -38,9 +39,10 @@ function tabOfPath(pathname: string): NotificationTab | null {
  * siennes comme lues. Rafraîchi toutes les 60 s et au retour au premier plan.
  */
 export function useBadges(): BadgeCounts {
-  const { doctor } = useAuth()
+  const { doctor, isAdmin } = useAuth()
   const { pathname } = useLocation()
   const [unread, setUnread] = useState<Notification[]>([])
+  const [alertCount, setAlertCount] = useState(0)
   const doctorId = doctor?.id ?? null
 
   const refresh = useCallback(async () => {
@@ -50,11 +52,18 @@ export function useBadges(): BadgeCounts {
     } catch {
       // Pastilles indicatives : on garde les dernières valeurs connues.
     }
-  }, [doctorId])
+    if (!isAdmin) return
+    try {
+      setAlertCount((await loadActiveAlerts()).length)
+    } catch {
+      // Idem.
+    }
+  }, [doctorId, isAdmin])
 
   useEffect(() => {
     if (!doctorId) {
       setUnread([])
+      setAlertCount(0)
       return
     }
     void refresh()
@@ -64,10 +73,12 @@ export function useBadges(): BadgeCounts {
       if (document.visibilityState === 'visible') void refresh()
     }
     window.addEventListener('focus', onFocus)
+    window.addEventListener(ALERTS_CHANGED_EVENT, onFocus)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       clearInterval(timer)
       window.removeEventListener('focus', onFocus)
+      window.removeEventListener(ALERTS_CHANGED_EVENT, onFocus)
       document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [doctorId, refresh])
@@ -83,6 +94,6 @@ export function useBadges(): BadgeCounts {
   }, [openTab, unread])
 
   const count = (tab: NotificationTab) => unread.filter((n) => tabOfKind(n.kind) === tab).length
-  // Gestion : alertes à traiter (Task 18) ; 0 en attendant.
-  return { echanges: count('echanges'), conges: count('conges'), gestion: 0 }
+  // Gestion : alertes non retirées de la fenêtre des Alertes (admins seulement).
+  return { echanges: count('echanges'), conges: count('conges'), gestion: isAdmin ? alertCount : 0 }
 }

@@ -38,6 +38,7 @@ vi.mock('../../lib/api/leave', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/api/leave')>()),
   ...leaveApi,
 }))
+vi.mock('../../lib/api/alerts', () => ({ listDismissedSignatures: vi.fn(async () => new Set<string>()) }))
 vi.mock('../../lib/api/doctors', () => doctorsApi)
 vi.mock('../../lib/api/planning', () => planningApi)
 vi.mock('../../lib/api/months', () => monthsApi)

@@ -24,6 +24,8 @@ const leaveApi = vi.hoisted(() => ({
   getMyDesiderata: vi.fn(async () => []),
 }))
 vi.mock('../../lib/api/leave', () => leaveApi)
+const alertsApi = vi.hoisted(() => ({ listDismissedSignatures: vi.fn(async () => new Set<string>()) }))
+vi.mock('../../lib/api/alerts', () => alertsApi)
 vi.mock('../../lib/api/settings', () => settingsApi)
 vi.mock('../../lib/api/doctors', () => doctorsApi)
 vi.mock('../../lib/api/exchanges', () => exchangesApi)

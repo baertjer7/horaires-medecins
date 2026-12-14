@@ -3,6 +3,7 @@ import ChangePasswordPage from './auth/ChangePasswordPage'
 import LoginPage from './auth/LoginPage'
 import { RequireAuth, RequireRole } from './auth/RequireRole'
 import { AppLayout } from './components/Layout'
+import AlertsPage from './features/admin/AlertsPage'
 import DoctorsPage from './features/admin/DoctorsPage'
 import ExchangesPage from './features/exchanges/ExchangesPage'
 import CampaignsPage from './features/leave/CampaignsPage'
@@ -30,7 +31,6 @@ function LeaveAdminPage() {
 
 const adminPages: [string, string][] = [
   ['statistiques', 'Statistiques'],
-  ['alertes', 'Alertes'],
   ['reglages', 'Réglages'],
   ['journal', 'Journal et export'],
 ]
@@ -51,6 +51,7 @@ export default function AppRoutes() {
             {adminPages.map(([path, title]) => (
               <Route key={path} path={`/gestion/${path}`} element={<Placeholder title={title} />} />
             ))}
+            <Route path="/gestion/alertes" element={<AlertsPage />} />
             <Route path="/gestion/medecins" element={<DoctorsPage />} />
             <Route path="/gestion/conges" element={<LeaveAdminPage />} />
           </Route>

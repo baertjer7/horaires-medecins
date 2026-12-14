@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { detectAlerts } from '../../domain/alerts'
+import { detectAlerts, withoutDismissed } from '../../domain/alerts'
 import { datesOfMonth, weekday } from '../../domain/calendar'
 import type { Period } from '../../domain/stats'
 import { rankCandidates, upcomingHolidays } from '../../domain/suggest'
@@ -23,6 +23,8 @@ export interface FillModeProps {
   highlighted: Set<string>
   leaves?: LeaveRequest[]
   desiderata?: Desideratum[]
+  /** Signatures des alertes retirées par un admin (masquées de la grille). */
+  dismissedAlerts?: Set<string>
   onAssignmentsChange(update: (prev: Assignment[]) => Assignment[]): void
   onStatusChange(info: MonthInfo): void
 }
@@ -33,6 +35,8 @@ interface YearData {
 }
 
 const yearRange = (y: number): [IsoDate, IsoDate] => [`${y}-01-01`, `${y}-12-31`]
+
+const NO_DISMISSED = new Set<string>()
 
 const isActiveOn = (d: Doctor, date: IsoDate) => d.startDate <= date && (d.endDate === null || d.endDate >= date)
 
@@ -66,6 +70,7 @@ export default function FillMode({
   highlighted,
   leaves = [],
   desiderata = [],
+  dismissedAlerts = NO_DISMISSED,
   onAssignmentsChange,
   onStatusChange,
 }: FillModeProps) {
@@ -117,8 +122,8 @@ export default function FillMode({
   const validatedLeaves = useMemo(() => leaves.filter((l) => l.status === 'valide'), [leaves])
 
   const alerts = useMemo(
-    () => detectAlerts({ assignments, validatedLeaves, desiderata }),
-    [assignments, validatedLeaves, desiderata],
+    () => withoutDismissed(detectAlerts({ assignments, validatedLeaves, desiderata }), dismissedAlerts),
+    [assignments, validatedLeaves, desiderata, dismissedAlerts],
   )
 
   const doctorsById = useMemo(() => new Map(doctors.map((d) => [d.id, d])), [doctors])

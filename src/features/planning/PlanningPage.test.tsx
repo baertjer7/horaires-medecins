@@ -21,6 +21,8 @@ const leaveApi = vi.hoisted(() => ({
   getMyDesiderata: vi.fn(async () => []),
 }))
 vi.mock('../../lib/api/leave', () => leaveApi)
+const alertsApi = vi.hoisted(() => ({ listDismissedSignatures: vi.fn(async () => new Set<string>()) }))
+vi.mock('../../lib/api/alerts', () => alertsApi)
 vi.mock('../../lib/api/settings', () => settingsApi)
 vi.mock('../../lib/api/doctors', () => doctorsApi)
 vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => auth.value }))
@@ -50,9 +52,9 @@ const assignments: Assignment[] = [
   a('2027-01-06', 'N2', 'd0'),
 ]
 
-function renderPage() {
+function renderPage(url = '/planning') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[url]}>
       <PlanningPage />
     </MemoryRouter>,
   )
@@ -80,6 +82,24 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('PlanningPage', () => {
+  it('masque les alertes retirées et ouvre le mois demandé par ?mois=', async () => {
+    const double = [
+      { id: 'p1', date: '2027-03-02', post: 'J1', doctorId: 'd0' },
+      { id: 'p2', date: '2027-03-02', post: 'J2', doctorId: 'd0' },
+    ] as Assignment[]
+    planningApi.getAssignments.mockResolvedValue(double)
+    const { unmount } = renderPage('/planning?mois=2027-03')
+    expect(await screen.findByRole('heading', { name: 'Mars 2027' })).toBeInTheDocument()
+    expect(await screen.findAllByLabelText('Alerte à contrôler')).toHaveLength(2)
+    unmount()
+
+    alertsApi.listDismissedSignatures.mockResolvedValue(new Set(['double_jour|d0|2027-03-02|p1,p2']))
+    renderPage('/planning?mois=2027-03')
+    expect(await screen.findByRole('heading', { name: 'Mars 2027' })).toBeInTheDocument()
+    await screen.findByRole('button', { name: 'Poste 2 jour : Martin' })
+    expect(screen.queryByLabelText('Alerte à contrôler')).toBeNull()
+  })
+
   it('une ligne par jour, 3 colonnes, sous-cases jour/nuit, noms de famille', async () => {
     renderPage()
     expect(await screen.findByRole('heading', { name: 'Janvier 2027' })).toBeInTheDocument()

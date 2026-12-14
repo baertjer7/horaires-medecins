@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import type { CSSProperties, TouchEvent } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
-import { detectAlerts } from '../../domain/alerts'
+import { detectAlerts, withoutDismissed } from '../../domain/alerts'
 import { addDays, datesOfMonth } from '../../domain/calendar'
 import { colorVar, todayIso } from '../../domain/doctors'
 import { DEFAULT_SETTINGS } from '../../domain/types'
@@ -9,6 +10,7 @@ import type { Assignment, Desideratum, Doctor, LeaveRequest, Settings } from '..
 import NewRequestDialog from '../exchanges/NewRequestDialog'
 import { postLabel } from '../exchanges/postLabel'
 import FillMode from '../fill/FillMode'
+import { listDismissedSignatures } from '../../lib/api/alerts'
 import { listDoctors } from '../../lib/api/doctors'
 import { getAllDesiderata, getMyDesiderata, getValidatedLeaves } from '../../lib/api/leave'
 import { getMonth } from '../../lib/api/months'
@@ -35,9 +37,15 @@ interface MonthData {
   leaves: LeaveRequest[]
   /** Desiderata : tous pour un admin, les siens pour un utilisateur. */
   desiderata: Desideratum[]
+  /** Signatures des alertes retirées par un admin. */
+  dismissed: Set<string>
 }
 
-const EMPTY_MONTH_EXTRAS = { leaves: [] as LeaveRequest[], desiderata: [] as Desideratum[] }
+const EMPTY_MONTH_EXTRAS = {
+  leaves: [] as LeaveRequest[],
+  desiderata: [] as Desideratum[],
+  dismissed: new Set<string>(),
+}
 
 const keyOf = ({ year, month }: YearMonth) => `${year}-${month}`
 
@@ -49,6 +57,12 @@ function shift({ year, month }: YearMonth, delta: number): YearMonth {
 function currentMonth(): YearMonth {
   const t = todayIso()
   return { year: Number(t.slice(0, 4)), month: Number(t.slice(5, 7)) }
+}
+
+/** Mois demandé par `?mois=AAAA-MM` (lien des alertes), sinon le mois en cours. */
+function monthFromParam(param: string | null): YearMonth {
+  const m = param?.match(/^(\d{4})-(0[1-9]|1[0-2])$/)
+  return m ? { year: Number(m[1]), month: Number(m[2]) } : currentMonth()
 }
 
 function statusLabel(info: MonthInfo): string {
@@ -121,7 +135,9 @@ function HighlightBar({
 
 export default function PlanningPage() {
   const { doctor: me, isAdmin } = useAuth()
-  const [ym, setYm] = useState<YearMonth>(currentMonth)
+  const [searchParams] = useSearchParams()
+  const monthParam = searchParams.get('mois')
+  const [ym, setYm] = useState<YearMonth>(() => monthFromParam(monthParam))
   const [doctors, setDoctors] = useState<Doctor[]>([])
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [data, setData] = useState<MonthData | null>(null)
@@ -139,6 +155,11 @@ export default function PlanningPage() {
   useEffect(() => {
     if (myId) setHighlighted((prev) => (prev.has(myId) ? prev : new Set(prev).add(myId)))
   }, [myId])
+
+  // Un lien vers un autre mois (alertes) change le mois affiché.
+  useEffect(() => {
+    if (monthParam) setYm(monthFromParam(monthParam))
+  }, [monthParam])
 
   useEffect(() => {
     let active = true
@@ -170,14 +191,15 @@ export default function PlanningPage() {
       const from = addDays(dates[0], -1)
       const to = addDays(dates[dates.length - 1], 1)
       // Congés et desiderata enrichissent la grille : indisponibles, la grille s'affiche sans eux.
-      const [assignments, leaves, desiderata] = await Promise.all([
+      const [assignments, leaves, desiderata, dismissed] = await Promise.all([
         getAssignments(from, to),
         getValidatedLeaves(from, to).catch(() => EMPTY_MONTH_EXTRAS.leaves),
         (isAdmin ? getAllDesiderata(from, to) : getMyDesiderata(from, to)).catch(
           () => EMPTY_MONTH_EXTRAS.desiderata,
         ),
+        listDismissedSignatures(from, to).catch(() => EMPTY_MONTH_EXTRAS.dismissed),
       ])
-      if (active) setData({ key, info, assignments, leaves, desiderata })
+      if (active) setData({ key, info, assignments, leaves, desiderata, dismissed })
     })().catch(() => active && setError('Impossible de charger le planning. Réessayez.'))
     return () => {
       active = false
@@ -188,10 +210,14 @@ export default function PlanningPage() {
   const assignments = current?.assignments ?? null
   const leaves = current?.leaves ?? EMPTY_MONTH_EXTRAS.leaves
   const desiderata = current?.desiderata ?? EMPTY_MONTH_EXTRAS.desiderata
+  const dismissed = current?.dismissed ?? EMPTY_MONTH_EXTRAS.dismissed
 
   const alerts = useMemo(
-    () => (assignments ? detectAlerts({ assignments, validatedLeaves: leaves, desiderata }) : []),
-    [assignments, leaves, desiderata],
+    () =>
+      assignments
+        ? withoutDismissed(detectAlerts({ assignments, validatedLeaves: leaves, desiderata }), dismissed)
+        : [],
+    [assignments, leaves, desiderata, dismissed],
   )
 
   const highlightedDoctors = doctors.filter((d) => highlighted.has(d.id))
@@ -321,6 +347,7 @@ export default function PlanningPage() {
             highlighted={highlighted}
             leaves={leaves}
             desiderata={desiderata}
+            dismissedAlerts={dismissed}
             onAssignmentsChange={updateAssignments}
             onStatusChange={updateInfo}
           />
