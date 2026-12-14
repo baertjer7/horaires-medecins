@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
+import { buttonClass, fieldClass } from '../components/ui'
 import { supabase } from '../lib/supabase'
 import { useAuth } from './AuthProvider'
-import { buttonClass, fieldClass } from './LoginPage'
 
 const MIN_LENGTH = 8
 

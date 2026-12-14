@@ -3,6 +3,7 @@ import ChangePasswordPage from './auth/ChangePasswordPage'
 import LoginPage from './auth/LoginPage'
 import { RequireAuth, RequireRole } from './auth/RequireRole'
 import Layout from './components/Layout'
+import DoctorsPage from './features/admin/DoctorsPage'
 
 // Pages provisoires : remplacées par les vraies pages dans les tâches suivantes.
 function Placeholder({ title }: { title: string }) {
@@ -13,7 +14,6 @@ const adminPages: [string, string][] = [
   ['statistiques', 'Statistiques'],
   ['conges', 'Congés et campagnes'],
   ['alertes', 'Alertes'],
-  ['medecins', 'Médecins'],
   ['reglages', 'Réglages'],
   ['journal', 'Journal et export'],
 ]
@@ -34,6 +34,7 @@ export default function AppRoutes() {
             {adminPages.map(([path, title]) => (
               <Route key={path} path={`/gestion/${path}`} element={<Placeholder title={title} />} />
             ))}
+            <Route path="/gestion/medecins" element={<DoctorsPage />} />
           </Route>
         </Route>
       </Route>

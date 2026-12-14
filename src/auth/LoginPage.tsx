@@ -1,12 +1,8 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
+import { buttonClass, fieldClass } from '../components/ui'
 import { useAuth } from './AuthProvider'
-
-export const fieldClass =
-  'w-full rounded-[var(--radius-md)] bg-[var(--color-surface)] px-4 py-3 outline-none focus:ring-2 focus:ring-[var(--color-accent)]'
-export const buttonClass =
-  'w-full rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 py-3 font-medium text-white disabled:opacity-50'
 
 export default function LoginPage() {
   const { doctor, loading, mustChangePassword, signIn } = useAuth()

@@ -1,3 +1,4 @@
+import { NAME_TAKEN } from '../../domain/doctors'
 import type { Doctor } from '../../domain/types'
 import { supabase } from '../supabase'
 
@@ -14,6 +15,8 @@ interface DoctorRow {
   start_date: string
   end_date: string | null
   must_change_password?: boolean
+  email?: string | null
+  user_id?: string | null
 }
 
 const COLUMNS = 'id, display_name, short_name, color, role, is_external, fixed_days, start_date, end_date'
@@ -51,4 +54,97 @@ export async function listDoctors(): Promise<Doctor[]> {
   const { data, error } = await supabase.from('doctors').select(COLUMNS).order('short_name')
   if (error) throw error
   return (data as DoctorRow[]).map(toDoctor)
+}
+
+// ─────────────────────────────────────────────────────────────── Gestion (admins)
+
+export type AdminDoctor = Doctor & { email: string | null; hasLogin: boolean }
+
+export const ADMIN_ONLY = 'Accès réservé aux admins'
+const GENERIC_ERROR = 'Opération impossible pour le moment. Réessayez.'
+
+export async function listDoctorsForAdmin(): Promise<AdminDoctor[]> {
+  const { data, error } = await supabase
+    .from('doctors')
+    .select(`${COLUMNS}, email, user_id`)
+    .order('short_name')
+  if (error) throw error
+  return (data as DoctorRow[]).map((r) => ({
+    ...toDoctor(r),
+    email: r.email ?? null,
+    hasLogin: r.user_id != null,
+  }))
+}
+
+interface NewDoctorBase {
+  displayName: string
+  shortName: string
+  color: string
+  startDate: string
+}
+
+export interface NewDoctor extends NewDoctorBase {
+  email: string
+  role: Doctor['role']
+  tempPassword: string
+}
+
+/** Appelle l'Edge Function admin-users ; ses erreurs deviennent des messages en français. */
+async function invokeAdminUsers<T>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('admin-users', { body })
+  if (!error) return data as T
+  const response = (error as { context?: unknown }).context
+  let message = GENERIC_ERROR
+  if (response instanceof Response) {
+    if (response.status === 403) message = ADMIN_ONLY
+    else {
+      const payload = (await response.json().catch(() => null)) as { error?: unknown } | null
+      if (typeof payload?.error === 'string') message = payload.error
+    }
+  }
+  throw new Error(message)
+}
+
+/** Crée le login et la fiche ; renvoie l'id du médecin. */
+export async function createDoctor(d: NewDoctor): Promise<string> {
+  const r = await invokeAdminUsers<{ doctorId: string }>({ action: 'create', ...d })
+  return r.doctorId
+}
+
+/** Médecin extérieur : fiche sans login. */
+export async function createExternal(d: NewDoctorBase): Promise<string> {
+  const r = await invokeAdminUsers<{ doctorId: string }>({ action: 'create_external', ...d })
+  return r.doctorId
+}
+
+/** Supprime le login et fixe la date de départ ; la fiche et l'historique restent. */
+export async function removeLogin(doctorId: string, endDate: string): Promise<void> {
+  await invokeAdminUsers({ action: 'remove_login', doctorId, endDate })
+}
+
+export async function resetPassword(doctorId: string, tempPassword: string): Promise<void> {
+  await invokeAdminUsers({ action: 'reset_password', doctorId, tempPassword })
+}
+
+export interface DoctorUpdate {
+  displayName: string
+  shortName: string
+  color: string
+  role: Doctor['role']
+  fixedDays: boolean
+}
+
+/** Mise à jour directe (RLS : admins seulement). */
+export async function updateDoctor(id: string, u: DoctorUpdate): Promise<void> {
+  const { error } = await supabase
+    .from('doctors')
+    .update({
+      display_name: u.displayName,
+      short_name: u.shortName.trim(),
+      color: u.color,
+      role: u.role,
+      fixed_days: u.fixedDays,
+    })
+    .eq('id', id)
+  if (error) throw new Error(error.code === '23505' ? NAME_TAKEN : GENERIC_ERROR)
 }

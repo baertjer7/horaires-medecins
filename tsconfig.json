@@ -14,5 +14,6 @@
     "noEmit": true,
     "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"]
   },
-  "include": ["src", "tests", "vite.config.ts"]
+  "include": ["src", "tests", "supabase/functions", "vite.config.ts"],
+  "exclude": ["supabase/functions/**/index.ts"]
 }
