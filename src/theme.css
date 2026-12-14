@@ -27,6 +27,23 @@
   --nav-height: 56px;
   --sidebar-width: 220px;
 
+  /* Grille du planning. */
+  --grid-date-width: 38px;
+  --grid-row-height: 38px;
+  --grid-row-height-dense: 30px;
+  --grid-name-size: 13px;
+  --grid-name-size-dense: 12px;
+  --grid-name-min: 9px; /* taille minimale du nom réduit automatiquement */
+  --color-cell: rgba(120, 120, 128, 0.08);
+  --color-cell-night: rgba(120, 120, 128, 0.15);
+  --color-row-weekend: rgba(120, 120, 128, 0.07);
+  --color-row-holiday: rgba(255, 149, 0, 0.09);
+  --color-holiday-text: #c26a00;
+  --color-alert: #ff9500;
+  --highlight-strength: 42%; /* part de la couleur du médecin dans une case colorée */
+  --blur-bar: saturate(180%) blur(20px);
+  --color-bar: rgba(255, 255, 255, 0.78);
+
   /* Palette de 16 teintes pour les médecins. */
   --doctor-1: #e57373;
   --doctor-2: #f06292;
@@ -55,5 +72,13 @@
     --color-accent: #7ea6e0;
     --color-separator: rgba(255, 255, 255, 0.12);
     --shadow-soft: 0 1px 3px rgba(0, 0, 0, 0.5);
+    --color-cell: rgba(120, 120, 128, 0.2);
+    --color-cell-night: rgba(120, 120, 128, 0.3);
+    --color-row-weekend: rgba(120, 120, 128, 0.12);
+    --color-row-holiday: rgba(255, 159, 10, 0.1);
+    --color-holiday-text: #ffb340;
+    --color-alert: #ff9f0a;
+    --highlight-strength: 48%;
+    --color-bar: rgba(28, 28, 30, 0.78);
   }
 }

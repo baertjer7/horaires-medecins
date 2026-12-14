@@ -1,0 +1,256 @@
+import { useLayoutEffect, useMemo, useRef } from 'react'
+import type { CSSProperties } from 'react'
+import type { Alert } from '../../domain/alerts'
+import { belgianHolidays, datesOfMonth, weekday } from '../../domain/calendar'
+import { colorVar, todayIso } from '../../domain/doctors'
+import { DEFAULT_SETTINGS } from '../../domain/types'
+import type { Assignment, Doctor, IsoDate, LeaveRequest, PostCode, Settings } from '../../domain/types'
+
+export type EmptyPost = { date: IsoDate; post: PostCode }
+
+export interface MonthGridProps {
+  year: number
+  month: number
+  assignments: Assignment[]
+  doctors: Doctor[]
+  /** Congés à afficher (seuls les validés sont montrés). */
+  leaves?: LeaveRequest[]
+  alerts?: Alert[]
+  /** Médecins dont les cases sont colorées. */
+  highlighted?: Set<string>
+  onPostClick?(a: Assignment | EmptyPost): void
+  /** Lignes plus basses (grille de remplissage, grand écran). */
+  dense?: boolean
+  holidayOverrides?: Settings['holidayOverrides']
+}
+
+export const MONTH_NAMES = [
+  'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+  'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
+]
+const WEEKDAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
+const WEEKDAYS_SHORT = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim']
+
+const POST_LABELS: Record<PostCode, string> = {
+  J1: 'Poste 1 jour',
+  N1: 'Poste 1 nuit',
+  J2: 'Poste 2 jour',
+  N2: 'Poste 2 nuit',
+  J3: '9 h',
+}
+
+/** Les 3 colonnes de la grille et leurs sous-cases. */
+const COLUMNS: { title: string; subtitle: string; posts: PostCode[] }[] = [
+  { title: 'Poste 1', subtitle: 'jour · nuit', posts: ['J1', 'N1'] },
+  { title: 'Poste 2', subtitle: 'jour · nuit', posts: ['J2', 'N2'] },
+  { title: '9 h', subtitle: 'jour', posts: ['J3'] },
+]
+
+const GRID_COLUMNS = 'grid grid-cols-[var(--grid-date-width)_minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)] gap-1'
+
+type RowKind = 'semaine' | 'weekend' | 'ferie'
+
+const ROW_BACKGROUND: Record<RowKind, string> = {
+  semaine: '',
+  weekend: 'bg-[var(--color-row-weekend)]',
+  ferie: 'bg-[var(--color-row-holiday)]',
+}
+
+/**
+ * Réduit la police d'un nom jusqu'à ce qu'il tienne dans sa case (minimum `--grid-name-min`).
+ * En dessous, l'ellipse CSS prend le relais.
+ */
+function useFitText<T extends HTMLElement>(text: string) {
+  const ref = useRef<T>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || !text) return
+    const fit = () => {
+      el.style.fontSize = ''
+      const style = getComputedStyle(el)
+      const min = parseFloat(style.getPropertyValue('--grid-name-min')) || 9
+      let size = parseFloat(style.fontSize)
+      while (el.scrollWidth > el.clientWidth && size > min) {
+        size = Math.max(min, size - 0.5)
+        el.style.fontSize = `${size}px`
+      }
+    }
+    fit()
+    const box = el.parentElement
+    if (typeof ResizeObserver === 'undefined' || !box) return
+    const observer = new ResizeObserver(fit)
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [text])
+  return ref
+}
+
+function FittedName({ name }: { name: string }) {
+  const ref = useFitText<HTMLSpanElement>(name)
+  return (
+    <span ref={ref} className="block w-full overflow-hidden text-ellipsis whitespace-nowrap px-px text-center tracking-[-0.01em]">
+      {name}
+    </span>
+  )
+}
+
+interface PostButtonProps {
+  date: IsoDate
+  post: PostCode
+  assignment?: Assignment
+  doctor?: Doctor
+  highlighted: boolean
+  alert: boolean
+  dense: boolean
+  onPostClick?(a: Assignment | EmptyPost): void
+}
+
+function PostButton({ date, post, assignment, doctor, highlighted, alert, dense, onPostClick }: PostButtonProps) {
+  const name = assignment?.doctorId ? (doctor?.shortName ?? '?') : ''
+  const style = highlighted && doctor ? ({ '--cell-color': colorVar(doctor.color) } as CSSProperties) : undefined
+  const night = post.startsWith('N')
+  return (
+    <button
+      type="button"
+      aria-label={`${POST_LABELS[post]} : ${name || 'vide'}`}
+      data-highlighted={highlighted ? 'true' : 'false'}
+      style={style}
+      onClick={() => onPostClick?.(assignment ?? { date, post })}
+      className={`planning-post relative flex min-w-0 items-center justify-center transition-colors duration-200 active:opacity-70 ${
+        dense
+          ? 'h-[var(--grid-row-height-dense)] text-[length:var(--grid-name-size-dense)]'
+          : 'h-[var(--grid-row-height)] text-[length:var(--grid-name-size)]'
+      } ${night ? 'bg-[var(--color-cell-night)]' : 'bg-[var(--color-cell)]'}`}
+    >
+      {name && <FittedName name={name} />}
+      {alert && (
+        <span
+          role="img"
+          aria-label="Alerte à contrôler"
+          className="absolute right-[3px] top-[3px] flex h-3 w-3 items-center justify-center rounded-full bg-[var(--color-alert)] text-[8px] font-bold leading-none text-white"
+        >
+          !
+        </span>
+      )}
+    </button>
+  )
+}
+
+export default function MonthGrid({
+  year,
+  month,
+  assignments,
+  doctors,
+  leaves = [],
+  alerts = [],
+  highlighted = new Set<string>(),
+  onPostClick,
+  dense = false,
+  holidayOverrides = DEFAULT_SETTINGS.holidayOverrides,
+}: MonthGridProps) {
+  const dates = useMemo(() => datesOfMonth(year, month), [year, month])
+  const holidays = useMemo(() => belgianHolidays(year, holidayOverrides), [year, holidayOverrides])
+  const doctorsById = useMemo(() => new Map(doctors.map((d) => [d.id, d])), [doctors])
+  const byDatePost = useMemo(
+    () => new Map(assignments.map((a) => [`${a.date}|${a.post}`, a])),
+    [assignments],
+  )
+  const alerted = useMemo(() => new Set(alerts.flatMap((a) => a.assignmentIds)), [alerts])
+  const validLeaves = useMemo(() => leaves.filter((l) => l.status === 'valide'), [leaves])
+  const today = todayIso()
+
+  return (
+    <div role="table" aria-label={`Planning de ${MONTH_NAMES[month - 1]} ${year}`} className="px-2 sm:px-4">
+      <div
+        role="row"
+        className={`${GRID_COLUMNS} sticky top-0 z-10 -mx-2 bg-[var(--color-bar)] px-2 py-2 [backdrop-filter:var(--blur-bar)] sm:-mx-4 sm:px-4`}
+      >
+        <span role="columnheader">
+          <span className="sr-only">Date</span>
+        </span>
+        {COLUMNS.map((c) => (
+          <span key={c.title} role="columnheader" className="flex flex-col items-center leading-tight">
+            <span className="text-[13px] font-semibold">{c.title}</span>
+            <span className="text-[10px] text-[var(--color-text-muted)]">{c.subtitle}</span>
+          </span>
+        ))}
+      </div>
+      <div role="rowgroup" className="flex flex-col gap-1 pb-2">
+        {dates.map((date) => {
+          const wd = weekday(date)
+          const holiday = holidays.get(date)
+          const kind: RowKind = holiday ? 'ferie' : wd >= 6 ? 'weekend' : 'semaine'
+          const day = Number(date.slice(8))
+          const isToday = date === today
+          const onLeave = validLeaves
+            .filter((l) => l.startDate <= date && date <= l.endDate)
+            .map((l) => doctorsById.get(l.doctorId)?.shortName ?? '?')
+          return (
+            <div
+              key={date}
+              role="row"
+              aria-label={`${WEEKDAYS[wd - 1]} ${day} ${MONTH_NAMES[month - 1]}`}
+              aria-current={isToday ? 'date' : undefined}
+              data-kind={kind}
+              className={`${GRID_COLUMNS} -mx-1 rounded-[var(--radius-md)] px-1 py-0.5 ${ROW_BACKGROUND[kind]}`}
+            >
+              <span
+                role="rowheader"
+                title={holiday}
+                className="flex flex-col items-center justify-center leading-none"
+              >
+                <span
+                  className={`text-[10px] uppercase tracking-wide ${
+                    holiday ? 'text-[var(--color-holiday-text)]' : 'text-[var(--color-text-muted)]'
+                  }`}
+                >
+                  {WEEKDAYS_SHORT[wd - 1]}
+                </span>
+                <span
+                  className={`mt-0.5 flex h-6 w-6 items-center justify-center rounded-full text-[15px] tabular-nums ${
+                    isToday ? 'bg-[var(--color-accent)] font-semibold text-white' : ''
+                  }`}
+                >
+                  {day}
+                </span>
+              </span>
+              {COLUMNS.map((c) => (
+                <div
+                  key={c.title}
+                  role="cell"
+                  className={`grid min-w-0 gap-px overflow-hidden rounded-[var(--radius-sm)] ${
+                    c.posts.length === 2 ? 'grid-cols-2' : 'grid-cols-1'
+                  }`}
+                >
+                  {c.posts.map((post) => {
+                    const assignment = byDatePost.get(`${date}|${post}`)
+                    const doctorId = assignment?.doctorId ?? null
+                    return (
+                      <PostButton
+                        key={post}
+                        date={date}
+                        post={post}
+                        assignment={assignment}
+                        doctor={doctorId ? doctorsById.get(doctorId) : undefined}
+                        highlighted={doctorId !== null && highlighted.has(doctorId)}
+                        alert={assignment !== undefined && alerted.has(assignment.id)}
+                        dense={dense}
+                        onPostClick={onPostClick}
+                      />
+                    )
+                  })}
+                </div>
+              ))}
+              {(holiday || onLeave.length > 0) && (
+                <p className="col-start-2 col-end-5 flex gap-2 truncate px-1 pb-0.5 text-[11px] leading-tight text-[var(--color-text-muted)]">
+                  {holiday && <span className="text-[var(--color-holiday-text)]">{holiday}</span>}
+                  {onLeave.length > 0 && <span className="truncate">En congé : {onLeave.join(', ')}</span>}
+                </p>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

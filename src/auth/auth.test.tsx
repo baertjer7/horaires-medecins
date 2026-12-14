@@ -18,6 +18,8 @@ const getMyDoctor = vi.hoisted(() => vi.fn())
 
 vi.mock('../lib/supabase', () => ({ supabase: { auth, rpc } }))
 vi.mock('../lib/api/doctors', () => ({ getMyDoctor, listDoctors: vi.fn() }))
+// Ces tests portent sur la connexion et les rôles : la page Planning est remplacée par un repère.
+vi.mock('../features/planning/PlanningPage', () => ({ default: () => <h1>Planning</h1> }))
 
 const base = {
   id: 'd1',

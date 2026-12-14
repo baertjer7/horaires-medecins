@@ -1,0 +1,229 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Assignment, Doctor } from '../../domain/types'
+import { DEFAULT_SETTINGS } from '../../domain/types'
+import PlanningPage from './PlanningPage'
+
+const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn(), setAssignment: vi.fn() }))
+const monthsApi = vi.hoisted(() => ({ getMonth: vi.fn(), setMonthStatus: vi.fn() }))
+const settingsApi = vi.hoisted(() => ({ getSettings: vi.fn(), saveSettings: vi.fn() }))
+const doctorsApi = vi.hoisted(() => ({ listDoctors: vi.fn() }))
+const auth = vi.hoisted(() => ({ value: { doctor: null as unknown, isAdmin: false } }))
+
+vi.mock('../../lib/api/planning', () => planningApi)
+vi.mock('../../lib/api/months', () => monthsApi)
+vi.mock('../../lib/api/settings', () => settingsApi)
+vi.mock('../../lib/api/doctors', () => doctorsApi)
+vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => auth.value }))
+
+function doctor(id: string, shortName: string, color: string): Doctor {
+  return {
+    id, displayName: shortName, shortName, color, role: 'utilisateur',
+    isExternal: false, fixedDays: false, startDate: '2020-01-01', endDate: null,
+  }
+}
+
+const martin = doctor('d0', 'Martin', '4')
+const bernard = doctor('d1', 'Bernard', '2')
+const leroy = doctor('d2', 'Leroy', '6')
+
+let n = 0
+const a = (date: string, post: Assignment['post'], doctorId: string): Assignment => ({
+  id: `a${++n}`, date, post, doctorId,
+})
+
+const assignments: Assignment[] = [
+  a('2027-01-04', 'J1', 'd0'),
+  a('2027-01-04', 'N1', 'd1'),
+  a('2027-01-04', 'J2', 'd2'),
+  a('2027-01-05', 'J1', 'd1'),
+  a('2027-01-05', 'J3', 'd0'),
+  a('2027-01-06', 'N2', 'd0'),
+]
+
+function renderPage() {
+  return render(
+    <MemoryRouter>
+      <PlanningPage />
+    </MemoryRouter>,
+  )
+}
+
+function row(label: string) {
+  return screen.getByRole('row', { name: label })
+}
+
+function post(rowLabel: string, name: string) {
+  return within(row(rowLabel)).getByRole('button', { name })
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2027, 0, 15, 10, 0))
+  auth.value = { doctor: martin, isAdmin: false }
+  doctorsApi.listDoctors.mockResolvedValue([martin, bernard, leroy])
+  monthsApi.getMonth.mockResolvedValue({ status: 'publie', correctedAfterClose: false, closedAt: null })
+  planningApi.getAssignments.mockResolvedValue(assignments)
+  settingsApi.getSettings.mockResolvedValue(DEFAULT_SETTINGS)
+})
+
+afterEach(() => vi.useRealTimers())
+
+describe('PlanningPage', () => {
+  it('une ligne par jour, 3 colonnes, sous-cases jour/nuit, noms de famille', async () => {
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Janvier 2027' })).toBeInTheDocument()
+    expect(screen.getByText('Publié')).toBeInTheDocument()
+    expect(planningApi.getAssignments).toHaveBeenCalledWith('2027-01-01', '2027-01-31')
+
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
+    expect(headers.slice(1)).toEqual([
+      expect.stringContaining('Poste 1'),
+      expect.stringContaining('Poste 2'),
+      expect.stringContaining('9 h'),
+    ])
+    // 31 jours + la ligne d'en-tête
+    expect(screen.getAllByRole('row')).toHaveLength(32)
+
+    const cells = within(row('lundi 4 janvier')).getAllByRole('cell')
+    expect(cells).toHaveLength(3)
+    expect(within(cells[0]).getAllByRole('button')).toHaveLength(2)
+    expect(within(cells[1]).getAllByRole('button')).toHaveLength(2)
+    expect(within(cells[2]).getAllByRole('button')).toHaveLength(1)
+
+    expect(within(cells[0]).getByRole('button', { name: 'Poste 1 jour : Martin' })).toHaveTextContent('Martin')
+    expect(within(cells[0]).getByRole('button', { name: 'Poste 1 nuit : Bernard' })).toHaveTextContent('Bernard')
+    expect(within(cells[1]).getByRole('button', { name: 'Poste 2 jour : Leroy' })).toBeInTheDocument()
+    expect(within(cells[1]).getByRole('button', { name: 'Poste 2 nuit : vide' })).toBeInTheDocument()
+    expect(within(cells[2]).getByRole('button', { name: '9 h : vide' })).toBeInTheDocument()
+  })
+
+  it('à l’ouverture, les cases du médecin connecté portent sa couleur', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Janvier 2027' })
+    const mine = post('lundi 4 janvier', 'Poste 1 jour : Martin')
+    expect(mine).toHaveAttribute('data-highlighted', 'true')
+    expect(mine.style.getPropertyValue('--cell-color')).toBe('var(--doctor-4)')
+    expect(post('mardi 5 janvier', '9 h : Martin')).toHaveAttribute('data-highlighted', 'true')
+    expect(post('lundi 4 janvier', 'Poste 1 nuit : Bernard')).toHaveAttribute('data-highlighted', 'false')
+    expect(post('lundi 4 janvier', 'Poste 2 jour : Leroy')).toHaveAttribute('data-highlighted', 'false')
+
+    const bar = screen.getByRole('region', { name: 'Médecins colorés' })
+    expect(within(bar).getByText('Martin')).toBeInTheDocument()
+  })
+
+  it('toucher Bernard l’ajoute sans effacer le médecin connecté ; re-toucher ne retire que lui', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Janvier 2027' })
+
+    await userEvent.click(post('lundi 4 janvier', 'Poste 1 nuit : Bernard'))
+    for (const b of [post('lundi 4 janvier', 'Poste 1 nuit : Bernard'), post('mardi 5 janvier', 'Poste 1 jour : Bernard')]) {
+      expect(b).toHaveAttribute('data-highlighted', 'true')
+      expect(b.style.getPropertyValue('--cell-color')).toBe('var(--doctor-2)')
+    }
+    expect(post('lundi 4 janvier', 'Poste 1 jour : Martin')).toHaveAttribute('data-highlighted', 'true')
+    expect(post('lundi 4 janvier', 'Poste 2 jour : Leroy')).toHaveAttribute('data-highlighted', 'false')
+    const bar = screen.getByRole('region', { name: 'Médecins colorés' })
+    expect(within(bar).getByText('Bernard')).toBeInTheDocument()
+
+    await userEvent.click(post('mardi 5 janvier', 'Poste 1 jour : Bernard'))
+    expect(post('lundi 4 janvier', 'Poste 1 nuit : Bernard')).toHaveAttribute('data-highlighted', 'false')
+    expect(post('mardi 5 janvier', 'Poste 1 jour : Bernard')).toHaveAttribute('data-highlighted', 'false')
+    expect(post('lundi 4 janvier', 'Poste 1 jour : Martin')).toHaveAttribute('data-highlighted', 'true')
+    expect(within(bar).queryByText('Bernard')).not.toBeInTheDocument()
+  })
+
+  it('« Tout effacer » retire toutes les couleurs', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Janvier 2027' })
+    await userEvent.click(post('lundi 4 janvier', 'Poste 2 jour : Leroy'))
+    await userEvent.click(screen.getByRole('button', { name: 'Tout effacer' }))
+    expect(post('lundi 4 janvier', 'Poste 1 jour : Martin')).toHaveAttribute('data-highlighted', 'false')
+    expect(post('lundi 4 janvier', 'Poste 2 jour : Leroy')).toHaveAttribute('data-highlighted', 'false')
+    expect(screen.queryByRole('region', { name: 'Médecins colorés' })).not.toBeInTheDocument()
+  })
+
+  it('un poste avec alerte affiche le point d’exclamation', async () => {
+    // Bernard : deux postes de jour le 7 janvier → alerte « double_jour »
+    planningApi.getAssignments.mockResolvedValue([
+      ...assignments,
+      a('2027-01-07', 'J1', 'd1'),
+      a('2027-01-07', 'J2', 'd1'),
+    ])
+    renderPage()
+    await screen.findByRole('heading', { name: 'Janvier 2027' })
+    expect(within(post('jeudi 7 janvier', 'Poste 1 jour : Bernard')).getByLabelText('Alerte à contrôler')).toBeInTheDocument()
+    expect(within(post('jeudi 7 janvier', 'Poste 2 jour : Bernard')).getByLabelText('Alerte à contrôler')).toBeInTheDocument()
+    expect(within(post('lundi 4 janvier', 'Poste 2 jour : Leroy')).queryByLabelText('Alerte à contrôler')).toBeNull()
+    expect(within(post('lundi 4 janvier', 'Poste 1 jour : Martin')).queryByLabelText('Alerte à contrôler')).toBeNull()
+  })
+
+  it('un utilisateur sur un mois en préparation voit « Ce mois n’est pas encore publié »', async () => {
+    monthsApi.getMonth.mockResolvedValue({ status: 'preparation', correctedAfterClose: false, closedAt: null })
+    renderPage()
+    expect(await screen.findByText('Ce mois n’est pas encore publié')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(planningApi.getAssignments).not.toHaveBeenCalled()
+  })
+
+  it('un admin voit la grille d’un mois en préparation', async () => {
+    auth.value = { doctor: martin, isAdmin: true }
+    monthsApi.getMonth.mockResolvedValue({ status: 'preparation', correctedAfterClose: false, closedAt: null })
+    renderPage()
+    expect(await screen.findByText('En préparation')).toBeInTheDocument()
+    expect(await screen.findByRole('table')).toBeInTheDocument()
+  })
+
+  it('navigue vers le mois suivant et précédent', async () => {
+    monthsApi.getMonth.mockResolvedValue({ status: 'cloture', correctedAfterClose: true, closedAt: '2027-02-05T10:00:00Z' })
+    renderPage()
+    expect(await screen.findByText('Corrigé après clôture')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Mois suivant' }))
+    expect(await screen.findByRole('heading', { name: 'Février 2027' })).toBeInTheDocument()
+    expect(monthsApi.getMonth).toHaveBeenLastCalledWith(2027, 2)
+    expect(planningApi.getAssignments).toHaveBeenLastCalledWith('2027-02-01', '2027-02-28')
+    await userEvent.click(screen.getByRole('button', { name: 'Mois précédent' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mois précédent' }))
+    expect(await screen.findByRole('heading', { name: 'Décembre 2026' })).toBeInTheDocument()
+  })
+})
+
+describe('MonthGrid', () => {
+  it('ligne « En congé : … » sous la date, week-ends et fériés marqués', async () => {
+    const { default: MonthGrid } = await import('./MonthGrid')
+    render(
+      <MonthGrid
+        year={2027}
+        month={1}
+        assignments={assignments}
+        doctors={[martin, bernard, leroy]}
+        leaves={[
+          { id: 'l1', doctorId: 'd1', startDate: '2026-12-28', endDate: '2027-01-05', status: 'valide' },
+          { id: 'l2', doctorId: 'd2', startDate: '2027-01-05', endDate: '2027-01-05', status: 'valide' },
+          { id: 'l3', doctorId: 'd0', startDate: '2027-01-05', endDate: '2027-01-05', status: 'en_attente' },
+        ]}
+      />,
+    )
+    expect(within(row('mardi 5 janvier')).getByText('En congé : Bernard, Leroy')).toBeInTheDocument()
+    expect(within(row('mercredi 6 janvier')).queryByText(/En congé/)).not.toBeInTheDocument()
+    expect(row('samedi 2 janvier')).toHaveAttribute('data-kind', 'weekend')
+    expect(row('vendredi 1 janvier')).toHaveAttribute('data-kind', 'ferie')
+    expect(row('lundi 4 janvier')).toHaveAttribute('data-kind', 'semaine')
+    expect(row('vendredi 15 janvier')).toHaveAttribute('aria-current', 'date')
+  })
+
+  it('transmet le poste touché, vide compris', async () => {
+    const { default: MonthGrid } = await import('./MonthGrid')
+    const onPostClick = vi.fn()
+    render(
+      <MonthGrid year={2027} month={1} assignments={assignments} doctors={[martin, bernard, leroy]} onPostClick={onPostClick} />,
+    )
+    await userEvent.click(post('lundi 4 janvier', 'Poste 1 jour : Martin'))
+    expect(onPostClick).toHaveBeenLastCalledWith(assignments[0])
+    await userEvent.click(post('lundi 4 janvier', '9 h : vide'))
+    expect(onPostClick).toHaveBeenLastCalledWith({ date: '2027-01-04', post: 'J3' })
+  })
+})

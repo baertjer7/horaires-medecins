@@ -4,6 +4,7 @@ import LoginPage from './auth/LoginPage'
 import { RequireAuth, RequireRole } from './auth/RequireRole'
 import Layout from './components/Layout'
 import DoctorsPage from './features/admin/DoctorsPage'
+import PlanningPage from './features/planning/PlanningPage'
 
 // Pages provisoires : remplacées par les vraies pages dans les tâches suivantes.
 function Placeholder({ title }: { title: string }) {
@@ -26,7 +27,7 @@ export default function AppRoutes() {
         <Route path="/mot-de-passe" element={<ChangePasswordPage />} />
         <Route path="/imprimer/:year/:month" element={<Placeholder title="Impression" />} />
         <Route element={<Layout />}>
-          <Route path="/planning" element={<Placeholder title="Planning" />} />
+          <Route path="/planning" element={<PlanningPage />} />
           <Route path="/echanges" element={<Placeholder title="Échanges" />} />
           <Route path="/mes-conges" element={<Placeholder title="Mes congés" />} />
           <Route element={<RequireRole admin />}>
