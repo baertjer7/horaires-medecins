@@ -5,6 +5,9 @@ import { RequireAuth, RequireRole } from './auth/RequireRole'
 import { AppLayout } from './components/Layout'
 import DoctorsPage from './features/admin/DoctorsPage'
 import ExchangesPage from './features/exchanges/ExchangesPage'
+import CampaignsPage from './features/leave/CampaignsPage'
+import LeaveValidationPage from './features/leave/LeaveValidationPage'
+import MyCalendarPage from './features/leave/MyCalendarPage'
 import PlanningPage from './features/planning/PlanningPage'
 
 // Pages provisoires : remplacées par les vraies pages dans les tâches suivantes.
@@ -12,9 +15,21 @@ function Placeholder({ title }: { title: string }) {
   return <h1 className="p-6 text-2xl font-semibold">{title}</h1>
 }
 
+/** Gestion › Congés et campagnes : campagnes, puis validation des demandes. */
+function LeaveAdminPage() {
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-8 px-4 pb-6">
+      <header className="pt-11">
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight">Congés et campagnes</h1>
+      </header>
+      <CampaignsPage />
+      <LeaveValidationPage />
+    </div>
+  )
+}
+
 const adminPages: [string, string][] = [
   ['statistiques', 'Statistiques'],
-  ['conges', 'Congés et campagnes'],
   ['alertes', 'Alertes'],
   ['reglages', 'Réglages'],
   ['journal', 'Journal et export'],
@@ -30,13 +45,14 @@ export default function AppRoutes() {
         <Route element={<AppLayout />}>
           <Route path="/planning" element={<PlanningPage />} />
           <Route path="/echanges" element={<ExchangesPage />} />
-          <Route path="/mes-conges" element={<Placeholder title="Mes congés" />} />
+          <Route path="/mes-conges" element={<MyCalendarPage />} />
           <Route element={<RequireRole admin />}>
             <Route path="/gestion" element={<Placeholder title="Gestion" />} />
             {adminPages.map(([path, title]) => (
               <Route key={path} path={`/gestion/${path}`} element={<Placeholder title={title} />} />
             ))}
             <Route path="/gestion/medecins" element={<DoctorsPage />} />
+            <Route path="/gestion/conges" element={<LeaveAdminPage />} />
           </Route>
         </Route>
       </Route>

@@ -1,0 +1,266 @@
+import type { Desideratum, IsoDate, LeaveRequest, Part, SchoolHoliday } from '../../domain/types'
+import { supabase } from '../supabase'
+
+export type CampaignKind = 'conges' | 'desiderata'
+export type CampaignStatus = 'ouverte' | 'verrouillee'
+
+export interface Campaign {
+  id: string
+  kind: CampaignKind
+  /** Premier jour du premier mois couvert. */
+  firstMonth: IsoDate
+  /** Premier jour du dernier mois couvert. */
+  lastMonth: IsoDate
+  deadline: IsoDate | null
+  status: CampaignStatus
+}
+
+/** Demande de congé avec le commentaire de l'admin (lisible par son auteur et les admins). */
+export type LeaveRequestDetail = LeaveRequest & { adminComment: string | null }
+
+// ─────────────────────────────────────────────────────────────── Conversions
+
+interface LeaveRow {
+  id: string
+  doctor_id: string
+  start_date: string
+  end_date: string
+  status: LeaveRequest['status']
+  admin_comment: string | null
+}
+
+interface DesideratumRow {
+  doctor_id: string
+  date: string
+  part: Part
+}
+
+interface CampaignRow {
+  id: string
+  kind: CampaignKind
+  first_month: string
+  last_month: string
+  deadline: string | null
+  status: CampaignStatus
+}
+
+const LEAVE_COLUMNS = 'id, doctor_id, start_date, end_date, status, admin_comment'
+
+const toLeave = (r: LeaveRow): LeaveRequestDetail => ({
+  id: r.id,
+  doctorId: r.doctor_id,
+  startDate: r.start_date,
+  endDate: r.end_date,
+  status: r.status,
+  adminComment: r.admin_comment,
+})
+
+const toDesideratum = (r: DesideratumRow): Desideratum => ({ doctorId: r.doctor_id, date: r.date, part: r.part })
+
+const toCampaign = (r: CampaignRow): Campaign => ({
+  id: r.id,
+  kind: r.kind,
+  firstMonth: r.first_month,
+  lastMonth: r.last_month,
+  deadline: r.deadline,
+  status: r.status,
+})
+
+const monthStart = (date: IsoDate): IsoDate => `${date.slice(0, 7)}-01`
+
+/** La campagne couvre-t-elle le mois de cette date ? */
+export function campaignCovers(c: Campaign, date: IsoDate): boolean {
+  const m = monthStart(date)
+  return c.firstMonth <= m && m <= c.lastMonth
+}
+
+async function currentDoctorId(): Promise<string> {
+  const { data, error } = await supabase.rpc('current_doctor_id')
+  if (error) throw error
+  if (!data) throw new Error('Médecin inconnu')
+  return data as string
+}
+
+async function openCampaignFor(kind: CampaignKind, date: IsoDate): Promise<Campaign | null> {
+  const campaigns = await listCampaigns()
+  return campaigns.find((c) => c.kind === kind && c.status === 'ouverte' && campaignCovers(c, date)) ?? null
+}
+
+// ─────────────────────────────────────────────────────────────── Congés
+
+/** Congés validés (de tous) qui touchent la période du `from` au `to` inclus. */
+export async function getValidatedLeaves(from: IsoDate, to: IsoDate): Promise<LeaveRequest[]> {
+  const { data, error } = await supabase
+    .from('leave_requests')
+    .select(LEAVE_COLUMNS)
+    .eq('status', 'valide')
+    .lte('start_date', to)
+    .gte('end_date', from)
+    .order('start_date')
+  if (error) throw error
+  return (data as LeaveRow[]).map(toLeave)
+}
+
+/** Toutes mes demandes (tous statuts). */
+export async function getMyLeaves(): Promise<LeaveRequestDetail[]> {
+  const me = await currentDoctorId()
+  const { data, error } = await supabase
+    .from('leave_requests')
+    .select(LEAVE_COLUMNS)
+    .eq('doctor_id', me)
+    .order('start_date')
+  if (error) throw error
+  return (data as LeaveRow[]).map(toLeave)
+}
+
+/** Toutes les demandes qui touchent la période (admins ; la RLS limite les autres). */
+export async function getAllLeaves(from: IsoDate, to: IsoDate): Promise<LeaveRequestDetail[]> {
+  const { data, error } = await supabase
+    .from('leave_requests')
+    .select(LEAVE_COLUMNS)
+    .lte('start_date', to)
+    .gte('end_date', from)
+    .order('start_date')
+  if (error) throw error
+  return (data as LeaveRow[]).map(toLeave)
+}
+
+/** Demande un congé pendant une campagne de congés ouverte qui couvre les dates (RLS). */
+export async function requestLeave(start: IsoDate, end: IsoDate): Promise<void> {
+  const [me, campaign] = await Promise.all([currentDoctorId(), openCampaignFor('conges', start)])
+  const { error } = await supabase.from('leave_requests').insert({
+    doctor_id: me,
+    campaign_id: campaign?.id ?? null,
+    start_date: start,
+    end_date: end,
+  })
+  if (error) throw error
+}
+
+/** Retire sa propre demande en attente (campagne encore ouverte, RLS). */
+export async function cancelLeaveRequest(id: string): Promise<void> {
+  const { error } = await supabase.from('leave_requests').delete().eq('id', id)
+  if (error) throw error
+}
+
+/** Décision d'un admin ; l'auteur et l'heure de la décision sont posés par la base. */
+export async function decideLeave(id: string, status: 'valide' | 'refuse', comment?: string): Promise<void> {
+  const { error } = await supabase
+    .from('leave_requests')
+    .update({ status, admin_comment: comment?.trim() || null })
+    .eq('id', id)
+  if (error) throw error
+}
+
+/** Annulation d'un congé par un admin : rien n'est supprimé, le statut passe à « annule ». */
+export async function adminCancelLeave(id: string): Promise<void> {
+  const { error } = await supabase.from('leave_requests').update({ status: 'annule' }).eq('id', id)
+  if (error) throw error
+}
+
+/** Encodage direct d'un congé validé par un admin, hors campagne. */
+export async function adminSetLeave(doctorId: string, start: IsoDate, end: IsoDate): Promise<void> {
+  const { error } = await supabase
+    .from('leave_requests')
+    .insert({ doctor_id: doctorId, start_date: start, end_date: end, status: 'valide' })
+  if (error) throw error
+}
+
+// ─────────────────────────────────────────────────────────────── Desiderata
+
+export async function getMyDesiderata(from: IsoDate, to: IsoDate): Promise<Desideratum[]> {
+  const me = await currentDoctorId()
+  const { data, error } = await supabase
+    .from('desiderata')
+    .select('doctor_id, date, part')
+    .eq('doctor_id', me)
+    .gte('date', from)
+    .lte('date', to)
+  if (error) throw error
+  return (data as DesideratumRow[]).map(toDesideratum)
+}
+
+/** Desiderata de tous (admins ; la RLS ne montre aux autres que les leurs). */
+export async function getAllDesiderata(from: IsoDate, to: IsoDate): Promise<Desideratum[]> {
+  const { data, error } = await supabase
+    .from('desiderata')
+    .select('doctor_id, date, part')
+    .gte('date', from)
+    .lte('date', to)
+  if (error) throw error
+  return (data as DesideratumRow[]).map(toDesideratum)
+}
+
+/**
+ * Pose ou retire son desideratum (date, partie) pendant la campagne de desiderata ouverte
+ * qui couvre la date. Renvoie `true` s'il est maintenant posé.
+ */
+export async function toggleDesideratum(date: IsoDate, part: Part): Promise<boolean> {
+  const me = await currentDoctorId()
+  const { data, error } = await supabase
+    .from('desiderata')
+    .select('id')
+    .eq('doctor_id', me)
+    .eq('date', date)
+    .eq('part', part)
+    .maybeSingle()
+  if (error) throw error
+  if (data) {
+    const { error: delError } = await supabase.from('desiderata').delete().eq('id', (data as { id: string }).id)
+    if (delError) throw delError
+    return false
+  }
+  const campaign = await openCampaignFor('desiderata', date)
+  if (!campaign) throw new Error('Aucune campagne ouverte pour ce mois')
+  const { error: insError } = await supabase
+    .from('desiderata')
+    .insert({ doctor_id: me, campaign_id: campaign.id, date, part })
+  if (insError) throw insError
+  return true
+}
+
+// ─────────────────────────────────────────────────────────────── Campagnes
+
+export async function listCampaigns(): Promise<Campaign[]> {
+  const { data, error } = await supabase
+    .from('campaigns')
+    .select('id, kind, first_month, last_month, deadline, status')
+    .order('first_month', { ascending: false })
+  if (error) throw error
+  return (data as CampaignRow[]).map(toCampaign)
+}
+
+export async function createCampaign(c: {
+  kind: CampaignKind
+  firstMonth: IsoDate
+  lastMonth: IsoDate
+  deadline: IsoDate | null
+}): Promise<void> {
+  const { error } = await supabase.from('campaigns').insert({
+    kind: c.kind,
+    first_month: monthStart(c.firstMonth),
+    last_month: monthStart(c.lastMonth),
+    deadline: c.deadline || null,
+  })
+  if (error) throw error
+}
+
+export async function setCampaignStatus(id: string, status: CampaignStatus): Promise<void> {
+  const { error } = await supabase.from('campaigns').update({ status }).eq('id', id)
+  if (error) throw error
+}
+
+// ─────────────────────────────────────────────────────────────── Vacances scolaires
+
+export async function getSchoolHolidays(): Promise<SchoolHoliday[]> {
+  const { data, error } = await supabase
+    .from('school_holidays')
+    .select('label, start_date, end_date')
+    .order('start_date')
+  if (error) throw error
+  return (data as { label: string; start_date: string; end_date: string }[]).map((r) => ({
+    label: r.label,
+    startDate: r.start_date,
+    endDate: r.end_date,
+  }))
+}

@@ -17,6 +17,13 @@ const auth = vi.hoisted(() => ({ value: { doctor: null as unknown, isAdmin: fals
 
 vi.mock('../../lib/api/planning', () => planningApi)
 vi.mock('../../lib/api/months', () => monthsApi)
+// Pas de congés ni de desiderata dans ces scénarios.
+const leaveApi = vi.hoisted(() => ({
+  getValidatedLeaves: vi.fn(async () => []),
+  getAllDesiderata: vi.fn(async () => []),
+  getMyDesiderata: vi.fn(async () => []),
+}))
+vi.mock('../../lib/api/leave', () => leaveApi)
 vi.mock('../../lib/api/settings', () => settingsApi)
 vi.mock('../../lib/api/doctors', () => doctorsApi)
 vi.mock('../../lib/api/exchanges', () => exchangesApi)

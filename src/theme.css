@@ -46,6 +46,15 @@
   --blur-bar: saturate(180%) blur(20px);
   --color-bar: rgba(255, 255, 255, 0.78);
 
+  /* Congés et desiderata (calendrier personnel, validation). */
+  --color-leave-pending: #0a84ff;
+  --color-leave-valid: #34c759;
+  --color-leave-refused: #ff3b30;
+  --color-desideratum: #ff9500;
+  --leave-tint: 22%; /* part de la couleur de statut dans le fond d'une date */
+  --calendar-cell-height: 48px;
+  --histogram-height: 96px;
+
   /* Palette de 16 teintes pour les médecins. */
   --doctor-1: #e57373;
   --doctor-2: #f06292;
@@ -82,5 +91,10 @@
     --color-alert: #ff9f0a;
     --highlight-strength: 48%;
     --color-bar: rgba(28, 28, 30, 0.78);
+    --color-leave-pending: #409cff;
+    --color-leave-valid: #30d158;
+    --color-leave-refused: #ff453a;
+    --color-desideratum: #ff9f0a;
+    --leave-tint: 32%;
   }
 }

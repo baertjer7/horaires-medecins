@@ -1,0 +1,215 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Doctor } from '../../domain/types'
+import { DEFAULT_SETTINGS } from '../../domain/types'
+import type { Campaign, LeaveRequestDetail } from '../../lib/api/leave'
+import PlanningPage from '../planning/PlanningPage'
+import CampaignsPage from './CampaignsPage'
+import LeaveValidationPage from './LeaveValidationPage'
+import MyCalendarPage from './MyCalendarPage'
+
+const leaveApi = vi.hoisted(() => ({
+  getValidatedLeaves: vi.fn(),
+  getMyLeaves: vi.fn(),
+  getAllLeaves: vi.fn(),
+  requestLeave: vi.fn(),
+  cancelLeaveRequest: vi.fn(),
+  decideLeave: vi.fn(),
+  adminCancelLeave: vi.fn(),
+  adminSetLeave: vi.fn(),
+  getMyDesiderata: vi.fn(),
+  getAllDesiderata: vi.fn(),
+  toggleDesideratum: vi.fn(),
+  listCampaigns: vi.fn(),
+  createCampaign: vi.fn(),
+  setCampaignStatus: vi.fn(),
+  getSchoolHolidays: vi.fn(),
+}))
+const doctorsApi = vi.hoisted(() => ({ listDoctors: vi.fn() }))
+const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn(), setAssignment: vi.fn() }))
+const monthsApi = vi.hoisted(() => ({ getMonth: vi.fn(), setMonthStatus: vi.fn() }))
+const settingsApi = vi.hoisted(() => ({ getSettings: vi.fn(), saveSettings: vi.fn() }))
+const auth = vi.hoisted(() => ({ value: { doctor: null as unknown, isAdmin: false } }))
+
+// Lectures et écritures simulées ; `campaignCovers` reste le vrai.
+vi.mock('../../lib/api/leave', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/api/leave')>()),
+  ...leaveApi,
+}))
+vi.mock('../../lib/api/doctors', () => doctorsApi)
+vi.mock('../../lib/api/planning', () => planningApi)
+vi.mock('../../lib/api/months', () => monthsApi)
+vi.mock('../../lib/api/settings', () => settingsApi)
+vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => auth.value }))
+
+function doctor(id: string, shortName: string): Doctor {
+  return {
+    id, displayName: `Dr ${shortName}`, shortName, color: '3', role: 'utilisateur',
+    isExternal: false, fixedDays: false, startDate: '2020-01-01', endDate: null,
+  }
+}
+
+const martin = doctor('d0', 'Martin')
+const bernard = doctor('d1', 'Bernard')
+const leroy = doctor('d2', 'Leroy')
+
+function campaign(over: Partial<Campaign>): Campaign {
+  return {
+    id: 'c1', kind: 'conges', firstMonth: '2027-01-01', lastMonth: '2027-03-01',
+    deadline: '2026-12-31', status: 'ouverte', ...over,
+  }
+}
+
+let n = 0
+function leave(over: Partial<LeaveRequestDetail>): LeaveRequestDetail {
+  return {
+    id: `l${++n}`, doctorId: 'd0', startDate: '2027-01-10', endDate: '2027-01-12',
+    status: 'en_attente', adminComment: null, ...over,
+  }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2027, 0, 5, 10, 0))
+  auth.value = { doctor: martin, isAdmin: false }
+  doctorsApi.listDoctors.mockResolvedValue([martin, bernard, leroy])
+  leaveApi.listCampaigns.mockResolvedValue([])
+  leaveApi.getMyLeaves.mockResolvedValue([])
+  leaveApi.getMyDesiderata.mockResolvedValue([])
+  leaveApi.getAllDesiderata.mockResolvedValue([])
+  leaveApi.getValidatedLeaves.mockResolvedValue([])
+  leaveApi.getAllLeaves.mockResolvedValue([])
+  leaveApi.getSchoolHolidays.mockResolvedValue([])
+  leaveApi.requestLeave.mockResolvedValue(undefined)
+  leaveApi.toggleDesideratum.mockResolvedValue(true)
+  leaveApi.decideLeave.mockResolvedValue(undefined)
+  leaveApi.createCampaign.mockResolvedValue(undefined)
+  leaveApi.setCampaignStatus.mockResolvedValue(undefined)
+  leaveApi.adminSetLeave.mockResolvedValue(undefined)
+  leaveApi.adminCancelLeave.mockResolvedValue(undefined)
+  monthsApi.getMonth.mockResolvedValue({ status: 'publie', correctedAfterClose: false, closedAt: null })
+  planningApi.getAssignments.mockResolvedValue([])
+  settingsApi.getSettings.mockResolvedValue(DEFAULT_SETTINGS)
+})
+
+afterEach(() => vi.useRealTimers())
+
+const renderIn = (ui: React.ReactNode) => render(<MemoryRouter>{ui}</MemoryRouter>)
+
+const day = (label: RegExp) => screen.findByRole('button', { name: label })
+
+describe('MyCalendarPage', () => {
+  it('sans campagne ouverte, toucher une date n’ouvre rien et affiche le message', async () => {
+    leaveApi.listCampaigns.mockResolvedValue([campaign({ status: 'verrouillee' })])
+    renderIn(<MyCalendarPage />)
+    await userEvent.click(await day(/^mercredi 20 janvier/))
+    expect(screen.getByText('Aucune campagne ouverte pour ce mois')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Demander ce congé/ })).not.toBeInTheDocument()
+    expect(leaveApi.requestLeave).not.toHaveBeenCalled()
+  })
+
+  it('un congé validé apparaît en vert dans le calendrier des desiderata', async () => {
+    leaveApi.listCampaigns.mockResolvedValue([campaign({ kind: 'desiderata' })])
+    leaveApi.getMyLeaves.mockResolvedValue([leave({ status: 'valide' })])
+    leaveApi.getMyDesiderata.mockResolvedValue([{ doctorId: 'd0', date: '2027-01-20', part: 'nuit' }])
+    renderIn(<MyCalendarPage />)
+    const cell = await day(/^lundi 11 janvier/)
+    expect(cell).toHaveAccessibleName(/congé validé/)
+    expect(cell).toHaveAttribute('data-leave', 'valide')
+    expect(await day(/^mercredi 20 janvier, desiderata nuit/)).toBeInTheDocument()
+    // Bandeau de la campagne ouverte, avec sa date limite.
+    expect(screen.getByText(/Desiderata : janvier à mars 2027/)).toBeInTheDocument()
+    expect(screen.getByText(/jusqu’au 31\/12\/2026/)).toBeInTheDocument()
+  })
+
+  it('campagne de congés ouverte : début, fin, puis « Demander ce congé du … au … »', async () => {
+    leaveApi.listCampaigns.mockResolvedValue([campaign({})])
+    renderIn(<MyCalendarPage />)
+    await userEvent.click(await day(/^vendredi 22 janvier/))
+    await userEvent.click(await day(/^lundi 18 janvier/))
+    const ask = screen.getByRole('button', { name: 'Demander ce congé du 18 janvier au 22 janvier' })
+    await userEvent.click(ask)
+    expect(leaveApi.requestLeave).toHaveBeenCalledWith('2027-01-18', '2027-01-22')
+    expect(leaveApi.getMyLeaves).toHaveBeenCalledTimes(2)
+  })
+
+  it('campagne de desiderata ouverte : Jour / Nuit / Les deux / Retirer', async () => {
+    leaveApi.listCampaigns.mockResolvedValue([campaign({ kind: 'desiderata' })])
+    leaveApi.getMyDesiderata.mockResolvedValue([{ doctorId: 'd0', date: '2027-01-20', part: 'nuit' }])
+    renderIn(<MyCalendarPage />)
+    await userEvent.click(await day(/^mercredi 20 janvier/))
+    const dialog = screen.getByRole('dialog', { name: /mercredi 20 janvier/ })
+    expect(within(dialog).getByRole('button', { name: 'Retirer' })).toBeInTheDocument()
+    // Nuit déjà posée : « Les deux » n'ajoute que le jour.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Les deux' }))
+    expect(leaveApi.toggleDesideratum).toHaveBeenCalledTimes(1)
+    expect(leaveApi.toggleDesideratum).toHaveBeenCalledWith('2027-01-20', 'jour')
+  })
+})
+
+describe('LeaveValidationPage', () => {
+  it('affiche « 3 refus » à côté d’un médecin qui a 3 refus, et valide avec commentaire', async () => {
+    auth.value = { doctor: martin, isAdmin: true }
+    leaveApi.getAllLeaves.mockResolvedValue([
+      leave({ doctorId: 'd1', startDate: '2027-03-01', endDate: '2027-03-02', status: 'refuse' }),
+      leave({ doctorId: 'd1', startDate: '2027-04-01', endDate: '2027-04-02', status: 'refuse' }),
+      leave({ doctorId: 'd1', startDate: '2027-05-01', endDate: '2027-05-02', status: 'refuse' }),
+      leave({ id: 'p1', doctorId: 'd1', startDate: '2027-01-18', endDate: '2027-01-20' }),
+      leave({ doctorId: 'd2', startDate: '2027-01-19', endDate: '2027-01-19', status: 'valide' }),
+    ])
+    renderIn(<LeaveValidationPage />)
+    const request = await screen.findByRole('listitem', { name: /Bernard/ })
+    expect(within(request).getByText(/3 refus/)).toBeInTheDocument()
+    expect(within(request).getByText(/0 j validés/)).toBeInTheDocument()
+
+    // Histogramme : le 19, Bernard (demande) et Leroy (validé) sont absents.
+    expect(screen.getByRole('img', { name: '19 janvier : 2 absents' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '18 janvier : 1 absent' })).toBeInTheDocument()
+
+    await userEvent.type(within(request).getByRole('textbox', { name: 'Commentaire' }), 'Bon congé')
+    await userEvent.click(within(request).getByRole('button', { name: 'Valider' }))
+    expect(leaveApi.decideLeave).toHaveBeenCalledWith('p1', 'valide', 'Bon congé')
+  })
+})
+
+describe('CampaignsPage', () => {
+  it('crée, verrouille et rouvre une campagne', async () => {
+    auth.value = { doctor: martin, isAdmin: true }
+    leaveApi.listCampaigns.mockResolvedValue([
+      campaign({ id: 'c1' }),
+      campaign({ id: 'c2', kind: 'desiderata', status: 'verrouillee', deadline: null }),
+    ])
+    renderIn(<CampaignsPage />)
+    const open = await screen.findByRole('listitem', { name: /Congés : janvier à mars 2027/ })
+    await userEvent.click(within(open).getByRole('button', { name: 'Verrouiller' }))
+    expect(leaveApi.setCampaignStatus).toHaveBeenCalledWith('c1', 'verrouillee')
+    const locked = screen.getByRole('listitem', { name: /Desiderata : janvier à mars 2027/ })
+    await userEvent.click(within(locked).getByRole('button', { name: 'Rouvrir' }))
+    expect(leaveApi.setCampaignStatus).toHaveBeenCalledWith('c2', 'ouverte')
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Type' }), 'desiderata')
+    await userEvent.type(screen.getByLabelText('Premier mois'), '2027-04')
+    await userEvent.type(screen.getByLabelText('Dernier mois'), '2027-06')
+    await userEvent.type(screen.getByLabelText('Date limite'), '2027-02-15')
+    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir la campagne' }))
+    expect(leaveApi.createCampaign).toHaveBeenCalledWith({
+      kind: 'desiderata', firstMonth: '2027-04-01', lastMonth: '2027-06-01', deadline: '2027-02-15',
+    })
+  })
+})
+
+describe('PlanningPage', () => {
+  it('affiche les congés validés et ne lit que ses propres desiderata', async () => {
+    leaveApi.getValidatedLeaves.mockResolvedValue([leave({ doctorId: 'd1', status: 'valide' })])
+    renderIn(<PlanningPage />)
+    const row = await screen.findByRole('row', { name: 'lundi 11 janvier' })
+    expect(await within(row).findByText('En congé : Bernard')).toBeInTheDocument()
+    expect(leaveApi.getValidatedLeaves).toHaveBeenCalledWith('2026-12-31', '2027-02-01')
+    expect(leaveApi.getMyDesiderata).toHaveBeenCalledWith('2026-12-31', '2027-02-01')
+    expect(leaveApi.getAllDesiderata).not.toHaveBeenCalled()
+  })
+})

@@ -5,11 +5,12 @@ import { detectAlerts } from '../../domain/alerts'
 import { addDays, datesOfMonth } from '../../domain/calendar'
 import { colorVar, todayIso } from '../../domain/doctors'
 import { DEFAULT_SETTINGS } from '../../domain/types'
-import type { Assignment, Doctor, Settings } from '../../domain/types'
+import type { Assignment, Desideratum, Doctor, LeaveRequest, Settings } from '../../domain/types'
 import NewRequestDialog from '../exchanges/NewRequestDialog'
 import { postLabel } from '../exchanges/postLabel'
 import FillMode from '../fill/FillMode'
 import { listDoctors } from '../../lib/api/doctors'
+import { getAllDesiderata, getMyDesiderata, getValidatedLeaves } from '../../lib/api/leave'
 import { getMonth } from '../../lib/api/months'
 import type { MonthInfo } from '../../lib/api/months'
 import { getAssignments } from '../../lib/api/planning'
@@ -30,7 +31,13 @@ interface MonthData {
    * `null` : mois non visible (en préparation, pour un utilisateur).
    */
   assignments: Assignment[] | null
+  /** Congés validés (de tous) sur la même période. */
+  leaves: LeaveRequest[]
+  /** Desiderata : tous pour un admin, les siens pour un utilisateur. */
+  desiderata: Desideratum[]
 }
+
+const EMPTY_MONTH_EXTRAS = { leaves: [] as LeaveRequest[], desiderata: [] as Desideratum[] }
 
 const keyOf = ({ year, month }: YearMonth) => `${year}-${month}`
 
@@ -156,10 +163,21 @@ export default function PlanningPage() {
     ;(async () => {
       const info = await getMonth(ym.year, ym.month)
       const visible = isAdmin || info.status !== 'preparation'
-      const assignments = visible
-        ? await getAssignments(addDays(dates[0], -1), addDays(dates[dates.length - 1], 1))
-        : null
-      if (active) setData({ key, info, assignments })
+      if (!visible) {
+        if (active) setData({ key, info, assignments: null, ...EMPTY_MONTH_EXTRAS })
+        return
+      }
+      const from = addDays(dates[0], -1)
+      const to = addDays(dates[dates.length - 1], 1)
+      // Congés et desiderata enrichissent la grille : indisponibles, la grille s'affiche sans eux.
+      const [assignments, leaves, desiderata] = await Promise.all([
+        getAssignments(from, to),
+        getValidatedLeaves(from, to).catch(() => EMPTY_MONTH_EXTRAS.leaves),
+        (isAdmin ? getAllDesiderata(from, to) : getMyDesiderata(from, to)).catch(
+          () => EMPTY_MONTH_EXTRAS.desiderata,
+        ),
+      ])
+      if (active) setData({ key, info, assignments, leaves, desiderata })
     })().catch(() => active && setError('Impossible de charger le planning. Réessayez.'))
     return () => {
       active = false
@@ -168,10 +186,12 @@ export default function PlanningPage() {
 
   const current = data?.key === keyOf(ym) ? data : null
   const assignments = current?.assignments ?? null
+  const leaves = current?.leaves ?? EMPTY_MONTH_EXTRAS.leaves
+  const desiderata = current?.desiderata ?? EMPTY_MONTH_EXTRAS.desiderata
 
   const alerts = useMemo(
-    () => (assignments ? detectAlerts({ assignments, validatedLeaves: [], desiderata: [] }) : []),
-    [assignments],
+    () => (assignments ? detectAlerts({ assignments, validatedLeaves: leaves, desiderata }) : []),
+    [assignments, leaves, desiderata],
   )
 
   const highlightedDoctors = doctors.filter((d) => highlighted.has(d.id))
@@ -299,6 +319,8 @@ export default function PlanningPage() {
             doctors={doctors}
             settings={settings}
             highlighted={highlighted}
+            leaves={leaves}
+            desiderata={desiderata}
             onAssignmentsChange={updateAssignments}
             onStatusChange={updateInfo}
           />
@@ -308,6 +330,7 @@ export default function PlanningPage() {
             month={ym.month}
             assignments={assignments}
             doctors={doctors}
+            leaves={leaves}
             alerts={alerts}
             highlighted={highlighted}
             onPostClick={toggle}
