@@ -1,0 +1,1306 @@
+-- Installation complète de la base « horaires-medecins » : migrations 0001 à 0006 puis vacances scolaires.
+-- Fichier généré : à coller en une fois dans l'éditeur SQL de Supabase sur un projet vierge.
+
+-- ═══════════ supabase/migrations/0001_socle.sql
+-- Socle : médecins, mois, postes, réglages, journal, RLS.
+-- Suppose l'existence (Supabase, ou supabase/tests/shim.sql en local) du schéma auth,
+-- de auth.users, de auth.uid() et des rôles anon / authenticated / service_role.
+
+-- ─────────────────────────────────────────────────────────────── Tables
+
+create table public.doctors (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid unique references auth.users on delete set null,
+  display_name text not null,
+  short_name text not null unique check (char_length(short_name) between 1 and 30),
+  color text not null,
+  email text,
+  role text not null default 'utilisateur' check (role in ('utilisateur', 'admin1', 'admin2')),
+  is_external boolean not null default false,
+  fixed_days boolean not null default false,
+  start_date date not null default current_date,
+  end_date date,
+  must_change_password boolean not null default true,
+  created_at timestamptz default now()
+);
+
+create table public.months (
+  year int not null,
+  month int not null check (month between 1 and 12),
+  status text not null default 'preparation' check (status in ('preparation', 'publie', 'cloture')),
+  closed_at timestamptz,
+  corrected_after_close boolean not null default false,
+  primary key (year, month)
+);
+
+create table public.assignments (
+  id uuid primary key default gen_random_uuid(),
+  date date not null,
+  post text not null check (post in ('J1', 'J2', 'J3', 'N1', 'N2')),
+  doctor_id uuid references public.doctors,
+  updated_at timestamptz default now(),
+  unique (date, post)
+);
+
+create index assignments_doctor_idx on public.assignments (doctor_id);
+
+create table public.settings (
+  key text primary key,
+  value jsonb not null
+);
+
+create table public.audit_log (
+  id bigserial primary key,
+  at timestamptz default now(),
+  actor uuid,
+  table_name text,
+  row_id text,
+  action text check (action in ('INSERT', 'UPDATE', 'DELETE')),
+  before jsonb,
+  after jsonb
+);
+
+insert into public.settings (key, value) values
+  ('post_hours', '{"J1":12,"J2":12,"J3":9,"N1":12,"N2":12}'),
+  ('coefficients', '{"ferie":2.0,"weekend":1.5,"lundi":1.3,"vendredi":1.2,"nuit_semaine":1.2,"mercredi":1.1,"mardi":1.0,"jeudi":1.0}'),
+  ('holiday_overrides', '{"added":[],"removed":[]}'),
+  ('thresholds', '{"pct_orange":3,"pct_rouge":6,"pen_orange":0.05,"pen_rouge":0.10}');
+
+-- ─────────────────────────────────────────────────────────────── Fonctions d'identité
+
+create function public.current_doctor_id() returns uuid
+language sql stable security definer set search_path = '' as $$
+  select id from public.doctors where user_id = auth.uid()
+$$;
+
+create function public.is_admin() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce(
+    (select role in ('admin1', 'admin2') from public.doctors where user_id = auth.uid()),
+    false
+  )
+$$;
+
+-- Date du jour à Bruxelles (current_date suit le fuseau de la session, UTC sur Supabase).
+create function public.today_local() returns date
+language sql stable set search_path = '' as $$
+  select (now() at time zone 'Europe/Brussels')::date
+$$;
+
+-- Seule écriture permise à un utilisateur sur doctors : sa propre ligne, ce seul champ.
+create function public.mark_password_changed() returns void
+language sql volatile security definer set search_path = '' as $$
+  update public.doctors set must_change_password = false where user_id = auth.uid()
+$$;
+
+-- ─────────────────────────────────────────────────────────────── Journal
+
+-- Trigger générique. Arguments : colonnes formant l'identifiant de la ligne
+-- (défaut « id »), jointes par « - » dans audit_log.row_id.
+create function public.audit_row() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  rec jsonb := case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end;
+  key_cols text[] := case when tg_nargs = 0 then array['id'] else tg_argv end;
+  rid text;
+begin
+  select string_agg(rec ->> c, '-') into rid from unnest(key_cols) as c;
+  insert into public.audit_log (actor, table_name, row_id, action, before, after)
+  values (
+    auth.uid(),
+    tg_table_name,
+    rid,
+    tg_op,
+    case when tg_op in ('UPDATE', 'DELETE') then to_jsonb(old) end,
+    case when tg_op in ('INSERT', 'UPDATE') then to_jsonb(new) end
+  );
+  return null;
+end
+$$;
+
+create trigger doctors_audit after insert or update or delete on public.doctors
+  for each row execute function public.audit_row();
+create trigger months_audit after insert or update or delete on public.months
+  for each row execute function public.audit_row('year', 'month');
+create trigger assignments_audit after insert or update or delete on public.assignments
+  for each row execute function public.audit_row();
+create trigger settings_audit after insert or update or delete on public.settings
+  for each row execute function public.audit_row('key');
+
+-- ─────────────────────────────────────────────────────────────── Garde des mois
+
+-- Crée la ligne months en « preparation » si absente ; une modification d'un mois
+-- clôturé passe mais marque corrected_after_close (l'app ne refuse jamais).
+create function public.assignments_month_guard() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  d date;
+begin
+  foreach d in array case
+    when tg_op = 'INSERT' then array[new.date]
+    when tg_op = 'DELETE' then array[old.date]
+    else array[old.date, new.date]
+  end loop
+    insert into public.months (year, month)
+    values (extract(year from d)::int, extract(month from d)::int)
+    on conflict do nothing;
+    update public.months set corrected_after_close = true
+    where year = extract(year from d)::int and month = extract(month from d)::int
+      and status = 'cloture' and not corrected_after_close;
+  end loop;
+  if tg_op = 'UPDATE' then
+    new.updated_at := now();
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end
+$$;
+
+create trigger assignments_month_guard before insert or update or delete on public.assignments
+  for each row execute function public.assignments_month_guard();
+
+-- ─────────────────────────────────────────────────────────────── Droits
+
+-- Supabase accorde par défaut ALL (dont TRUNCATE, REFERENCES, TRIGGER) à anon et
+-- authenticated sur tout objet de public : on repart de zéro puis on accorde le strict
+-- nécessaire. Pas de DELETE sur doctors ni assignments : rien n'est supprimé
+-- physiquement (un départ coupe le login, un poste vide = doctor_id null).
+revoke execute on function public.current_doctor_id(), public.is_admin(),
+  public.today_local(), public.mark_password_changed(), public.audit_row(),
+  public.assignments_month_guard()
+  from public, anon, authenticated;
+grant execute on function public.current_doctor_id(), public.is_admin(),
+  public.today_local(), public.mark_password_changed() to authenticated;
+
+grant usage on schema public to authenticated, service_role;
+
+revoke all on public.doctors, public.months, public.assignments, public.settings,
+  public.audit_log from anon, authenticated;
+revoke all on sequence public.audit_log_id_seq from anon, authenticated;
+grant select, insert, update on public.doctors, public.assignments to authenticated;
+grant select, insert, update, delete on public.months, public.settings to authenticated;
+grant select on public.audit_log to authenticated;
+grant all on public.doctors, public.months, public.assignments, public.settings,
+  public.audit_log to service_role;
+grant usage on sequence public.audit_log_id_seq to service_role;
+
+-- ─────────────────────────────────────────────────────────────── RLS
+
+alter table public.doctors enable row level security;
+alter table public.months enable row level security;
+alter table public.assignments enable row level security;
+alter table public.settings enable row level security;
+alter table public.audit_log enable row level security;
+
+create policy doctors_read on public.doctors for select to authenticated using (true);
+create policy doctors_admin_insert on public.doctors for insert to authenticated
+  with check ((select public.is_admin()));
+create policy doctors_admin_update on public.doctors for update to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
+
+create policy months_read on public.months for select to authenticated using (true);
+create policy months_admin_insert on public.months for insert to authenticated
+  with check ((select public.is_admin()));
+create policy months_admin_update on public.months for update to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
+create policy months_admin_delete on public.months for delete to authenticated
+  using ((select public.is_admin()));
+
+create policy assignments_read on public.assignments for select to authenticated using (
+  (select public.is_admin()) or exists (
+    select 1 from public.months m
+    where m.year = extract(year from assignments.date)::int
+      and m.month = extract(month from assignments.date)::int
+      and m.status in ('publie', 'cloture')
+  )
+);
+create policy assignments_admin_insert on public.assignments for insert to authenticated
+  with check ((select public.is_admin()));
+create policy assignments_admin_update on public.assignments for update to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
+
+create policy settings_read on public.settings for select to authenticated using (true);
+create policy settings_admin_insert on public.settings for insert to authenticated
+  with check ((select public.is_admin()));
+create policy settings_admin_update on public.settings for update to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
+create policy settings_admin_delete on public.settings for delete to authenticated
+  using ((select public.is_admin()));
+
+create policy audit_log_admin_read on public.audit_log for select to authenticated
+  using ((select public.is_admin()));
+
+-- ═══════════ supabase/migrations/0002_echanges.sql
+-- Échanges de postes et notifications.
+-- Toute écriture passe par les fonctions security definer ci-dessous : elles verrouillent
+-- les postes concernés (ordre des verrous : assignments, puis exchange_requests, puis
+-- exchange_offers — le même que celui du trigger de caducité) et vérifient que le
+-- titulaire n'a pas changé. L'app ne refuse jamais un échange pour conflit d'horaire.
+
+-- ─────────────────────────────────────────────────────────────── Tables
+
+create table public.exchange_requests (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null check (kind in ('echange', 'cession')),
+  mode text not null check (mode in ('cible', 'cantonade')),
+  requester_id uuid not null references public.doctors,
+  assignment_id uuid not null references public.assignments,
+  target_doctor_id uuid references public.doctors,
+  target_assignment_id uuid references public.assignments,
+  status text not null default 'ouverte'
+    check (status in ('ouverte', 'conclue', 'refusee', 'retiree', 'caduque', 'annulee')),
+  created_at timestamptz not null default now(),
+  concluded_at timestamptz,
+  -- Posés à la conclusion : qui a repris le poste, et le poste donné en retour (échange).
+  -- Servent aussi à admin_cancel_exchange pour rétablir les titulaires d'avant.
+  taker_id uuid references public.doctors,
+  taken_assignment_id uuid references public.assignments,
+  check (mode = 'cantonade' or target_doctor_id is not null),
+  check (mode = 'cible' or (target_doctor_id is null and target_assignment_id is null)),
+  check (kind = 'cession' or mode = 'cantonade' or target_assignment_id is not null),
+  check (kind = 'echange' or target_assignment_id is null)
+);
+
+create index exchange_requests_assignment_idx on public.exchange_requests (assignment_id);
+create index exchange_requests_target_assignment_idx on public.exchange_requests (target_assignment_id);
+create index exchange_requests_taken_assignment_idx on public.exchange_requests (taken_assignment_id);
+
+create table public.exchange_offers (
+  id uuid primary key default gen_random_uuid(),
+  request_id uuid not null references public.exchange_requests,
+  offerer_id uuid not null references public.doctors,
+  offered_assignment_id uuid not null references public.assignments,
+  status text not null default 'proposee'
+    check (status in ('proposee', 'retenue', 'ecartee', 'retiree')),
+  created_at timestamptz not null default now()
+);
+
+create index exchange_offers_request_idx on public.exchange_offers (request_id);
+create index exchange_offers_assignment_idx on public.exchange_offers (offered_assignment_id);
+-- Un même poste n'est proposé qu'une fois à la fois pour une demande.
+create unique index exchange_offers_unique_open on public.exchange_offers (request_id, offered_assignment_id)
+  where status = 'proposee';
+
+create table public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  doctor_id uuid not null references public.doctors,
+  kind text not null,
+  message text not null,
+  link text,
+  created_at timestamptz not null default now(),
+  read_at timestamptz
+);
+
+create index notifications_doctor_idx on public.notifications (doctor_id, created_at);
+
+-- ─────────────────────────────────────────────────────────────── Caducité
+
+-- Un poste change de titulaire (admin, autre échange, service) : les demandes encore
+-- ouvertes qui comptaient sur l'ancien titulaire deviennent caduques, les offres de ce
+-- poste sont écartées. Les RPC passent leur propre demande en « conclue » / « annulee »
+-- AVANT de modifier les postes : ce trigger ne la touche donc pas.
+create function public.exchange_assignment_changed() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.exchange_requests set status = 'caduque'
+  where status = 'ouverte'
+    and (
+      (assignment_id = new.id and requester_id is distinct from new.doctor_id)
+      or (target_assignment_id = new.id and target_doctor_id is distinct from new.doctor_id)
+    );
+  update public.exchange_offers set status = 'ecartee'
+  where status = 'proposee'
+    and offered_assignment_id = new.id
+    and offerer_id is distinct from new.doctor_id;
+  return null;
+end
+$$;
+
+create trigger assignments_exchange_caducity after update of doctor_id on public.assignments
+  for each row when (old.doctor_id is distinct from new.doctor_id)
+  execute function public.exchange_assignment_changed();
+
+-- Une demande qui se ferme (quelle qu'en soit la raison) écarte ses offres en attente.
+create function public.exchange_request_closed() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.exchange_offers set status = 'ecartee'
+  where request_id = new.id and status = 'proposee';
+  return null;
+end
+$$;
+
+create trigger exchange_requests_closed after update of status on public.exchange_requests
+  for each row when (old.status = 'ouverte' and new.status <> 'ouverte')
+  execute function public.exchange_request_closed();
+
+-- ─────────────────────────────────────────────────────────────── Fonctions internes
+
+-- « J1 du 16/01/2027 »
+create function public.exchange_post_label(p_assignment_id uuid) returns text
+language sql stable security definer set search_path = '' as $$
+  select post || ' du ' || to_char(date, 'DD/MM/YYYY') from public.assignments where id = p_assignment_id
+$$;
+
+create function public.exchange_doctor_name(p_doctor_id uuid) returns text
+language sql stable security definer set search_path = '' as $$
+  select display_name from public.doctors where id = p_doctor_id
+$$;
+
+-- Notification interne (aussi utilisée par les congés, campagnes et publications).
+create function public.notify(p_doctor_ids uuid[], p_kind text, p_message text, p_link text)
+returns void
+language sql volatile security definer set search_path = '' as $$
+  insert into public.notifications (doctor_id, kind, message, link)
+  select distinct d, p_kind, p_message, p_link from unnest(p_doctor_ids) as d where d is not null
+$$;
+
+create function public.exchange_notify(p_doctor_ids uuid[], p_kind text, p_message text) returns void
+language sql volatile security definer set search_path = '' as $$
+  select public.notify(p_doctor_ids, p_kind, p_message, '/echanges')
+$$;
+
+-- Verrouille les postes donnés, toujours dans le même ordre (évite les interblocages).
+create function public.exchange_lock(p_assignment_ids uuid[]) returns void
+language sql volatile security definer set search_path = '' as $$
+  select null::void from (
+    select id from public.assignments where id = any(p_assignment_ids) order by id for update
+  ) as locked
+$$;
+
+-- Le poste doit être d'un mois publié et ne pas être passé.
+create function public.exchange_assert_open_post(p_date date) returns void
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if p_date < public.today_local() then
+    raise exception 'Ce poste est déjà passé';
+  end if;
+  if not exists (
+    select 1 from public.months
+    where year = extract(year from p_date)::int and month = extract(month from p_date)::int
+      and status = 'publie'
+  ) then
+    raise exception 'Le mois de ce poste n’est pas publié';
+  end if;
+end
+$$;
+
+create function public.exchange_raise_if_closed(p_status text) returns void
+language plpgsql immutable set search_path = '' as $$
+begin
+  if p_status = 'caduque' then
+    raise exception 'caduque';
+  elsif p_status = 'conclue' then
+    raise exception 'deja_reprise';
+  elsif p_status <> 'ouverte' then
+    raise exception 'Cette demande n’est plus ouverte';
+  end if;
+end
+$$;
+
+-- Lecture non verrouillée (contrôle d'accès sur des champs immuables).
+create function public.exchange_get(p_request_id uuid) returns public.exchange_requests
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  r public.exchange_requests;
+begin
+  select * into r from public.exchange_requests where id = p_request_id;
+  if not found then
+    raise exception 'Demande inconnue';
+  end if;
+  return r;
+end
+$$;
+
+-- Verrouille les postes de la demande (et p_extra), puis la demande ; vérifie qu'elle est
+-- ouverte, que les titulaires n'ont pas changé, que les postes sont publiés et à venir.
+create function public.exchange_load_open(p_request_id uuid, p_extra uuid default null)
+returns public.exchange_requests
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  r public.exchange_requests := public.exchange_get(p_request_id);
+  v_holder uuid;
+  v_date date;
+begin
+  perform public.exchange_lock(array[r.assignment_id, r.target_assignment_id, p_extra]);
+  select * into r from public.exchange_requests where id = p_request_id for update;
+  perform public.exchange_raise_if_closed(r.status);
+
+  -- Le trigger de caducité a normalement déjà fermé la demande ; contrôle de défense.
+  select doctor_id, date into v_holder, v_date from public.assignments where id = r.assignment_id;
+  if v_holder is distinct from r.requester_id then
+    raise exception 'caduque';
+  end if;
+  perform public.exchange_assert_open_post(v_date);
+  if r.target_assignment_id is not null then
+    select doctor_id, date into v_holder, v_date
+    from public.assignments where id = r.target_assignment_id;
+    if v_holder is distinct from r.target_doctor_id then
+      raise exception 'caduque';
+    end if;
+    perform public.exchange_assert_open_post(v_date);
+  end if;
+  return r;
+end
+$$;
+
+-- Applique une demande verrouillée : statut d'abord (le trigger de caducité l'ignore
+-- alors), puis les postes, puis les notifications (deux médecins + admins actifs).
+create function public.exchange_conclude(r public.exchange_requests, p_taker uuid, p_taken uuid)
+returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_message text;
+begin
+  if exists (select 1 from public.doctors where id = p_taker and (is_external or user_id is null)) then
+    raise exception 'Les médecins extérieurs ne participent pas aux échanges';
+  end if;
+
+  update public.exchange_requests
+  set status = 'conclue', concluded_at = now(), taker_id = p_taker, taken_assignment_id = p_taken
+  where id = r.id;
+  update public.assignments set doctor_id = p_taker where id = r.assignment_id;
+  if p_taken is not null then
+    update public.assignments set doctor_id = r.requester_id where id = p_taken;
+  end if;
+
+  if p_taken is null then
+    v_message := 'Échange conclu : ' || public.exchange_post_label(r.assignment_id)
+      || ' cédé par ' || public.exchange_doctor_name(r.requester_id)
+      || ' à ' || public.exchange_doctor_name(p_taker);
+  else
+    v_message := 'Échange conclu : ' || public.exchange_doctor_name(r.requester_id)
+      || ' reprend le ' || public.exchange_post_label(p_taken)
+      || ', ' || public.exchange_doctor_name(p_taker)
+      || ' reprend le ' || public.exchange_post_label(r.assignment_id);
+  end if;
+  perform public.exchange_notify(
+    array[r.requester_id, p_taker] || array(
+      select id from public.doctors
+      where role in ('admin1', 'admin2') and user_id is not null
+        and (end_date is null or end_date >= public.today_local())
+    ),
+    'echange_conclu',
+    v_message
+  );
+end
+$$;
+
+-- ─────────────────────────────────────────────────────────────── RPC
+
+create function public.create_exchange_request(
+  p_assignment_id uuid,
+  p_kind text,
+  p_mode text,
+  p_target_doctor_id uuid default null,
+  p_target_assignment_id uuid default null
+) returns uuid
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_me uuid := public.current_doctor_id();
+  v_target public.doctors;
+  v_post public.assignments;
+  v_id uuid;
+  v_message text;
+begin
+  if v_me is null then
+    raise exception 'Accès refusé';
+  end if;
+  if p_kind is null or p_kind not in ('echange', 'cession') then
+    raise exception 'Type de demande invalide';
+  end if;
+  if p_mode is null or p_mode not in ('cible', 'cantonade') then
+    raise exception 'Mode de demande invalide';
+  end if;
+  if p_mode = 'cantonade' and (p_target_doctor_id is not null or p_target_assignment_id is not null) then
+    raise exception 'Une demande à la cantonade ne vise personne';
+  end if;
+  if p_mode = 'cible' then
+    if p_target_doctor_id is null then
+      raise exception 'Médecin sollicité manquant';
+    end if;
+    if p_target_doctor_id = v_me then
+      raise exception 'Vous ne pouvez pas vous solliciter vous-même';
+    end if;
+    select * into v_target from public.doctors where id = p_target_doctor_id;
+    if not found then
+      raise exception 'Médecin sollicité inconnu';
+    end if;
+    if v_target.is_external or v_target.user_id is null then
+      raise exception 'Les médecins extérieurs ne participent pas aux échanges';
+    end if;
+    if p_kind = 'echange' and p_target_assignment_id is null then
+      raise exception 'Poste demandé en retour manquant';
+    end if;
+  end if;
+  if p_kind = 'cession' and p_target_assignment_id is not null then
+    raise exception 'Une cession ne demande pas de poste en retour';
+  end if;
+
+  perform public.exchange_lock(array[p_assignment_id, p_target_assignment_id]);
+
+  select * into v_post from public.assignments where id = p_assignment_id;
+  if not found then
+    raise exception 'Poste inconnu';
+  end if;
+  if v_post.doctor_id is distinct from v_me then
+    raise exception 'Ce poste ne vous appartient pas';
+  end if;
+  perform public.exchange_assert_open_post(v_post.date);
+
+  if p_target_assignment_id is not null then
+    select * into v_post from public.assignments where id = p_target_assignment_id;
+    if not found then
+      raise exception 'Poste inconnu';
+    end if;
+    if v_post.doctor_id is distinct from p_target_doctor_id then
+      raise exception 'Ce poste n’appartient pas au médecin sollicité';
+    end if;
+    perform public.exchange_assert_open_post(v_post.date);
+  end if;
+
+  insert into public.exchange_requests
+    (kind, mode, requester_id, assignment_id, target_doctor_id, target_assignment_id)
+  values (p_kind, p_mode, v_me, p_assignment_id, p_target_doctor_id, p_target_assignment_id)
+  returning id into v_id;
+
+  v_message := public.exchange_doctor_name(v_me) || case
+    when p_mode = 'cible' and p_kind = 'echange' then
+      ' vous propose son ' || public.exchange_post_label(p_assignment_id)
+      || ' contre votre ' || public.exchange_post_label(p_target_assignment_id)
+    when p_mode = 'cible' then
+      ' vous propose de reprendre son ' || public.exchange_post_label(p_assignment_id)
+    when p_kind = 'echange' then
+      ' cherche un échange pour son ' || public.exchange_post_label(p_assignment_id)
+    else
+      ' cède son ' || public.exchange_post_label(p_assignment_id)
+  end;
+  perform public.exchange_notify(
+    case when p_mode = 'cible' then array[p_target_doctor_id] else array(
+      select id from public.doctors
+      where id <> v_me and not is_external and user_id is not null
+        and (end_date is null or end_date >= public.today_local())
+    ) end,
+    'echange_demande',
+    v_message
+  );
+  return v_id;
+end
+$$;
+
+create function public.respond_exchange_request(p_request_id uuid, p_accept boolean) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  r public.exchange_requests := public.exchange_get(p_request_id);
+begin
+  if r.mode <> 'cible' or r.target_doctor_id is distinct from public.current_doctor_id() then
+    raise exception 'Seul le médecin sollicité peut répondre';
+  end if;
+  if p_accept is null then
+    raise exception 'Réponse manquante';
+  end if;
+
+  if p_accept then
+    r := public.exchange_load_open(p_request_id);
+    perform public.exchange_conclude(r, r.target_doctor_id, r.target_assignment_id);
+  else
+    select * into r from public.exchange_requests where id = p_request_id for update;
+    perform public.exchange_raise_if_closed(r.status);
+    update public.exchange_requests set status = 'refusee' where id = p_request_id;
+    perform public.exchange_notify(
+      array[r.requester_id],
+      'echange_refuse',
+      public.exchange_doctor_name(r.target_doctor_id) || ' a refusé votre demande pour le '
+        || public.exchange_post_label(r.assignment_id)
+    );
+  end if;
+end
+$$;
+
+create function public.offer_on_request(p_request_id uuid, p_offered_assignment_id uuid) returns uuid
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_me uuid := public.current_doctor_id();
+  r public.exchange_requests := public.exchange_get(p_request_id);
+  v_post public.assignments;
+  v_id uuid;
+begin
+  if v_me is null then
+    raise exception 'Accès refusé';
+  end if;
+  if r.kind <> 'echange' or r.mode <> 'cantonade' then
+    raise exception 'Cette demande n’accepte pas d’offre';
+  end if;
+  if r.requester_id = v_me then
+    raise exception 'Vous ne pouvez pas répondre à votre propre demande';
+  end if;
+
+  r := public.exchange_load_open(p_request_id, p_offered_assignment_id);
+  select * into v_post from public.assignments where id = p_offered_assignment_id;
+  if not found then
+    raise exception 'Poste inconnu';
+  end if;
+  if v_post.doctor_id is distinct from v_me then
+    raise exception 'Ce poste ne vous appartient pas';
+  end if;
+  perform public.exchange_assert_open_post(v_post.date);
+  if exists (
+    select 1 from public.exchange_offers
+    where request_id = p_request_id and offered_assignment_id = p_offered_assignment_id
+      and status = 'proposee'
+  ) then
+    raise exception 'Ce poste est déjà proposé pour cette demande';
+  end if;
+
+  insert into public.exchange_offers (request_id, offerer_id, offered_assignment_id)
+  values (p_request_id, v_me, p_offered_assignment_id)
+  returning id into v_id;
+
+  perform public.exchange_notify(
+    array[r.requester_id],
+    'echange_offre',
+    public.exchange_doctor_name(v_me) || ' propose son ' || public.exchange_post_label(p_offered_assignment_id)
+      || ' contre votre ' || public.exchange_post_label(r.assignment_id)
+  );
+  return v_id;
+end
+$$;
+
+create function public.choose_offer(p_offer_id uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  o public.exchange_offers;
+  r public.exchange_requests;
+  v_holder uuid;
+  v_date date;
+begin
+  select * into o from public.exchange_offers where id = p_offer_id;
+  if not found then
+    raise exception 'Offre inconnue';
+  end if;
+  r := public.exchange_get(o.request_id);
+  if r.requester_id is distinct from public.current_doctor_id() then
+    raise exception 'Seul le demandeur peut choisir une offre';
+  end if;
+
+  r := public.exchange_load_open(o.request_id, o.offered_assignment_id);
+  select * into o from public.exchange_offers where id = p_offer_id for update;
+  if o.status <> 'proposee' then
+    raise exception 'offre_indisponible';
+  end if;
+  select doctor_id, date into v_holder, v_date
+  from public.assignments where id = o.offered_assignment_id;
+  if v_holder is distinct from o.offerer_id then
+    raise exception 'offre_indisponible';
+  end if;
+  perform public.exchange_assert_open_post(v_date);
+
+  -- retenue avant la conclusion : le trigger de fermeture écarte les autres offres.
+  update public.exchange_offers set status = 'retenue' where id = p_offer_id;
+  perform public.exchange_conclude(r, o.offerer_id, o.offered_assignment_id);
+end
+$$;
+
+create function public.take_cession(p_request_id uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_me uuid := public.current_doctor_id();
+  r public.exchange_requests := public.exchange_get(p_request_id);
+begin
+  if v_me is null then
+    raise exception 'Accès refusé';
+  end if;
+  if r.kind <> 'cession' or r.mode <> 'cantonade' then
+    raise exception 'Cette demande n’est pas une cession à la cantonade';
+  end if;
+  if r.requester_id = v_me then
+    raise exception 'Vous ne pouvez pas reprendre votre propre poste';
+  end if;
+  -- Deux preneurs simultanés : le second attend le verrou du poste, puis voit la
+  -- demande « conclue » et reçoit « deja_reprise ».
+  r := public.exchange_load_open(p_request_id);
+  perform public.exchange_conclude(r, v_me, null);
+end
+$$;
+
+create function public.withdraw_exchange_request(p_request_id uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  r public.exchange_requests := public.exchange_get(p_request_id);
+begin
+  if r.requester_id is distinct from public.current_doctor_id() then
+    raise exception 'Seul le demandeur peut retirer sa demande';
+  end if;
+  select * into r from public.exchange_requests where id = p_request_id for update;
+  perform public.exchange_raise_if_closed(r.status);
+  update public.exchange_requests set status = 'retiree' where id = p_request_id;
+end
+$$;
+
+-- Annulation par un admin d'un échange conclu, quel que soit le statut du mois
+-- (une correction d'un mois clôturé est marquée par assignments_month_guard).
+create function public.admin_cancel_exchange(p_request_id uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  r public.exchange_requests;
+  v_holder uuid;
+begin
+  if not public.is_admin() then
+    raise exception 'Réservé aux admins';
+  end if;
+  r := public.exchange_get(p_request_id);
+  if r.status <> 'conclue' then
+    raise exception 'Seul un échange conclu peut être annulé';
+  end if;
+  -- Une demande conclue ne change plus de postes : les verrouiller d'abord est sûr.
+  perform public.exchange_lock(array[r.assignment_id, r.taken_assignment_id]);
+  select * into r from public.exchange_requests where id = p_request_id for update;
+  if r.status <> 'conclue' then
+    raise exception 'Seul un échange conclu peut être annulé';
+  end if;
+
+  select doctor_id into v_holder from public.assignments where id = r.assignment_id;
+  if v_holder is distinct from r.taker_id then
+    raise exception 'modifie_depuis';
+  end if;
+  if r.taken_assignment_id is not null then
+    select doctor_id into v_holder from public.assignments where id = r.taken_assignment_id;
+    if v_holder is distinct from r.requester_id then
+      raise exception 'modifie_depuis';
+    end if;
+  end if;
+
+  update public.exchange_requests set status = 'annulee' where id = p_request_id;
+  update public.assignments set doctor_id = r.requester_id where id = r.assignment_id;
+  if r.taken_assignment_id is not null then
+    update public.assignments set doctor_id = r.taker_id where id = r.taken_assignment_id;
+  end if;
+
+  perform public.exchange_notify(
+    array[r.requester_id, r.taker_id],
+    'echange_annule',
+    'Échange annulé par un admin : ' || public.exchange_post_label(r.assignment_id)
+      || ' rendu à ' || public.exchange_doctor_name(r.requester_id)
+      || coalesce(', ' || public.exchange_post_label(r.taken_assignment_id)
+        || ' rendu à ' || public.exchange_doctor_name(r.taker_id), '')
+  );
+end
+$$;
+
+-- Garde de « Repasser en préparation » : un échange conclu touche-t-il ce mois ?
+create function public.month_has_concluded_exchanges(p_year int, p_month int) returns boolean
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Réservé aux admins';
+  end if;
+  return exists (
+    select 1
+    from public.exchange_requests r
+    join public.assignments a on a.id in (r.assignment_id, r.taken_assignment_id)
+    where r.status = 'conclue'
+      and extract(year from a.date)::int = p_year
+      and extract(month from a.date)::int = p_month
+  );
+end
+$$;
+
+-- Lecture d'une demande (et de ses offres) : ouverte à la cantonade → tous ; sinon le
+-- demandeur, la cible, le preneur, un offrant, les admins. Security definer : évite la
+-- récursion entre les politiques des deux tables.
+create function public.can_read_exchange(p_request_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.is_admin()
+    or exists (
+      select 1 from public.exchange_requests r
+      where r.id = p_request_id
+        and (
+          (r.status = 'ouverte' and r.mode = 'cantonade')
+          or public.current_doctor_id() in (r.requester_id, r.target_doctor_id, r.taker_id)
+        )
+    )
+    or exists (
+      select 1 from public.exchange_offers o
+      where o.request_id = p_request_id and o.offerer_id = public.current_doctor_id()
+    )
+$$;
+
+-- ─────────────────────────────────────────────────────────────── Droits
+
+revoke execute on function
+  public.exchange_assignment_changed(), public.exchange_request_closed(),
+  public.exchange_post_label(uuid), public.exchange_doctor_name(uuid),
+  public.notify(uuid[], text, text, text), public.exchange_notify(uuid[], text, text),
+  public.exchange_lock(uuid[]),
+  public.exchange_assert_open_post(date), public.exchange_raise_if_closed(text),
+  public.exchange_get(uuid), public.exchange_load_open(uuid, uuid),
+  public.exchange_conclude(public.exchange_requests, uuid, uuid),
+  public.create_exchange_request(uuid, text, text, uuid, uuid),
+  public.respond_exchange_request(uuid, boolean), public.offer_on_request(uuid, uuid),
+  public.choose_offer(uuid), public.take_cession(uuid), public.withdraw_exchange_request(uuid),
+  public.admin_cancel_exchange(uuid), public.month_has_concluded_exchanges(int, int),
+  public.can_read_exchange(uuid)
+  from public, anon, authenticated;
+grant execute on function
+  public.create_exchange_request(uuid, text, text, uuid, uuid),
+  public.respond_exchange_request(uuid, boolean), public.offer_on_request(uuid, uuid),
+  public.choose_offer(uuid), public.take_cession(uuid), public.withdraw_exchange_request(uuid),
+  public.admin_cancel_exchange(uuid), public.month_has_concluded_exchanges(int, int),
+  public.can_read_exchange(uuid)
+  to authenticated;
+
+revoke all on public.exchange_requests, public.exchange_offers, public.notifications
+  from anon, authenticated;
+grant select on public.exchange_requests, public.exchange_offers, public.notifications to authenticated;
+grant update (read_at) on public.notifications to authenticated;
+grant all on public.exchange_requests, public.exchange_offers, public.notifications to service_role;
+
+-- ─────────────────────────────────────────────────────────────── RLS
+
+alter table public.exchange_requests enable row level security;
+alter table public.exchange_offers enable row level security;
+alter table public.notifications enable row level security;
+
+create policy exchange_requests_read on public.exchange_requests for select to authenticated
+  using (public.can_read_exchange(id));
+create policy exchange_offers_read on public.exchange_offers for select to authenticated
+  using (public.can_read_exchange(request_id));
+
+create policy notifications_read on public.notifications for select to authenticated
+  using (doctor_id = (select public.current_doctor_id()));
+create policy notifications_mark_read on public.notifications for update to authenticated
+  using (doctor_id = (select public.current_doctor_id()))
+  with check (doctor_id = (select public.current_doctor_id()));
+
+-- ═══════════ supabase/migrations/0003_conges.sql
+-- Congés, desiderata, campagnes et vacances scolaires.
+-- Un utilisateur n'encode (ou ne retire) ses congés et desiderata que pendant une campagne
+-- ouverte qui couvre les dates ; il ne lit jamais les desiderata des autres, ni leurs
+-- demandes de congé autres que validées. Les décisions passent par les admins.
+
+-- ─────────────────────────────────────────────────────────────── Tables
+
+create table public.campaigns (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null check (kind in ('conges', 'desiderata')),
+  first_month date not null check (first_month = date_trunc('month', first_month)::date),
+  last_month date not null check (last_month = date_trunc('month', last_month)::date),
+  deadline date,
+  status text not null default 'ouverte' check (status in ('ouverte', 'verrouillee')),
+  created_at timestamptz not null default now(),
+  check (last_month >= first_month)
+);
+
+create table public.leave_requests (
+  id uuid primary key default gen_random_uuid(),
+  doctor_id uuid not null references public.doctors,
+  campaign_id uuid references public.campaigns,
+  start_date date not null,
+  end_date date not null check (end_date >= start_date),
+  status text not null default 'en_attente'
+    check (status in ('en_attente', 'valide', 'refuse', 'annule')),
+  admin_comment text,
+  decided_by uuid references public.doctors,
+  decided_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index leave_requests_doctor_idx on public.leave_requests (doctor_id, start_date);
+create index leave_requests_campaign_idx on public.leave_requests (campaign_id);
+
+create table public.desiderata (
+  id uuid primary key default gen_random_uuid(),
+  doctor_id uuid not null references public.doctors,
+  campaign_id uuid not null references public.campaigns,
+  date date not null,
+  part text not null check (part in ('jour', 'nuit')),
+  unique (doctor_id, date, part)
+);
+
+create index desiderata_campaign_idx on public.desiderata (campaign_id);
+
+create table public.school_holidays (
+  id uuid primary key default gen_random_uuid(),
+  label text not null,
+  start_date date not null,
+  end_date date not null check (end_date >= start_date)
+);
+
+create trigger campaigns_audit after insert or update or delete on public.campaigns
+  for each row execute function public.audit_row();
+create trigger leave_requests_audit after insert or update or delete on public.leave_requests
+  for each row execute function public.audit_row();
+create trigger desiderata_audit after insert or update or delete on public.desiderata
+  for each row execute function public.audit_row();
+create trigger school_holidays_audit after insert or update or delete on public.school_holidays
+  for each row execute function public.audit_row();
+
+-- ─────────────────────────────────────────────────────────────── Couverture par campagne
+
+-- Chaque mois de p_start à p_end est-il couvert par une campagne ouverte du type donné ?
+-- (Une ou plusieurs campagnes peuvent couvrir la période.)
+create function public.open_campaign_covers(p_kind text, p_start date, p_end date) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select p_start is not null and p_end is not null and p_end >= p_start
+    and not exists (
+      select 1
+      from generate_series(
+        date_trunc('month', p_start), date_trunc('month', p_end), interval '1 month'
+      ) as m
+      where not exists (
+        select 1 from public.campaigns c
+        where c.kind = p_kind and c.status = 'ouverte'
+          and m::date between c.first_month and c.last_month
+      )
+    )
+$$;
+
+-- La campagne de desiderata donnée est-elle ouverte et couvre-t-elle la date ?
+create function public.desiderata_campaign_open(p_campaign_id uuid, p_date date) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.campaigns
+    where id = p_campaign_id and kind = 'desiderata' and status = 'ouverte'
+      and date_trunc('month', p_date)::date between first_month and last_month
+  )
+$$;
+
+-- ─────────────────────────────────────────────────────────────── Notifications
+
+-- Médecins actifs avec login (non partis, non extérieurs).
+create function public.active_doctor_ids() returns uuid[]
+language sql stable security definer set search_path = '' as $$
+  select coalesce(array_agg(id), '{}') from public.doctors
+  where not is_external and user_id is not null
+    and (end_date is null or end_date >= public.today_local())
+$$;
+
+-- Décision sur un congé : horodatage et auteur posés par la base.
+create function public.leave_request_decided() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.status in ('valide', 'refuse')
+    and (tg_op = 'INSERT' or old.status is distinct from new.status) then
+    new.decided_at := now();
+    new.decided_by := public.current_doctor_id();
+  end if;
+  return new;
+end
+$$;
+
+create trigger leave_requests_decided before insert or update of status on public.leave_requests
+  for each row execute function public.leave_request_decided();
+
+create function public.leave_request_notify() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.status in ('valide', 'refuse')
+    and (tg_op = 'INSERT' or old.status is distinct from new.status) then
+    perform public.notify(
+      array[new.doctor_id],
+      case when new.status = 'valide' then 'conge_valide' else 'conge_refuse' end,
+      'Votre congé du ' || to_char(new.start_date, 'DD/MM/YYYY')
+        || ' au ' || to_char(new.end_date, 'DD/MM/YYYY')
+        || case when new.status = 'valide' then ' a été validé' else ' a été refusé' end
+        || coalesce(' : ' || nullif(new.admin_comment, ''), ''),
+      '/mes-conges'
+    );
+  end if;
+  return null;
+end
+$$;
+
+create trigger leave_requests_notify after insert or update of status on public.leave_requests
+  for each row execute function public.leave_request_notify();
+
+create function public.campaign_opened_notify() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.notify(
+    public.active_doctor_ids(),
+    'campagne_ouverte',
+    case when new.kind = 'conges' then 'Campagne de congés ouverte' else 'Campagne de desiderata ouverte' end
+      || ' : ' || to_char(new.first_month, 'MM/YYYY')
+      || case when new.last_month > new.first_month
+           then ' à ' || to_char(new.last_month, 'MM/YYYY') else '' end
+      || coalesce(', jusqu’au ' || to_char(new.deadline, 'DD/MM/YYYY'), ''),
+    '/mes-conges'
+  );
+  return null;
+end
+$$;
+
+create trigger campaigns_opened_notify after insert on public.campaigns
+  for each row when (new.status = 'ouverte')
+  execute function public.campaign_opened_notify();
+
+-- Publication d'un mois (création directe en « publie » ou passage depuis « preparation » ;
+-- une réouverture après clôture n'est pas une nouvelle publication).
+create function public.month_published_notify() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.notify(
+    public.active_doctor_ids(),
+    'mois_publie',
+    'Le planning de ' || lpad(new.month::text, 2, '0') || '/' || new.year || ' est publié',
+    '/planning'
+  );
+  return null;
+end
+$$;
+
+create trigger months_published_insert_notify after insert on public.months
+  for each row when (new.status = 'publie')
+  execute function public.month_published_notify();
+create trigger months_published_update_notify after update of status on public.months
+  for each row when (old.status = 'preparation' and new.status = 'publie')
+  execute function public.month_published_notify();
+
+-- ─────────────────────────────────────────────────────────────── Droits
+
+revoke execute on function
+  public.open_campaign_covers(text, date, date), public.desiderata_campaign_open(uuid, date),
+  public.active_doctor_ids(), public.leave_request_decided(), public.leave_request_notify(),
+  public.campaign_opened_notify(), public.month_published_notify()
+  from public, anon, authenticated;
+-- Appelées par les politiques RLS (évaluées avec les droits de l'appelant).
+grant execute on function
+  public.open_campaign_covers(text, date, date), public.desiderata_campaign_open(uuid, date)
+  to authenticated;
+
+-- Pas de DELETE sur campaigns : une campagne se verrouille. Les seules suppressions
+-- physiques sont les retraits par leur auteur pendant une campagne ouverte (journalisés).
+revoke all on public.campaigns, public.leave_requests, public.desiderata, public.school_holidays
+  from anon, authenticated;
+grant select, insert, update on public.campaigns to authenticated;
+grant select, insert, update, delete on public.leave_requests, public.desiderata,
+  public.school_holidays to authenticated;
+grant all on public.campaigns, public.leave_requests, public.desiderata, public.school_holidays
+  to service_role;
+
+-- ─────────────────────────────────────────────────────────────── RLS
+
+alter table public.campaigns enable row level security;
+alter table public.leave_requests enable row level security;
+alter table public.desiderata enable row level security;
+alter table public.school_holidays enable row level security;
+
+create policy campaigns_read on public.campaigns for select to authenticated using (true);
+create policy campaigns_admin_insert on public.campaigns for insert to authenticated
+  with check ((select public.is_admin()));
+create policy campaigns_admin_update on public.campaigns for update to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
+
+create policy school_holidays_read on public.school_holidays for select to authenticated
+  using (true);
+create policy school_holidays_admin_insert on public.school_holidays for insert to authenticated
+  with check ((select public.is_admin()));
+create policy school_holidays_admin_update on public.school_holidays for update to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
+create policy school_holidays_admin_delete on public.school_holidays for delete to authenticated
+  using ((select public.is_admin()));
+
+-- Congés : les siens (tous statuts) et ceux des autres une fois validés.
+create policy leave_requests_read on public.leave_requests for select to authenticated using (
+  (select public.is_admin())
+  or doctor_id = (select public.current_doctor_id())
+  or status = 'valide'
+);
+create policy leave_requests_admin_insert on public.leave_requests for insert to authenticated
+  with check ((select public.is_admin()));
+create policy leave_requests_own_insert on public.leave_requests for insert to authenticated
+  with check (
+    doctor_id = (select public.current_doctor_id())
+    and status = 'en_attente'
+    and admin_comment is null and decided_by is null and decided_at is null
+    and (campaign_id is null or exists (
+      select 1 from public.campaigns c where c.id = leave_requests.campaign_id and c.kind = 'conges'
+    ))
+    and public.open_campaign_covers('conges', start_date, end_date)
+  );
+-- Seuls les admins modifient une demande (statut, commentaire) ; un utilisateur retire la
+-- sienne tant qu'elle est en attente et que la campagne est ouverte.
+create policy leave_requests_admin_update on public.leave_requests for update to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
+create policy leave_requests_own_delete on public.leave_requests for delete to authenticated
+  using (
+    doctor_id = (select public.current_doctor_id())
+    and status = 'en_attente'
+    and public.open_campaign_covers('conges', start_date, end_date)
+  );
+
+-- Desiderata : jamais ceux des autres ; écriture pendant la campagne qui couvre la date.
+create policy desiderata_read on public.desiderata for select to authenticated using (
+  (select public.is_admin()) or doctor_id = (select public.current_doctor_id())
+);
+create policy desiderata_admin_insert on public.desiderata for insert to authenticated
+  with check ((select public.is_admin()));
+create policy desiderata_admin_update on public.desiderata for update to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
+create policy desiderata_own_insert on public.desiderata for insert to authenticated
+  with check (
+    doctor_id = (select public.current_doctor_id())
+    and public.desiderata_campaign_open(campaign_id, date)
+  );
+create policy desiderata_own_update on public.desiderata for update to authenticated
+  using (
+    doctor_id = (select public.current_doctor_id())
+    and public.desiderata_campaign_open(campaign_id, date)
+  )
+  with check (
+    doctor_id = (select public.current_doctor_id())
+    and public.desiderata_campaign_open(campaign_id, date)
+  );
+create policy desiderata_own_delete on public.desiderata for delete to authenticated
+  using (
+    doctor_id = (select public.current_doctor_id())
+    and public.desiderata_campaign_open(campaign_id, date)
+  );
+
+-- ═══════════ supabase/migrations/0004_alertes.sql
+-- Alertes retirées par un admin. Les alertes elles-mêmes sont calculées côté client
+-- (src/domain/alerts.ts) ; la signature d'une alerte change dès que les postes concernés
+-- changent, ce qui la fait réapparaître.
+
+create table public.alert_dismissals (
+  signature text primary key,
+  rule text not null,
+  doctor_id uuid not null references public.doctors,
+  date date not null,
+  comment text,
+  dismissed_by uuid not null default public.current_doctor_id() references public.doctors,
+  dismissed_at timestamptz not null default now()
+);
+
+create index alert_dismissals_date_idx on public.alert_dismissals (date);
+
+create trigger alert_dismissals_audit after insert or update or delete on public.alert_dismissals
+  for each row execute function public.audit_row('signature');
+
+revoke all on public.alert_dismissals from anon, authenticated;
+grant select, insert, update on public.alert_dismissals to authenticated;
+grant all on public.alert_dismissals to service_role;
+
+alter table public.alert_dismissals enable row level security;
+
+create policy alert_dismissals_read on public.alert_dismissals for select to authenticated
+  using (true);
+create policy alert_dismissals_admin_insert on public.alert_dismissals for insert to authenticated
+  with check ((select public.is_admin()) and dismissed_by = (select public.current_doctor_id()));
+create policy alert_dismissals_admin_update on public.alert_dismissals for update to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
+
+-- ═══════════ supabase/migrations/0005_journal_acteur.sql
+-- Journal : l'auteur est aussi retenu par son identifiant de médecin. Un départ supprime le login
+-- (doctors.user_id passe à null) mais le médecin et son historique restent : le journal doit
+-- continuer à afficher son nom.
+
+alter table public.audit_log add column actor_doctor_id uuid references public.doctors (id);
+
+create index audit_log_actor_doctor_idx on public.audit_log (actor_doctor_id);
+
+update public.audit_log a set actor_doctor_id = d.id
+from public.doctors d
+where d.user_id = a.actor;
+
+create or replace function public.audit_row() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  rec jsonb := case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end;
+  key_cols text[] := case when tg_nargs = 0 then array['id'] else tg_argv end;
+  rid text;
+begin
+  select string_agg(rec ->> c, '-') into rid from unnest(key_cols) as c;
+  insert into public.audit_log (actor, actor_doctor_id, table_name, row_id, action, before, after)
+  values (
+    auth.uid(),
+    public.current_doctor_id(),
+    tg_table_name,
+    rid,
+    tg_op,
+    case when tg_op in ('UPDATE', 'DELETE') then to_jsonb(old) end,
+    case when tg_op in ('INSERT', 'UPDATE') then to_jsonb(new) end
+  );
+  return null;
+end
+$$;
+
+-- ═══════════ supabase/migrations/0006_corrections.sql
+-- Corrections de la revue finale.
+
+-- ─────────────────────────────────────────────────────────────── Journal des échanges
+
+-- Les demandes et offres d'échange sont journalisées comme les autres tables (l'auteur est
+-- celui qui appelle la fonction d'échange : demandeur, médecin sollicité, offrant ou admin).
+create trigger exchange_requests_audit after insert or update or delete on public.exchange_requests
+  for each row execute function public.audit_row();
+create trigger exchange_offers_audit after insert or update or delete on public.exchange_offers
+  for each row execute function public.audit_row();
+
+-- ─────────────────────────────────────────────────────────────── Alertes retirées
+
+-- Un retrait d'alerte « desiderata » révèle un desiderata : seuls les admins et le médecin
+-- concerné le lisent.
+drop policy alert_dismissals_read on public.alert_dismissals;
+create policy alert_dismissals_read on public.alert_dismissals for select to authenticated using (
+  (select public.is_admin())
+  or rule <> 'desiderata'
+  or doctor_id = (select public.current_doctor_id())
+);
+
+-- Un admin qui modifie un retrait en devient l'auteur : il ne peut l'attribuer à personne d'autre.
+drop policy alert_dismissals_admin_update on public.alert_dismissals;
+create policy alert_dismissals_admin_update on public.alert_dismissals for update to authenticated
+  using ((select public.is_admin()))
+  with check ((select public.is_admin()) and dismissed_by = (select public.current_doctor_id()));
+
+-- ─────────────────────────────────────────────────────────────── Pas de suppression physique
+
+-- Mois et réglages : l'app ne les supprime jamais (un mois change de statut, un réglage de valeur).
+drop policy months_admin_delete on public.months;
+drop policy settings_admin_delete on public.settings;
+revoke delete on public.months, public.settings from authenticated;
+
+-- Congés : un médecin ne supprime plus sa demande, il la retire (statut « annule »). Seuls les
+-- desiderata se suppriment encore physiquement.
+drop policy leave_requests_own_delete on public.leave_requests;
+revoke delete on public.leave_requests from authenticated;
+
+-- Retrait de sa propre demande, en attente, pendant une campagne de congés ouverte qui la couvre.
+-- Fonction plutôt que politique UPDATE : seul le statut change, et seulement vers « annule »
+-- (une politique laisserait modifier les dates ou s'auto-valider).
+create function public.withdraw_leave_request(p_request_id uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  update public.leave_requests set status = 'annule'
+  where id = p_request_id
+    and doctor_id = public.current_doctor_id()
+    and status = 'en_attente'
+    and public.open_campaign_covers('conges', start_date, end_date);
+  if not found then
+    raise exception 'Cette demande ne peut pas être retirée (elle n’est plus en attente ou la campagne est fermée)';
+  end if;
+end
+$$;
+
+revoke execute on function public.withdraw_leave_request(uuid) from public, anon, authenticated;
+grant execute on function public.withdraw_leave_request(uuid) to authenticated;
+
+-- ═══════════ supabase/seed/vacances_scolaires.sql
+-- Vacances scolaires de la Communauté flamande, 2025-2026 → 2027-2028.
+-- À vérifier sur onderwijs.vlaanderen.be avant la mise en ligne ; modifiables dans les réglages.
+insert into public.school_holidays (label, start_date, end_date) values
+  ('Toussaint 2025', '2025-10-27', '2025-11-02'),
+  ('Noël 2025-2026', '2025-12-22', '2026-01-04'),
+  ('Carnaval 2026', '2026-02-16', '2026-02-22'),
+  ('Pâques 2026', '2026-04-06', '2026-04-19'),
+  ('Été 2026', '2026-07-01', '2026-08-31'),
+  ('Toussaint 2026', '2026-11-02', '2026-11-08'),
+  ('Noël 2026-2027', '2026-12-21', '2027-01-03'),
+  ('Carnaval 2027', '2027-02-08', '2027-02-14'),
+  ('Pâques 2027', '2027-03-29', '2027-04-11'),
+  ('Été 2027', '2027-07-01', '2027-08-31'),
+  ('Toussaint 2027', '2027-11-01', '2027-11-07'),
+  ('Noël 2027-2028', '2027-12-27', '2028-01-09'),
+  ('Carnaval 2028', '2028-02-28', '2028-03-05'),
+  ('Pâques 2028', '2028-04-03', '2028-04-16'),
+  ('Été 2028', '2028-07-01', '2028-08-31');
