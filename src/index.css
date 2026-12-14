@@ -17,3 +17,42 @@ body {
   background: color-mix(in srgb, var(--cell-color) var(--highlight-strength), var(--color-bg));
   font-weight: 600;
 }
+
+/* Impression : feuille A4 portrait, fond blanc, sans navigation ni boutons. */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+    --color-bg: #ffffff;
+    --color-text: #1d1d1f;
+    --color-text-muted: #6e6e73;
+    --color-separator: rgba(0, 0, 0, 0.15);
+    --color-row-weekend: rgba(120, 120, 128, 0.18);
+    --color-row-holiday: rgba(120, 120, 128, 0.28);
+    --color-holiday-text: #1d1d1f;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  nav,
+  button,
+  [role='status'] {
+    display: none !important;
+  }
+
+  .print-page {
+    max-width: none;
+    padding: 0;
+  }
+
+  .print-page tr {
+    break-inside: avoid;
+  }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import type { CSSProperties, TouchEvent } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
 import { detectAlerts, withoutDismissed } from '../../domain/alerts'
@@ -84,6 +84,14 @@ function Chevron({ direction }: { direction: 'left' | 'right' }) {
         strokeLinejoin="round"
         d={direction === 'left' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}
       />
+    </svg>
+  )
+}
+
+function ShareIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 15V4M8 8l4-4 4 4M6 11H5a1 1 0 00-1 1v7a1 1 0 001 1h14a1 1 0 001-1v-7a1 1 0 00-1-1h-1" />
     </svg>
   )
 }
@@ -287,7 +295,7 @@ export default function PlanningPage() {
     <div
       className={`mx-auto ${isEditing ? 'max-w-6xl' : 'max-w-3xl'} ${highlightedDoctors.length > 0 ? 'pb-16 lg:pb-20' : ''}`}
     >
-      <div className="flex h-11 items-center justify-end px-2">
+      <div className="flex h-11 items-center justify-end gap-1 px-2">
         {canEdit && (
           <button
             type="button"
@@ -298,6 +306,15 @@ export default function PlanningPage() {
           >
             {isEditing ? 'Terminé' : 'Modifier'}
           </button>
+        )}
+        {current && assignments !== null && current.info.status !== 'preparation' && (
+          <Link
+            to={`/imprimer/${ym.year}/${ym.month}`}
+            aria-label="Imprimer ou partager ce mois"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-accent)] hover:bg-[var(--color-surface)] active:opacity-60"
+          >
+            <ShareIcon />
+          </Link>
         )}
       </div>
       <header className="flex items-end justify-between gap-2 px-4 pb-2">
