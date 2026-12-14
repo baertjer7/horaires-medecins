@@ -68,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) {
         return error.message === 'Invalid login credentials'
           ? 'E-mail ou mot de passe incorrect'
-          : 'Connexion impossible pour le moment. Réessayez dans un instant.'
+          : `Connexion impossible pour le moment. Réessayez dans un instant. (détail : ${error.message})`
       }
       await refresh()
       return null
