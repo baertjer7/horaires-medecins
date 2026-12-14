@@ -5,6 +5,7 @@ import { RequireAuth, RequireRole } from './auth/RequireRole'
 import { AppLayout } from './components/Layout'
 import AlertsPage from './features/admin/AlertsPage'
 import DoctorsPage from './features/admin/DoctorsPage'
+import SettingsPage from './features/admin/SettingsPage'
 import ExchangesPage from './features/exchanges/ExchangesPage'
 import CampaignsPage from './features/leave/CampaignsPage'
 import LeaveValidationPage from './features/leave/LeaveValidationPage'
@@ -31,7 +32,6 @@ function LeaveAdminPage() {
 }
 
 const adminPages: [string, string][] = [
-  ['reglages', 'Réglages'],
   ['journal', 'Journal et export'],
 ]
 
@@ -54,6 +54,7 @@ export default function AppRoutes() {
             <Route path="/gestion/statistiques" element={<StatsPage />} />
             <Route path="/gestion/alertes" element={<AlertsPage />} />
             <Route path="/gestion/medecins" element={<DoctorsPage />} />
+            <Route path="/gestion/reglages" element={<SettingsPage />} />
             <Route path="/gestion/conges" element={<LeaveAdminPage />} />
           </Route>
         </Route>

@@ -264,3 +264,45 @@ export async function getSchoolHolidays(): Promise<SchoolHoliday[]> {
     endDate: r.end_date,
   }))
 }
+
+/** Vacances scolaires avec leur identifiant, pour l'écran Réglages. */
+export interface SchoolHolidayRow extends SchoolHoliday {
+  id: string
+}
+
+export type SchoolHolidayInput = SchoolHoliday
+
+export async function getSchoolHolidayRows(): Promise<SchoolHolidayRow[]> {
+  const { data, error } = await supabase
+    .from('school_holidays')
+    .select('id, label, start_date, end_date')
+    .order('start_date')
+  if (error) throw error
+  return (data as { id: string; label: string; start_date: string; end_date: string }[]).map((r) => ({
+    id: r.id,
+    label: r.label,
+    startDate: r.start_date,
+    endDate: r.end_date,
+  }))
+}
+
+const holidayColumns = (h: SchoolHolidayInput) => ({
+  label: h.label,
+  start_date: h.startDate,
+  end_date: h.endDate,
+})
+
+export async function createSchoolHoliday(h: SchoolHolidayInput): Promise<void> {
+  const { error } = await supabase.from('school_holidays').insert(holidayColumns(h))
+  if (error) throw error
+}
+
+export async function updateSchoolHoliday(id: string, h: SchoolHolidayInput): Promise<void> {
+  const { error } = await supabase.from('school_holidays').update(holidayColumns(h)).eq('id', id)
+  if (error) throw error
+}
+
+export async function deleteSchoolHoliday(id: string): Promise<void> {
+  const { error } = await supabase.from('school_holidays').delete().eq('id', id)
+  if (error) throw error
+}
