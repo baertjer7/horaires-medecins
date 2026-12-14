@@ -301,13 +301,13 @@ Convention pour toute la phase C : chaque `src/lib/api/*.ts` expose des fonction
 
 **Interfaces :**
 - Edge Function `admin-users` (POST JSON), vérifie que l'appelant (JWT) est un admin via `doctors`, utilise la clé service :
-  - `{ action: 'create', displayName, email, role, startDate, tempPassword }` → `auth.admin.createUser({ email, password, email_confirm: true })` + insert `doctors` (`must_change_password = true`) → `{ doctorId }`
-  - `{ action: 'create_external', displayName, startDate }` → insert `doctors` avec `is_external = true`, sans user
+  - `{ action: 'create', displayName, shortName, color, email, role, startDate, tempPassword }` → `auth.admin.createUser({ email, password, email_confirm: true })` + insert `doctors` (`must_change_password = true`) → `{ doctorId }`
+  - `{ action: 'create_external', displayName, shortName, color, startDate }` → insert `doctors` avec `is_external = true`, sans user
   - `{ action: 'remove_login', doctorId, endDate }` → `auth.admin.deleteUser(userId)` (le FK passe `user_id` à null), `end_date = endDate`
   - `{ action: 'reset_password', doctorId, tempPassword }` → `updateUserById` + `must_change_password = true`
   - Toute autre action ou appelant non admin → 403 `{ error: 'Accès réservé aux admins' }`.
 - `logic.ts` : `validateRequest(body: unknown): { ok: true; req: AdminRequest } | { ok: false; error: string }` (mot de passe provisoire ≥ 8 caractères, e-mail valide, rôle autorisé).
-- Client : `createDoctor`, `createExternal`, `removeLogin`, `resetPassword`, `updateDoctor(id, { displayName, role, fixedDays })` (ce dernier en update direct, RLS admin).
+- Client : `createDoctor`, `createExternal`, `removeLogin`, `resetPassword`, `updateDoctor(id, { displayName, shortName, color, role, fixedDays })` (ce dernier en update direct, RLS admin).
 - `DoctorsPage` : liste (actifs, extérieurs, partis), bouton « Nouveau médecin » (formulaire nom, abréviation de 3 lettres, couleur choisie dans une palette de 16 teintes distinctes — la première libre est proposée —, e-mail, rôle, date d'arrivée, mot de passe provisoire généré et affiché une fois à copier), « Supprimer le login » (confirmation, date de départ), « Réinitialiser le mot de passe », case « jours fixes ».
 - [ ] **Step 1 : tests** : `validateRequest` refuse un mot de passe de 6 caractères et un rôle `superadmin` ; `DoctorsPage` affiche le mot de passe provisoire après création ; « Supprimer le login » demande une confirmation et appelle `removeLogin` avec la date choisie.
 - [ ] **Step 2 :** FAIL. **Step 3 :** implémenter. **Step 4 :** PASS. **Step 5 :** commit `Gestion des médecins et logins`.
