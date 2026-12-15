@@ -417,10 +417,12 @@ function DoctorEditor({
   const [password, setPassword] = useState<string | null>(null)
   const [error, setError] = useState<Message | null>(null)
   const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState(false)
 
   async function run(action: () => Promise<void>) {
     setBusy(true)
     setError(null)
+    setSaved(false)
     try {
       await action()
       await onChanged()
@@ -436,7 +438,10 @@ function DoctorEditor({
       setError(NAME_TAKEN_MESSAGE)
       return
     }
-    void run(() => updateDoctor(doctor.id, { displayName: displayName.trim(), shortName, color, role, fixedDays }))
+    void run(async () => {
+      await updateDoctor(doctor.id, { displayName: displayName.trim(), shortName, color, role, fixedDays })
+      setSaved(true)
+    })
   }
 
   function onReset() {
@@ -519,6 +524,11 @@ function DoctorEditor({
         {t('doctors.fixedDays')}
       </label>
       {error && <ErrorText>{t(error.key, error.params)}</ErrorText>}
+      {saved && !error && (
+        <p role="status" className="text-sm text-[var(--color-success)]">
+          {t('doctors.saved')}
+        </p>
+      )}
       <button type="submit" disabled={busy} className={`${buttonClass} sm:w-auto sm:self-start`}>
         {t('common.save')}
       </button>

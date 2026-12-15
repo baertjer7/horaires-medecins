@@ -426,6 +426,8 @@ export const nl: Dictionary = {
   'doctors.deleteHint': 'Enkel mogelijk zonder geschiedenis (shifts, verlof, ruilen, meldingen). Gebruik anders "Als vertrokken markeren" of "Login verwijderen".',
   'doctors.deleteConfirm': 'Definitieve verwijdering bevestigen',
   'doctors.error.generic': 'Dit is momenteel niet mogelijk. Probeer opnieuw.',
+  'doctors.error.notSaved': 'Wijziging niet opgeslagen: herlaad de pagina en probeer opnieuw',
+  'doctors.saved': 'Opgeslagen ✓ — de nieuwe naam verschijnt overal (planning, menu’s, afdrukken).',
   'doctors.error.nameTaken': 'Deze naam is al in gebruik, voeg een initiaal toe',
   'doctors.error.adminOnly': 'Toegang enkel voor admins',
   'doctors.error.selfForbidden': 'U kunt uw eigen account niet op deze manier wijzigen',

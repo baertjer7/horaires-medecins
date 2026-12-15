@@ -426,6 +426,8 @@ export const fr = {
   'doctors.deleteHint': 'Possible seulement sans historique (shifts, congés, échanges, alertes). Sinon, utilisez « Marquer comme parti » ou « Supprimer le login ».',
   'doctors.deleteConfirm': 'Confirmer la suppression définitive',
   'doctors.error.generic': 'Opération impossible pour le moment. Réessayez.',
+  'doctors.error.notSaved': 'Modification non enregistrée : rechargez la page et réessayez',
+  'doctors.saved': 'Enregistré ✓ — le nouveau nom apparaît partout (planning, menus, impression).',
   'doctors.error.nameTaken': 'Ce nom est déjà utilisé, ajoutez une initiale',
   'doctors.error.adminOnly': 'Accès réservé aux admins',
   'doctors.error.selfForbidden': 'Vous ne pouvez pas modifier votre propre compte ainsi',

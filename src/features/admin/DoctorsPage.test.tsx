@@ -162,6 +162,32 @@ describe('DoctorsPage', () => {
     expect(within(row).getByRole('button', { name: 'Copier' })).toBeInTheDocument()
   })
 
+  it('renommer : les deux noms sont envoyés et « Enregistré » confirme', async () => {
+    api.updateDoctor.mockResolvedValue(undefined)
+    renderPage()
+    const row = await openDoctor('Jeanne Martin')
+    const full = within(row).getByLabelText('Nom complet')
+    await userEvent.clear(full)
+    await userEvent.type(full, 'Jeanne de Leu')
+    const short = within(row).getByLabelText('Nom dans la grille')
+    await userEvent.clear(short)
+    await userEvent.type(short, 'de Leu')
+    await userEvent.click(within(row).getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() =>
+      expect(api.updateDoctor).toHaveBeenCalledWith('d1', expect.objectContaining({ displayName: 'Jeanne de Leu', shortName: 'de Leu' })),
+    )
+    expect(await within(row).findByRole('status')).toHaveTextContent('Enregistré')
+  })
+
+  it('renommer refusé : message d’erreur, pas de « Enregistré »', async () => {
+    api.updateDoctor.mockRejectedValue(new LocalizedError('doctors.error.notSaved'))
+    renderPage()
+    const row = await openDoctor('Jeanne Martin')
+    await userEvent.click(within(row).getByRole('button', { name: 'Enregistrer' }))
+    expect(await within(row).findByText(/Modification non enregistrée/)).toBeInTheDocument()
+    expect(within(row).queryByRole('status')).toBeNull()
+  })
+
   it('un admin ne peut ni supprimer son propre login ni changer son propre rôle', async () => {
     renderPage()
     const row = await openDoctor('Moi Admin')

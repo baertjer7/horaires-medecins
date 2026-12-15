@@ -6,10 +6,11 @@ import { adminUsersMessage, createDoctor, removeLogin, updateDoctor } from './do
 
 const invoke = vi.hoisted(() => vi.fn())
 const eq = vi.hoisted(() => vi.fn())
+const select = vi.hoisted(() => vi.fn())
 vi.mock('../supabase', () => ({
   supabase: {
     functions: { invoke },
-    from: () => ({ update: () => ({ eq }) }),
+    from: () => ({ update: () => ({ eq: (...a: unknown[]) => { eq(...a); return { select } } }) }),
   },
 }))
 
@@ -50,10 +51,24 @@ describe('appels à admin-users', () => {
 
 describe('updateDoctor', () => {
   it('conflit d’unicité → message sur le nom', async () => {
-    eq.mockResolvedValue({ error: { code: '23505' } })
+    select.mockResolvedValue({ data: null, error: { code: '23505' } })
     await expect(
       updateDoctor('d1', { displayName: 'A B', shortName: 'B', color: '1', role: 'utilisateur', fixedDays: true }),
     ).rejects.toThrow('Ce nom est déjà utilisé, ajoutez une initiale')
+  })
+
+  it('aucune ligne modifiée (refus silencieux) → erreur « non enregistré »', async () => {
+    select.mockResolvedValue({ data: [], error: null })
+    const err = await updateDoctor('d1', { displayName: 'A B', shortName: 'B', color: '1', role: 'utilisateur', fixedDays: false }).catch((e: unknown) => e)
+    expect((err as LocalizedError).key).toBe('doctors.error.notSaved')
+  })
+
+  it('une ligne modifiée → succès', async () => {
+    select.mockResolvedValue({ data: [{ id: 'd1' }], error: null })
+    await expect(
+      updateDoctor('d1', { displayName: 'A B', shortName: 'B', color: '1', role: 'utilisateur', fixedDays: false }),
+    ).resolves.toBeUndefined()
+    expect(eq).toHaveBeenCalledWith('id', 'd1')
   })
 })
 

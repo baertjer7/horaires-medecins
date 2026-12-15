@@ -178,7 +178,7 @@ export interface DoctorUpdate {
 
 /** Mise à jour directe (RLS : admins seulement). */
 export async function updateDoctor(id: string, u: DoctorUpdate): Promise<void> {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('doctors')
     .update({
       display_name: u.displayName,
@@ -188,7 +188,10 @@ export async function updateDoctor(id: string, u: DoctorUpdate): Promise<void> {
       fixed_days: u.fixedDays,
     })
     .eq('id', id)
+    .select('id')
   if (error) throw error.code === '23505' ? new LocalizedError('doctors.error.nameTaken') : genericError()
+  // RLS : une mise à jour refusée ne renvoie pas d'erreur, seulement aucune ligne.
+  if (!data || data.length === 0) throw new LocalizedError('doctors.error.notSaved')
 }
 
 /** Départ d'un médecin sans login (extérieur) : simple date de fin (RLS admin). */

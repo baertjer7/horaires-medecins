@@ -188,3 +188,17 @@ test('le journal retient le médecin auteur, même après la suppression de son 
   expect(log.rows[0].actor_doctor_id).toBe(admin.doctorId)
   expect(log.rows[0].actor).toBe(admin.userId)
 })
+
+test('un admin renomme un médecin (nom complet et nom dans la grille) ; un utilisateur ne peut pas', async () => {
+  const r = await asUser(admin.userId, (c) =>
+    c.query("update doctors set display_name = 'Jean de Leu', short_name = 'de Leu' where id = $1 returning id", [user.doctorId]),
+  )
+  expect(r.rowCount).toBe(1)
+  const after = await asService((c) => c.query('select display_name, short_name from doctors where id = $1', [user.doctorId]))
+  expect(after.rows[0]).toEqual({ display_name: 'Jean de Leu', short_name: 'de Leu' })
+
+  const refused = await asUser(user.userId, (c) =>
+    c.query("update doctors set short_name = 'Pirate' where id = $1 returning id", [user.doctorId]),
+  )
+  expect(refused.rowCount).toBe(0)
+})
