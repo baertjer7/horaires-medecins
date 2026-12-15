@@ -24,6 +24,24 @@ export async function getAssignments(from: IsoDate, to: IsoDate): Promise<Assign
   return rows.map((r) => ({ id: r.id, date: r.date, post: r.post, doctorId: r.doctor_id }))
 }
 
+/**
+ * Postes tenus aux dates données (historique des fériés Or sur plusieurs années : quelques dates par an seulement).
+ * La RLS masque les mois non publiés aux utilisateurs.
+ */
+export async function getAssignmentsOnDates(dates: IsoDate[]): Promise<Assignment[]> {
+  if (dates.length === 0) return []
+  const rows = await fetchAllPages<AssignmentRow>((start, end) =>
+    supabase
+      .from('assignments')
+      .select('id, date, post, doctor_id')
+      .in('date', dates)
+      .order('date')
+      .order('post')
+      .range(start, end),
+  )
+  return rows.map((r) => ({ id: r.id, date: r.date, post: r.post, doctorId: r.doctor_id }))
+}
+
 /** Attribue (ou vide, avec `null`) un poste ; une ligne par (date, poste). Admins (RLS). */
 export async function setAssignment(date: IsoDate, post: PostCode, doctorId: string | null): Promise<void> {
   const { error } = await supabase

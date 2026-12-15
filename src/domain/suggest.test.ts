@@ -258,3 +258,52 @@ describe('stats_start dans les suggestions', () => {
     expect(xmas2.lastYearDoctorIds).toEqual(['A'])
   })
 })
+
+describe('médailles et rotation Or', () => {
+  const doctors = [doc('A'), doc('B'), doc('C'), doc('D')]
+  const history = [
+    asg('2025-12-25', 'J1', 'A'), asg('2024-12-25', 'J1', 'B'), asg('2023-12-25', 'J1', 'C'), // D : jamais le 25
+    asg('2025-12-24', 'J1', 'D'), // D a fait le 24, pas le 25
+  ]
+  const input = {
+    from: '2027-12-01', months: 1, assignments: [] as Assignment[], lastYearAssignments: [] as Assignment[],
+    doctors, settings: S, yearPeriod: year,
+  }
+  it('chaque férié porte sa médaille', () => {
+    const r = upcomingHolidays({ ...input, from: '2027-11-01', months: 2, orHistory: history })
+    expect(r.map((h) => [h.date, h.medal])).toEqual([
+      ['2027-11-01', 'bronze'], ['2027-11-11', 'bronze'],
+      ['2027-12-24', 'or'], ['2027-12-25', 'or'], ['2027-12-31', 'or'],
+    ])
+  })
+  it('Or : jamais fait d’abord, puis le plus ancien ; année du dernier shift indiquée', () => {
+    const r = upcomingHolidays({ ...input, orHistory: history })
+    const xmas = r.find((h) => h.date === '2027-12-25')!
+    expect(xmas.suggestedDoctorId).toBe('D') // jamais le 25/12
+    expect(xmas.suggestedLastYear).toBeNull()
+    const withD = upcomingHolidays({ ...input, orHistory: [...history, asg('2026-12-25', 'J1', 'D')] })
+    const xmas2 = withD.find((h) => h.date === '2027-12-25')!
+    expect(xmas2.suggestedDoctorId).toBe('C') // 2023 : le plus ancien
+    expect(xmas2.suggestedLastYear).toBe(2023)
+  })
+  it('Or : à égalité d’année, le moins de points sur 12 mois', () => {
+    const hist = [asg('2025-12-25', 'J1', 'A'), asg('2025-12-25', 'J2', 'B')]
+    const cur = [asg('2027-05-01', 'J1', 'A'), asg('2027-05-01', 'N1', 'A')] // A : 4 points
+    const r = upcomingHolidays({
+      ...input, doctors: [doc('A'), doc('B')], assignments: cur, orHistory: hist,
+    })
+    expect(r.find((h) => h.date === '2027-12-25')!.suggestedDoctorId).toBe('B')
+  })
+  it('hors Or : pas d’année de rotation', () => {
+    const r = upcomingHolidays({ ...input, from: '2027-11-01', orHistory: history })
+    expect(r[0].suggestedLastYear).toBeUndefined()
+  })
+  it('rankCandidates : sur un férié Or, la rotation passe avant l’écart', () => {
+    const c = rankCandidates({
+      date: '2027-12-25', post: 'J1', assignments: [], lastYearAssignments: [], doctors,
+      validatedLeaves: [], desiderata: [], settings: S, yearPeriod: year, orHistory: history,
+    })
+    expect(c.map((x) => x.doctorId)).toEqual(['D', 'C', 'B', 'A'])
+    expect(c.map((x) => x.orLastYear)).toEqual([null, 2023, 2024, 2025])
+  })
+})

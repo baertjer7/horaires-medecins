@@ -1,5 +1,6 @@
 import { addDays, belgianHolidays, isHolidayPost, isWeekendPost, partOf } from './calendar'
 import { countsInStats } from './doctors'
+import { compareRotation, holidayPointsByDoctor, holidaysOfPeriod, medalOf, orLastYearsOnDay, type Medal } from './medals'
 import { computeEquity, type DoctorMetrics, type Period } from './stats'
 import type {
   Assignment, Desideratum, Doctor, IsoDate, LeaveRequest, PostCode, Settings,
@@ -24,6 +25,10 @@ export interface Candidate {
   alreadyThatDay: boolean
   lastYearSameHoliday: boolean
   holidaysThisYear: number
+  /** Férié Or seulement : année du dernier shift tenu ce jour-mois (`null` : jamais) ; `undefined` : pas de rotation. */
+  orLastYear?: number | null
+  /** Points de fériés sur la période comptée (médailles). */
+  holidayPoints?: number
 }
 
 /** Indicateur d'équité le plus pertinent pour ce poste : férié > week-end > nuit > pénibilité. */
@@ -75,6 +80,8 @@ export function rankCandidates(input: {
   settings: Settings
   /** Période comptée : fenêtre glissante de 12 mois (`balancePeriod`) au remplissage, année civile aux statistiques ; `null` : avant `stats_start`. */
   yearPeriod: Period | null
+  /** Shifts des dates Or de toutes les années disponibles : active la rotation de Noël / Nouvel An. */
+  orHistory?: Assignment[]
 }): Candidate[] {
   const { date, post, assignments, doctors, settings } = input
   // Date à remplir avant stats_start : ni écart ni projection (comme sans période).
@@ -86,6 +93,13 @@ export function rankCandidates(input: {
   const lastYear = holidayLabel === undefined
     ? new Set<string>()
     : lastYearHolders(holidayLabel, year, input.lastYearAssignments, settings)
+
+  const rotation = input.orHistory !== undefined && medalOf(date, holidays) === 'or'
+    ? orLastYearsOnDay(input.orHistory, date)
+    : null
+  const points = holidayPointsByDoctor({
+    assignments, holidays: holidaysOfPeriod(yearPeriod ?? { from: date, to: date }, settings.holidayOverrides), period: yearPeriod,
+  })
 
   const current = computeEquity({ assignments, doctors, settings, period: yearPeriod })
   const target = current.pool ? current.pool[indicator] : null
@@ -121,6 +135,8 @@ export function rankCandidates(input: {
       alreadyThatDay: assignments.some((a) => a.doctorId === d.id && a.date === date && a.post !== post),
       lastYearSameHoliday: lastYear.has(d.id),
       holidaysThisYear: rows.get(d.id)?.holidayCount ?? 0,
+      holidayPoints: points.get(d.id) ?? 0,
+      ...(rotation ? { orLastYear: rotation.get(d.id) ?? null } : {}),
     }
     return candidate
   })
@@ -131,6 +147,11 @@ export function rankCandidates(input: {
   // Tri stable : l'ordre alphabétique de départ départage les égalités.
   return candidates.sort((a, b) => {
     if (blocked(a) !== blocked(b)) return blocked(a) - blocked(b)
+    if (rotation) {
+      // Férié Or : jamais fait, puis le plus ancien, puis le moins de points sur 12 mois.
+      const r = compareRotation(a.orLastYear ?? undefined, b.orLastYear ?? undefined)
+      return r !== 0 ? r : (a.holidayPoints ?? 0) - (b.holidayPoints ?? 0)
+    }
     const ga = gap(a)
     const gb = gap(b)
     if (ga === null && gb === null) return 0
@@ -156,9 +177,14 @@ export function upcomingHolidays(input: {
   doctors: Doctor[]
   settings: Settings
   yearPeriod: Period | null
+  /** Shifts des dates Or de toutes les années disponibles : active la rotation de Noël / Nouvel An. */
+  orHistory?: Assignment[]
 }): Array<{
   date: IsoDate
   label: string
+  medal: Medal | null
+  /** Férié Or avec rotation : année du dernier shift du médecin suggéré (`null` : jamais) ; sinon `undefined`. */
+  suggestedLastYear?: number | null
   lastYearDoctorIds: string[]
   holidaysThisYear: Record<string, number>
   suggestedDoctorId: string | null
@@ -167,8 +193,15 @@ export function upcomingHolidays(input: {
   const end = addMonthsFirst(from, months) // exclusive
 
   const list: Array<[IsoDate, string]> = []
+  const medals = new Map<IsoDate, Medal | null>()
   for (let y = Number(from.slice(0, 4)); y <= Number(addDays(end, -1).slice(0, 4)); y++) {
-    for (const [d, label] of holidaysOfYear(y, settings)) if (d >= from && d < end) list.push([d, label])
+    const yearHolidays = holidaysOfYear(y, settings)
+    for (const [d, label] of yearHolidays) {
+      if (d >= from && d < end) {
+        list.push([d, label])
+        medals.set(d, medalOf(d, yearHolidays))
+      }
+    }
   }
   list.sort((a, b) => a[0].localeCompare(b[0]))
 
@@ -176,16 +209,28 @@ export function upcomingHolidays(input: {
   const metrics = new Map(rows.map((r) => [r.doctorId, r]))
   const counts: Record<string, number> = {}
   for (const r of rows) counts[r.doctorId] = r.holidayCount
+  const points = holidayPointsByDoctor({
+    assignments: input.assignments,
+    holidays: holidaysOfPeriod(yearPeriod ?? { from, to: from }, settings.holidayOverrides),
+    period: yearPeriod,
+  })
 
   return list.map(([date, label]) => {
     const holders = lastYearHolders(label, Number(date.slice(0, 4)), input.lastYearAssignments, settings)
     const pool = doctors.filter((d) => isActiveOn(d, date)).sort(byName)
+    const medal = medals.get(date) ?? null
+    const rotation = input.orHistory !== undefined && medal === 'or' ? orLastYearsOnDay(input.orHistory, date) : null
     const key = (d: Doctor) => ({
       last: holders.has(d.id) ? 1 : 0,
       count: counts[d.id] ?? 0,
       pct: metrics.get(d.id)?.pctHoliday ?? null,
     })
     const best = [...pool].sort((a, b) => {
+      if (rotation) {
+        // Férié Or : jamais fait, puis le plus ancien, puis le moins de points sur 12 mois.
+        const r = compareRotation(rotation.get(a.id), rotation.get(b.id))
+        return r !== 0 ? r : (points.get(a.id) ?? 0) - (points.get(b.id) ?? 0)
+      }
       const ka = key(a)
       const kb = key(b)
       if (ka.last !== kb.last) return ka.last - kb.last
@@ -200,6 +245,8 @@ export function upcomingHolidays(input: {
     return {
       date,
       label,
+      medal,
+      ...(rotation ? { suggestedLastYear: best ? (rotation.get(best.id) ?? null) : null } : {}),
       lastYearDoctorIds: [...holders].sort(),
       holidaysThisYear: counts,
       suggestedDoctorId: best?.id ?? null,

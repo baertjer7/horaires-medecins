@@ -467,3 +467,30 @@ describe('cibles = pool des médecins comptés', () => {
     expect(rowOf(b, 'A').indicators.pctWeekend.target).toBeNull()
   })
 })
+
+describe('ligne Fériés (points)', () => {
+  const docs = [doc('A'), doc('B'), doc('C')]
+  it('points, part (moyenne du staff), écart et mot, sur la fenêtre de 12 mois', () => {
+    const a = [
+      ...forDates(['2027-03-29'], ['J1', 'N1'], 'A'), // lundi de Pâques : 2 × 2 = 4
+      ...forDates(['2027-12-25'], ['J1'], 'A'), // hors fenêtre de mars 2027
+      ...forDates(['2026-12-25'], ['J1', 'N1', 'J3'], 'B'), // Noël dans la fenêtre : 9
+    ]
+    const r = doctorBalances({ assignments: a, doctors: docs, settings: S, year: 2027, month: 3 })
+    expect(rowOf(r, 'A').holidays).toEqual({ points: 4, share: 13 / 3, gap: 4 - 13 / 3, word: 'fair' })
+    expect(rowOf(r, 'B').holidays).toMatchObject({ points: 9, word: 'over' })
+    expect(rowOf(r, 'C').holidays).toMatchObject({ points: 0, word: 'under' })
+  })
+  it('un médecin hors statistiques n’entre pas dans la part', () => {
+    const a = [...forDates(['2027-03-29'], ['J1', 'N1'], 'A'), ...forDates(['2027-03-29'], ['J2'], 'Ext')]
+    const r = doctorBalances({
+      assignments: a, doctors: [doc('A'), doc('Ext', { isExternal: true })], settings: S, year: 2027, month: 3,
+    })
+    expect(r.rows.map((x) => x.doctorId)).toEqual(['A'])
+    expect(rowOf(r, 'A').holidays!.share).toBe(4)
+  })
+  it('pas de fenêtre (avant statsStart) : pas de ligne', () => {
+    const r = doctorBalances({ assignments: [], doctors: [doc('A')], settings: S, year: 2026, month: 11 })
+    expect(r.rows[0].holidays).toBeNull()
+  })
+})

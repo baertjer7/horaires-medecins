@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getAssignments } from './planning'
+import { getAssignments, getAssignmentsOnDates } from './planning'
 
 const range = vi.hoisted(() => vi.fn())
 const orders = vi.hoisted(() => [] as string[])
+const inCalls = vi.hoisted(() => [] as [string, string[]][])
 vi.mock('../supabase', () => {
   const query = {
     select: () => query,
     gte: () => query,
+    in: (col: string, values: string[]) => {
+      inCalls.push([col, values])
+      return query
+    },
     lte: () => query,
     order: (col: string) => {
       orders.push(col)
@@ -22,6 +27,7 @@ const row = (i: number) => ({ id: `a${i}`, date: '2027-01-01', post: 'J1', docto
 beforeEach(() => {
   vi.clearAllMocks()
   orders.length = 0
+  inCalls.length = 0
 })
 
 describe('getAssignments', () => {
@@ -34,5 +40,18 @@ describe('getAssignments', () => {
     expect(all[1001]).toEqual({ id: 'a1001', date: '2027-01-01', post: 'J1', doctorId: null })
     expect(range.mock.calls).toEqual([[0, 999], [1000, 1999]])
     expect(orders.slice(0, 2)).toEqual(['date', 'post'])
+  })
+})
+
+describe('getAssignmentsOnDates', () => {
+  it('filtre sur les dates données (clause in) et convertit les lignes', async () => {
+    range.mockResolvedValueOnce({ data: [row(1)], error: null })
+    const list = await getAssignmentsOnDates(['2025-12-25', '2026-01-01'])
+    expect(inCalls).toEqual([['date', ['2025-12-25', '2026-01-01']]])
+    expect(list).toEqual([{ id: 'a1', date: '2027-01-01', post: 'J1', doctorId: null }])
+  })
+  it('sans date : aucune requête', async () => {
+    expect(await getAssignmentsOnDates([])).toEqual([])
+    expect(range).not.toHaveBeenCalled()
   })
 })

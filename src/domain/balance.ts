@@ -1,6 +1,7 @@
 
 import { datesOfMonth, holidaysAround, isWeekendPost, partOf } from './calendar'
-import { countsInStats } from './doctors'
+import { countsInStats, isActiveInMonth } from './doctors'
+import { holidayGapWord, holidayShare, type HolidayWord } from './medals'
 import { coefficientFor } from './penibilite'
 import { clipToStatsStart, computeEquity, type DoctorMetrics, type Period, type Targets } from './stats'
 import type { Assignment, Doctor, IsoDate, PostCode, Settings, Thresholds } from './types'
@@ -29,9 +30,19 @@ export interface IndicatorBalance {
   /** Niveau d'excès signé : positif = trop, négatif = pas assez, 0 = juste (ou pas de données). */
   level: ExcessLevel
 }
+/** Fériés en points (Or 3, Argent 2, Bronze 1) sur la fenêtre de 12 mois, comparés à la part de l'équipe. */
+export interface HolidayBalance {
+  points: number
+  /** Moyenne des médecins du staff actifs ce mois-ci (pas de prorata). */
+  share: number
+  gap: number
+  word: HolidayWord
+}
 export interface DoctorBalance {
   doctorId: string
   indicators: Record<BalanceIndicator, IndicatorBalance>
+  /** `null` : pas de fenêtre (avant statsStart). */
+  holidays: HolidayBalance | null
   score: number
 }
 
@@ -124,10 +135,6 @@ function gapInShifts(done: number | undefined, posts: number | undefined, target
   return done - Math.round((targetPct / 100) * posts)
 }
 
-function activeInMonth(d: Doctor, year: number, month: number): boolean {
-  return d.startDate <= monthEnd(year, month) && (d.endDate === null || d.endDate >= `${year}-${pad(month)}-01`)
-}
-
 export function doctorBalances(input: {
   assignments: Assignment[]
   doctors: Doctor[]
@@ -138,7 +145,7 @@ export function doctorBalances(input: {
   const { assignments, doctors, settings, year, month } = input
   const afterPeriod = balancePeriod(year, month, settings.statsStart)
   const beforePeriod = previousBalancePeriod(year, month, settings.statsStart)
-  const eligible = doctors.filter((d) => countsInStats(d) && activeInMonth(d, year, month))
+  const eligible = doctors.filter((d) => countsInStats(d) && isActiveInMonth(d, year, month))
 
   // Le pool de chaque période regroupe TOUS les médecins comptés (même ceux qui ne sont plus actifs ce mois-ci) :
   // les externes et occasionnels en sont exclus ; les cibles sont donc la moyenne réelle des médecins comptés.
@@ -148,6 +155,8 @@ export function doctorBalances(input: {
   }
   const { metrics: before } = metricsOf(beforePeriod)
   const { metrics: after, pool: targets } = metricsOf(afterPeriod)
+
+  const { points, share } = holidayShare({ assignments, doctors, settings, period: afterPeriod, month: { year, month } })
 
   const rows = eligible.map((d): DoctorBalance => {
     const indicators = {} as Record<BalanceIndicator, IndicatorBalance>
@@ -166,7 +175,10 @@ export function doctorBalances(input: {
       indicators[k] = ib
       if (ib.gap !== null && Math.abs(ib.gap) >= orange) score += Math.abs(ib.gap) / orange
     }
-    return { doctorId: d.id, indicators, score }
+    const pts = points.get(d.id) ?? 0
+    const holidays: HolidayBalance | null =
+      share === null ? null : { points: pts, share, gap: pts - share, word: holidayGapWord(pts - share) }
+    return { doctorId: d.id, indicators, holidays, score }
   })
   const name = new Map(eligible.map((d) => [d.id, d.displayName]))
   rows.sort((a, b) => b.score - a.score || name.get(a.doctorId)!.localeCompare(name.get(b.doctorId)!, 'fr'))

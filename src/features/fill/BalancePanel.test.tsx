@@ -86,7 +86,7 @@ describe('BalancePanel', () => {
   const pen = (over: Partial<IndicatorBalance> = {}): IndicatorBalance =>
     ind({ before: 1.03, after: 1.08, target: 1, gap: 0.08, shiftGap: null, ...over })
   const make = (id: string, nights: IndicatorBalance, weekends: IndicatorBalance, p: IndicatorBalance): DoctorBalance => ({
-    doctorId: id, indicators: { pctNight: nights, pctWeekend: weekends, penibilite: p }, score: 1,
+    doctorId: id, indicators: { pctNight: nights, pctWeekend: weekends, penibilite: p }, holidays: null, score: 1,
   })
 
   it('dit les écarts en shifts, la pénibilité en mots et la cible en petit (FR)', () => {

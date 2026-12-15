@@ -1,3 +1,4 @@
+import { datesOfMonth } from './calendar'
 import type { Doctor, IsoDate } from './types'
 
 /** Nombre de teintes de la palette des médecins (--doctor-1 … --doctor-20 dans theme.css). */
@@ -66,4 +67,10 @@ export function doctorGroup(d: Doctor, today: IsoDate): DoctorGroup {
 export function isShortNameTaken(name: string, doctors: Doctor[], exceptId?: string): boolean {
   const n = name.trim().toLocaleLowerCase('fr')
   return doctors.some((d) => d.id !== exceptId && d.shortName.trim().toLocaleLowerCase('fr') === n)
+}
+
+/** En poste pendant le mois (arrivé avant sa fin, pas parti avant son début). */
+export function isActiveInMonth(d: Pick<Doctor, 'startDate' | 'endDate'>, year: number, month: number): boolean {
+  const days = datesOfMonth(year, month)
+  return d.startDate <= days[days.length - 1] && (d.endDate === null || d.endDate >= days[0])
 }
