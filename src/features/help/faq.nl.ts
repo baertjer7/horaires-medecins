@@ -91,6 +91,32 @@ Een klein rood uitroepteken ! in een vakje wijst op een melding om te controlere
 De status van de maand staat onder de titel: "In voorbereiding", "Gepubliceerd", "Afgesloten" of "Gecorrigeerd na afsluiting". Zolang een maand in voorbereiding is, zien alleen admins ze: u leest dan "Deze maand is nog niet gepubliceerd". Ze verschijnt zodra ze gepubliceerd is. Ook een gepubliceerde maand die nog niet ingevuld is, kan leeg lijken: de vakjes hebben dan nog geen naam.`,
   },
   {
+    id: 'equite-penibilite',
+    audience: 'all',
+    q: 'Hoe verdeelt de app de shifts eerlijk? Wat is zwaarte?',
+    a: `De app maakt de planning niet zelf: de admins vullen ze in. De app helpt hen zodat iedereen over het jaar zijn eerlijk deel van de zware shifts krijgt.
+
+Elk gepresteerd uur krijgt een zwaarte-coëfficiënt, volgens het moment waarop het valt:
+- weekdag: 1,0 op dinsdag en donderdag, 1,1 op woensdag, 1,2 op vrijdag, 1,3 op maandag;
+- nacht van maandag tot donderdag: 1,2;
+- weekend (vrijdagnacht, zaterdag, zondag): 1,5;
+- lang weekend, dus het weekend naast een feestdag op vrijdag of maandag: 1,75, omdat je dan niet met het gezin weg kunt;
+- feestdag (dag en nacht): 2,0.
+Als meerdere coëfficiënten gelden voor een shift, telt alleen de hoogste. Dit zijn de standaardwaarden: de admins kunnen ze aanpassen.
+
+Uw zwaarte is het gemiddelde van die coëfficiënten over al uw uren. Een zwaarte van 1,40 betekent dat uw uren gemiddeld zwaarder zijn dan die van de groep.
+
+Drie doelen beschrijven ieders eerlijk deel, berekend op alle shifts van de periode (vijf shifts per dag, weekends en feestdagen inbegrepen):
+- ongeveer 42 % van uw uren 's nachts;
+- ongeveer 35 % van uw uren in het weekend;
+- een gemiddelde zwaarte van ongeveer 1,30.
+De exacte cijfers schommelen wat met de kalender van het jaar.
+
+Het evenwicht wordt gezocht sinds 1 januari, maand na maand: wie een maand veel nachten had, krijgt er daarna minder. Daarvoor zien de admins bij het invullen van een maand per arts hoeveel nachten of weekends hij te veel of te weinig heeft, en kleuren in het rooster tonen welke shifts nuttig zijn om te ruilen.
+
+Occasionele artsen en externe artsen tellen niet mee in deze berekeningen.`,
+  },
+  {
     id: 'echanger-pas-a-pas',
     audience: 'all',
     q: 'Hoe ruil ik een van mijn shifts, of draag ik hem over?',

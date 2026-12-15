@@ -96,6 +96,32 @@ Un petit ! rouge dans une case signale une alerte à contrôler : par exemple de
 Le statut du mois s'affiche sous le titre : « En préparation », « Publié », « Clôturé » ou « Corrigé après clôture ». Tant qu'un mois est en préparation, seuls les admins le voient : vous lisez « Ce mois n'est pas encore publié ». Il apparaît dès sa publication. Un mois publié mais pas encore rempli peut aussi paraître vide : ses cases n'ont pas encore de nom.`,
   },
   {
+    id: 'equite-penibilite',
+    audience: 'all',
+    q: 'Comment l’app répartit-elle les shifts équitablement ? Qu’est-ce que la pénibilité ?',
+    a: `L'app ne fabrique pas le planning toute seule : ce sont les admins qui le remplissent. L'app les guide pour que chacun reçoive sa juste part des shifts pénibles, sur l'année.
+
+Chaque heure prestée reçoit un coefficient de pénibilité, selon le moment où elle tombe :
+- jour de semaine : 1,0 le mardi et le jeudi, 1,1 le mercredi, 1,2 le vendredi, 1,3 le lundi ;
+- nuit du lundi au jeudi : 1,2 ;
+- week-end (nuit du vendredi, samedi, dimanche) : 1,5 ;
+- long week-end, c'est-à-dire le week-end collé à un jour férié qui tombe un vendredi ou un lundi : 1,75, car il empêche de partir en famille ;
+- jour férié (jour et nuit) : 2,0.
+Si plusieurs coefficients s'appliquent à un shift, seul le plus élevé compte. Ce sont les valeurs par défaut : les admins peuvent les ajuster.
+
+Votre pénibilité est la moyenne de ces coefficients sur toutes vos heures. Une pénibilité de 1,40 veut dire que vos heures sont en moyenne plus lourdes que celles du groupe.
+
+Trois cibles décrivent la part équitable de chacun, calculées sur tous les shifts de la période (cinq shifts par jour, week-ends et fériés compris) :
+- environ 42 % de vos heures la nuit ;
+- environ 35 % de vos heures le week-end ;
+- une pénibilité moyenne d'environ 1,30.
+Les chiffres exacts varient un peu selon le calendrier de l'année.
+
+L'équilibre se fait depuis le 1er janvier, mois après mois : si quelqu'un a eu beaucoup de nuits un mois, il en reçoit moins ensuite. Pour cela, quand ils remplissent un mois, les admins voient pour chaque médecin combien de nuits ou de week-ends il a en trop ou en moins, et des couleurs dans la grille montrent les shifts qu'il serait utile d'échanger.
+
+Les médecins occasionnels et les médecins extérieurs ne sont pas comptés dans ces calculs.`,
+  },
+  {
     id: 'echanger-pas-a-pas',
     audience: 'all',
     q: 'Comment échanger ou céder un de mes shifts ?',
