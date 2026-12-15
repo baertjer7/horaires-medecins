@@ -80,7 +80,7 @@ describe('computeEquity', () => {
     const m = row(r, 'A')
     expect(m.posts).toBe(2)
     expect(m.holidayCount).toBe(1)
-    expect(m.holidayHours).toBe(12)
+    expect(m.holidayHours).toBe(13) // nuit du vendredi 31/12/2027
     // brut 1,5 ÷ moyenne brute du pool (ici lui seul) = 1
     expect(m.penibilite).toBeCloseTo(1, 9) // seul médecin compté : sa moyenne est celle du pool
     expect(m.weekdayHours[2].jour).toBe(12)

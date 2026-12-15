@@ -1,4 +1,4 @@
-import { holidaysAround, isHolidayPost, isWeekendPost, partOf, postHours, weekday } from './calendar'
+import { holidaysAround, isHolidayPost, isWeekendPost, partOf, shiftHours, weekday } from './calendar'
 import { countsInStats } from './doctors'
 import { coefficientFor } from './penibilite'
 import type { Assignment, Doctor, IsoDate, Settings, Thresholds } from './types'
@@ -147,7 +147,7 @@ export function computeEquity(input: {
     if (period === null || a.doctorId === null || a.date < period.from || a.date > period.to) continue
     const r = rows.get(a.doctorId)
     if (!r) continue
-    const h = postHours(a.post, settings)
+    const h = shiftHours(a.date, a.post, settings)
     const part = partOf(a.post)
     r.totalHours += h
     r.posts += 1

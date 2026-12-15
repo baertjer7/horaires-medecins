@@ -72,7 +72,7 @@ describe('SettingsPage', () => {
 
   it('une durée de 30 affiche « Entre 1 et 24 heures » et n’enregistre pas', async () => {
     const user = await renderPage()
-    const field = screen.getByLabelText('J1 · Shift 1 jour')
+    const field = screen.getByLabelText('X · X-shift')
     await user.clear(field)
     await user.type(field, '30')
     expect(within(section('Durées des shifts')).getByText('Entre 1 et 24 heures')).toBeInTheDocument()
@@ -186,7 +186,7 @@ describe('SettingsPage (néerlandais)', () => {
     render(<I18nProvider><SettingsPage /></I18nProvider>)
     await screen.findByRole('heading', { name: 'Duur van de shifts' })
     expect(screen.getByRole('heading', { name: 'Instellingen' })).toBeTruthy()
-    expect(screen.getByLabelText('D1 · Dagshift 1')).toBeTruthy()
+    expect(screen.getByLabelText('X · X-shift')).toBeTruthy()
     expect(screen.getByLabelText('X · X-shift')).toBeTruthy()
     const field = screen.getByLabelText('Maandag (dag)')
     await user.clear(field)

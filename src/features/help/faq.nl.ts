@@ -298,7 +298,7 @@ In het keuzevenster staan deze artsen apart, onder "Buiten de statistieken", ond
 
 Alleen beheerders zien en wijzigen de tarieven; de andere artsen hebben er geen toegang toe.
 
-Exporteert u een gepubliceerde maand, dan heeft de PDF een 2e pagina die enkel voor beheerders bestemd is: voor elke arts met minstens één shift (occasionele en toegelaten artsen inbegrepen) het aantal shifts, de uren (duur uit de "Instellingen"), het tarief en het "Te betalen bedrag", daarna het totaal. Het tarief van een shift is het tarief dat op de dag van de shift geldt. Er is geen toeslag voor nacht, weekend of feestdag. Heeft een arts voor een van zijn shifts geen tarief, dan staat "tarief ontbreekt" in plaats van het bedrag en wordt het totaal niet berekend.`,
+Exporteert u een gepubliceerde maand, dan heeft de PDF een 2e pagina die enkel voor beheerders bestemd is: voor elke arts met minstens één shift (occasionele en toegelaten artsen inbegrepen) het aantal shifts, de uren (werkelijke duur: 12 u voor een dagshift, 9 u voor de X en 11 tot 13 u voor een nacht naargelang de dag: 13 u de nacht van vrijdag, 11 u die van zondag, meestal 12 u), het tarief en het "Te betalen bedrag", daarna het totaal. Het tarief van een shift is het tarief dat op de dag van de shift geldt. Er is geen toeslag voor nacht, weekend of feestdag. Heeft een arts voor een van zijn shifts geen tarief, dan staat "tarief ontbreekt" in plaats van het bedrag en wordt het totaal niet berekend.`,
   },
   {
     id: 'admin-depart',
@@ -384,7 +384,7 @@ Elke getelde arts ziet voor zichzelf de kaart "Mijn feestdagen": zie de vraag ov
     id: 'admin-cibles',
     audience: 'admin',
     q: 'Waar komen de doelen vandaan (nachten, weekends, zwaarte 1,00)?',
-    a: `Een doel is het werkelijke gemiddelde van de getelde artsen over de laatste 12 rollende maanden, getoonde maand inbegrepen (bij de start: sinds het begin van de statistieken): al hun shifts, gewogen naar uren, met de duur en de coëfficiënten uit "Instellingen". De shifts van occasionele en externe artsen worden buiten beschouwing gelaten, zodat het evenwicht tussen de getelde collega's wordt gezocht. De verschillen van de getelde artsen heffen elkaar dus ongeveer op.
+    a: `Een doel is het werkelijke gemiddelde van de getelde artsen over de laatste 12 rollende maanden, getoonde maand inbegrepen (bij de start: sinds het begin van de statistieken): al hun shifts, gewogen naar uren, met de werkelijke duur van de shifts (vrijdagnacht 13 u, zondagnacht 11 u...) en de coëfficiënten uit "Instellingen". De shifts van occasionele en externe artsen worden buiten beschouwing gelaten, zodat het evenwicht tussen de getelde collega's wordt gezocht. De verschillen van de getelde artsen heffen elkaar dus ongeveer op.
 
 Bijvoorbeeld:
 - "Nachten": 42 % van de uren van de getelde artsen zijn nachturen;
@@ -493,7 +493,7 @@ Voor een maand vóór die datum heeft de tabel "Waar gaan we naartoe" geen doele
     audience: 'admin',
     q: 'Wat staat er in de instellingen?',
     a: `"Beheer" › "Instellingen":
-- "Duur van de shifts": de uren van elke shift, gebruikt door alle statistieken;
+- "Duur van de shifts": de uren van de X; de dagshiften duren altijd 12 u en de nachten volgen de regel net eronder (vrijdagnacht 13 u, zondagnacht 11 u, de andere nachten 12 u; een dag begint om 9 u in het weekend en op een officiële feestdag, niet op 24/12 en 31/12). Die duren worden gebruikt door alle statistieken en door pagina 2 van de PDF;
 - "Zwaarte-coëfficiënten": de hoogste toepasselijke coëfficiënt voor een shift wordt gebruikt. "Lang weekend" (standaard 1,75) geldt voor het weekend naast een feestdag op vrijdag of maandag: vrijdagnacht, zaterdag en zondag bij een feestdag op maandag; zaterdag en zondag bij een feestdag op vrijdag. De feestdag zelf behoudt zijn coëfficiënt "Feestdag";
 - "Feestdagen": een datum verwijderen of toevoegen;
 - "Schoolvakanties": voor de verlofstatistieken;

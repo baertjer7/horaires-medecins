@@ -1,4 +1,4 @@
-import { postHours } from './calendar'
+import { shiftHours } from './calendar'
 import type { Assignment, Doctor, DoctorRate, IsoDate, Settings } from './types'
 
 export interface PayrollRow {
@@ -39,7 +39,7 @@ export function rateAt(rates: DoctorRate[], doctorId: string, date: IsoDate): nu
 
 /**
  * Heures prestées et montant à verser, par médecin, pour un mois.
- * Heures = `settings.postHours` du poste, sans majoration (jour, nuit, week-end, férié). Montant = Σ heures × tarif du jour.
+ * Heures = durée réelle du shift (`shiftHours`), sans majoration (jour, nuit, week-end, férié). Montant = Σ heures × tarif du jour.
  */
 export function monthPayroll(input: {
   assignments: Assignment[]
@@ -69,7 +69,7 @@ export function monthPayroll(input: {
     let missingRate = false
     const used: number[] = []
     for (const a of list) {
-      const h = postHours(a.post, settings)
+      const h = shiftHours(a.date, a.post, settings)
       hours += h
       const r = rateAt(rates, d.id, a.date)
       if (r === null) {

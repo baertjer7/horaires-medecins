@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, type Assignment, type Doctor, type PostCode } from './types'
-import { datesOfMonth, isWeekendPost } from './calendar'
+import { datesOfMonth, isWeekendPost, shiftHours } from './calendar'
 import {
   BALANCE_INDICATORS, balancePeriod, doctorBalances, excessCells, isMonthComplete, penibiliteExcessLevel, shiftExcessLevel,
   penibiliteWord, previousBalancePeriod,
@@ -177,7 +177,7 @@ describe('doctorBalances', () => {
     expect(w.level).toBeGreaterThan(0)
   })
 
-  // janvier à mars 2027 : 90 jours × 57 h = 5130 h théoriques
+  // janvier à mars 2027 : heures théoriques = somme des durées réelles (nuits de 11 à 13 h)
   const fullQuarter = (skipWeekendJ1: number): Assignment[] => {
     const dates = [1, 2, 3].flatMap((m) => datesOfMonth(2027, m))
     const skipped = dates.filter((d) => isWeekendPost(d, 'J1')).slice(0, skipWeekendJ1)
@@ -192,8 +192,10 @@ describe('doctorBalances', () => {
 
   it('ok : écart de moins de 3 points', () => {
     const w = quarterGap()
-    const W = (w.target! / 100) * 5130 // le pool couvre tout le calendrier : cible = part des heures de week-end
-    const expected = ((W - 96) / (5130 - 96) - W / 5130) * 100
+    const total = [1, 2, 3].flatMap((m) => datesOfMonth(2027, m))
+      .reduce((sum, d) => sum + POSTS.reduce((x, p) => x + shiftHours(d, p, S), 0), 0)
+    const W = (w.target! / 100) * total // le pool couvre tout le calendrier : cible = part des heures de week-end
+    const expected = ((W - 96) / (total - 96) - W / total) * 100
     expect(w.gap).toBeCloseTo(expected, 9)
     expect(Math.abs(expected)).toBeLessThan(3)
     expect(w.status).toBe('ok')

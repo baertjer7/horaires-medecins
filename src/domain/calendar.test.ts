@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addDays, isCalendarDate, belgianHolidays, holidaysAround, isLongWeekendPost, datesOfMonth, easterSunday, isHolidayPost, isWeekendPost, partOf, postHours, weekday,
+  addDays, isCalendarDate, belgianHolidays, holidaysAround, isLongWeekendPost, datesOfMonth, easterSunday, isHolidayPost, isWeekendPost, partOf, shiftHours, weekday,
 } from './calendar'
 import { DEFAULT_SETTINGS } from './types'
 
@@ -49,12 +49,11 @@ describe('classification', () => {
     expect(isWeekendPost('2027-01-10', 'N2')).toBe(true)
     expect(isWeekendPost('2027-01-11', 'J1')).toBe(false)
   })
-  it('weekday, partOf, postHours', () => {
+  it('weekday, partOf', () => {
     expect(weekday('2027-01-11')).toBe(1)
     expect(weekday('2027-01-10')).toBe(7)
     expect(partOf('J3')).toBe('jour')
     expect(partOf('N2')).toBe('nuit')
-    expect(postHours('J3', DEFAULT_SETTINGS)).toBe(9)
   })
   it('frontières', () => {
     const h = belgianHolidays(2027, none)
@@ -93,5 +92,50 @@ describe('isLongWeekendPost / holidaysAround', () => {
     const m = holidaysAround(2027, 2027, { added: [], removed: [] })
     expect(m.has('2028-01-01')).toBe(true)
     expect(m.has('2026-12-25')).toBe(true)
+  })
+})
+
+describe('shiftHours', () => {
+  const S = DEFAULT_SETTINGS
+  it('jour J1/J2 toujours 12 h, J3 inchangé', () => {
+    for (const d of ['2026-12-22', '2026-12-25', '2026-12-26', '2026-12-27', '2027-01-01']) {
+      expect(shiftHours(d, 'J1', S)).toBe(12)
+      expect(shiftHours(d, 'J2', S)).toBe(12)
+      expect(shiftHours(d, 'J3', S)).toBe(9)
+    }
+  })
+  it('nuits courantes', () => {
+    expect(shiftHours('2026-12-22', 'N1', S)).toBe(12) // mardi
+    expect(shiftHours('2026-12-18', 'N2', S)).toBe(13) // vendredi
+    expect(shiftHours('2026-12-19', 'N1', S)).toBe(12) // samedi
+    expect(shiftHours('2026-12-20', 'N1', S)).toBe(11) // dimanche
+  })
+  it('Pâques 2027 : dimanche 28/03, lundi 29/03', () => {
+    expect(shiftHours('2027-03-27', 'N1', S)).toBe(12) // samedi
+    expect(shiftHours('2027-03-28', 'N1', S)).toBe(12) // dimanche, lendemain férié
+    expect(shiftHours('2027-03-29', 'N1', S)).toBe(11) // lundi de Pâques, mardi normal
+  })
+  it('veille de férié en semaine : 13 h', () => {
+    expect(shiftHours('2027-07-20', 'N1', S)).toBe(13)
+  })
+  it('férié suivi d\'un samedi : 12 h', () => {
+    expect(shiftHours('2026-12-25', 'N2', S)).toBe(12)
+  })
+  it('réveillons : 24/12 démarre à 8 h, la nuit du 24 va vers Noël', () => {
+    expect(shiftHours('2026-12-24', 'N1', S)).toBe(13)
+    expect(shiftHours('2026-12-23', 'N1', S)).toBe(12) // 24/12 ne décale pas
+  })
+  it('passage d\'année : 31/12/2026 jeudi → 1/1 férié', () => {
+    expect(shiftHours('2026-12-31', 'N1', S)).toBe(13)
+    expect(shiftHours('2027-01-01', 'N1', S)).toBe(12) // vendredi férié, samedi suivant
+  })
+  it('férié ajouté manuellement : décale les horaires', () => {
+    const s = { ...S, holidayOverrides: { added: ['2026-12-23'], removed: [] } }
+    expect(shiftHours('2026-12-22', 'N1', s)).toBe(13)
+    expect(shiftHours('2026-12-23', 'N1', s)).toBe(11)
+  })
+  it('férié retiré : plus de décalage', () => {
+    const s = { ...S, holidayOverrides: { added: [], removed: ['2027-07-21'] } }
+    expect(shiftHours('2027-07-20', 'N1', s)).toBe(12)
   })
 })

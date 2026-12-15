@@ -118,8 +118,40 @@ export function isHolidayPost(date: IsoDate, _post: PostCode, holidays: Map<IsoD
   return holidays.has(date)
 }
 
-export function postHours(post: PostCode, settings: Settings): number {
-  return settings.postHours[post]
+/** Réveillons : fériés pour la pénibilité et les médailles, mais sans effet sur les horaires. */
+const UNOFFICIAL_LABELS = new Set(['Réveillon de Noël', 'Réveillon du Nouvel An'])
+
+const officialCache = new Map<string, Set<IsoDate>>()
+
+/** Fériés officiels (hors réveillons) d'une année ; les fériés ajoutés à la main comptent comme officiels. */
+function officialHolidaysOf(year: number, overrides: Settings['holidayOverrides']): Set<IsoDate> {
+  const key = `${year}|${overrides.added.join(',')}|${overrides.removed.join(',')}`
+  let set = officialCache.get(key)
+  if (!set) {
+    set = new Set<IsoDate>()
+    for (const [d, label] of belgianHolidays(year, overrides)) if (!UNOFFICIAL_LABELS.has(label)) set.add(d)
+    if (officialCache.size > 200) officialCache.clear()
+    officialCache.set(key, set)
+  }
+  return set
+}
+
+/** Un jour commence à 9 h le samedi, le dimanche et un férié officiel ; sinon à 8 h. */
+function dayStartHour(date: IsoDate, overrides: Settings['holidayOverrides']): 8 | 9 {
+  if (weekday(date) >= 6) return 9
+  return officialHolidaysOf(Number(date.slice(0, 4)), overrides).has(date) ? 9 : 8
+}
+
+/**
+ * Durée réelle d'un shift commençant à la date `date`.
+ * J1/J2 : 12 h ; J3 : `settings.postHours.J3` ; N1/N2 : de la fin du jour (20 h ou 21 h) au début du lendemain (8 h ou 9 h).
+ */
+export function shiftHours(date: IsoDate, post: PostCode, settings: Settings): number {
+  if (post === 'J1' || post === 'J2') return 12
+  if (post === 'J3') return settings.postHours.J3
+  const o = settings.holidayOverrides
+  const end = dayStartHour(date, o) === 9 ? 21 : 20
+  return 24 - end + dayStartHour(addDays(date, 1), o)
 }
 
 export function datesOfMonth(year: number, month: number): IsoDate[] {

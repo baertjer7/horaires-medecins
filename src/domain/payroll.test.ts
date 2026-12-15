@@ -32,7 +32,20 @@ describe('rateAt', () => {
 })
 
 describe('monthPayroll', () => {
-  it('compte 12 h et 9 h selon les réglages, jour comme nuit', () => {
+  it('nuits à la durée réelle : vendredi 13 h, dimanche 11 h, mardi 12 h, jours 12 h', () => {
+    const p = monthPayroll({
+      ...base,
+      assignments: [
+        shift('2027-02-02', 'N1', 'd1'), shift('2027-02-05', 'N1', 'd1'), shift('2027-02-07', 'N2', 'd1'),
+        shift('2027-02-06', 'J2', 'd1'),
+      ],
+      rates: [rate('d1', '2027-01-01', 100)],
+    })
+    expect(p.rows[0].hours).toBe(12 + 13 + 11 + 12)
+    expect(p.rows[0].amount).toBe(48 * 100)
+  })
+
+  it('compte 12 h, 9 h (X) et la durée réelle de la nuit', () => {
     const p = monthPayroll({
       ...base,
       assignments: [shift('2027-02-01', 'J1', 'd1'), shift('2027-02-02', 'J3', 'd1'), shift('2027-02-06', 'N1', 'd1')],

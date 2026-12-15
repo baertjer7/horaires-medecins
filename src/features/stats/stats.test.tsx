@@ -59,9 +59,9 @@ describe('StatsPage › Équité', () => {
     render(<StatsPage />)
     const aliceRow = (await screen.findByRole('button', { name: 'alice' })).closest('tr')!
     expect(within(aliceRow).getAllByText('50 %').length).toBeGreaterThan(0)
-    // 5 nuits de 12 h ; mars (préparation) est exclu, donc 120 h au total.
-    expect(within(aliceRow).getByText('60 h')).toBeInTheDocument()
-    expect(within(aliceRow).getByText('120 h')).toBeInTheDocument()
+    // 4 nuits de 12 h et la nuit du vendredi de 13 h = 61 h ; 60 h de jour ; mars (préparation) est exclu : 121 h.
+    expect(within(aliceRow).getByText('61 h')).toBeInTheDocument()
+    expect(within(aliceRow).getByText('121 h')).toBeInTheDocument()
   })
 
   it('la ligne Groupe n’affiche que des pourcentages, jamais d’heures', async () => {
@@ -235,7 +235,7 @@ describe('StatsPage (néerlandais)', () => {
     expect(within(dialog).getByRole('columnheader', { name: 'Dagshift (D)' })).toBeInTheDocument()
     expect(within(dialog).getByRole('columnheader', { name: 'Nachtshift (N)' })).toBeInTheDocument()
     expect(within(dialog).getByText(/\d+\su gepresteerd in 2026/)).toBeInTheDocument()
-    expect(within(aliceRow).getAllByText(/^60\su$/).length).toBeGreaterThan(0)
+    expect(within(aliceRow).getAllByText(/^61\su$/).length).toBeGreaterThan(0)
     expect(within(dialog).getByText('Maandelijks verloop 2026')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/\b(Médecin|Médecins|Chargement|Retirer|Statistiques|Alertes?|Journal|Réglages|Enregistrer|Annuler|Fermer|Supprimer|Modifier|Groupe|Poste|Gestion)\b/)
   })
@@ -268,8 +268,8 @@ describe('Statistiques › cartes sous 640 px', () => {
       expect(within(card).getByText(label)).toBeInTheDocument()
     }
     expect(within(card).getAllByText('50 %').length).toBeGreaterThan(0)
-    expect(within(card).getByText('60 h')).toBeInTheDocument()
-    expect(within(card).getByText('120 h')).toBeInTheDocument()
+    expect(within(card).getByText('61 h')).toBeInTheDocument()
+    expect(within(card).getByText('121 h')).toBeInTheDocument()
     const groupCard = screen.getByText('Groupe').closest('li')!
     expect(within(groupCard).getByText('50 %')).toBeInTheDocument()
     expect(groupCard.textContent).not.toMatch(/\d\s*h\b/)
@@ -292,8 +292,8 @@ describe('Statistiques › cartes sous 640 px', () => {
     await u.click(await screen.findByRole('button', { name: 'alice' }))
     const dialog = await screen.findByRole('dialog', { name: 'Fiche de alice' })
     const january = within(dialog).getByText('Janvier').closest('li')!
-    // 5 nuits de 12 h en janvier : 60 h, 100 % de nuits.
-    expect(within(january).getByText('60 h')).toBeInTheDocument()
+    // 4 nuits de 12 h + nuit du vendredi de 13 h en janvier : 61 h, 100 % de nuits.
+    expect(within(january).getByText('61 h')).toBeInTheDocument()
     expect(within(january).getByText('100 %')).toBeInTheDocument()
     expect(within(january).getByText('Pénibilité')).toBeInTheDocument()
   })

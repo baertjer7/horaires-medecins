@@ -201,7 +201,8 @@ function StatsStartSection({ value, onSave }: { value: IsoDate; onSave(v: IsoDat
   )
 }
 
-const POSTS: PostCode[] = ['J1', 'J2', 'J3', 'N1', 'N2']
+/** Seul le X (J3) garde une durée réglable : jours et nuits suivent la règle calculée (voir `shiftHours`). */
+const POSTS: PostCode[] = ['J3']
 
 function hoursFields(t: TFunction, lang: Lang): FieldSpec[] {
   return POSTS.map((key) => ({
@@ -586,6 +587,11 @@ export default function SettingsPage() {
             values={settings.postHours}
             onSave={(v) => save('postHours', v)}
           />
+          <Section title={t('settings.hours.rule.title')}>
+            <p className="px-4 py-3 text-[15px] leading-relaxed text-[var(--color-text-muted)]">
+              {t('settings.hours.rule')}
+            </p>
+          </Section>
           <NumberSection
             title={t('settings.coef.title')}
             hint={t('settings.coef.hint')}

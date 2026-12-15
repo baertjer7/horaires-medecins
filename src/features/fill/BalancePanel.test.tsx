@@ -148,9 +148,9 @@ describe('BalancePanel', () => {
 
   it('avec de vraies attributions : écarts en shifts calculés par le domaine', () => {
     renderPanel()
-    // Petit : 2 shifts dont 1 nuit sur 2 ; cible = pool des médecins comptés (33 %) → 1 − round(0,67) = 0
+    // Petit : 2 shifts dont 1 nuit sur 2 ; cible = pool des médecins comptés (33 %) → 1 − round(0,66) = 0
     expect(line('Petit', 'Nuits')).toHaveTextContent('✓ juste')
-    expect(line('Petit', 'Nuits')).toHaveTextContent('67 % · cible 33 %')
+    expect(line('Petit', 'Nuits')).toHaveTextContent('66 % · cible 33 %')
   })
 
   it('suit l’ordre de rows (les plus éloignés d’abord)', () => {
@@ -171,7 +171,7 @@ describe('BalancePanel', () => {
     expect(card('Remy')).toHaveTextContent('pas encore d’historique')
     update({ assignments: [...january, ...february, a('2027-02-20', 'N1', 'd5')] })
     expect(card('Remy')).not.toHaveTextContent('pas encore d’historique')
-    expect(line('Remy', 'Nuits')).toHaveTextContent('100 % · cible 38 %')
+    expect(line('Remy', 'Nuits')).toHaveTextContent('100 % · cible 37 %')
   })
 
   it('premier mois de la période : pas de ligne « Ce mois-ci »', () => {

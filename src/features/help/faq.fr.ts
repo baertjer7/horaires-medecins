@@ -303,7 +303,7 @@ Dans la bulle de choix, ces médecins apparaissent à part, dans « Hors statist
 
 Seuls les administrateurs voient et modifient les tarifs ; les autres médecins n'y ont pas accès.
 
-Quand vous exportez un mois publié, le PDF compte une 2e page réservée aux administrateurs : pour chaque médecin ayant au moins un shift (occasionnels et extérieurs compris), le nombre de shifts, les heures (durées des « Réglages »), le tarif et le « Montant à verser », puis le total. Le tarif d'un shift est celui en vigueur le jour du shift. Il n'y a pas de majoration de nuit, de week-end ni de jour férié. Si un médecin n'a pas de tarif pour un de ses shifts, « tarif manquant » remplace le montant, et le total n'est pas calculé.`,
+Quand vous exportez un mois publié, le PDF compte une 2e page réservée aux administrateurs : pour chaque médecin ayant au moins un shift (occasionnels et extérieurs compris), le nombre de shifts, les heures (durées réelles : 12 h pour un shift de jour, 9 h pour le X, et pour une nuit de 11 h à 13 h selon le jour : 13 h la nuit du vendredi, 11 h celle du dimanche, 12 h en général), le tarif et le « Montant à verser », puis le total. Le tarif d'un shift est celui en vigueur le jour du shift. Il n'y a pas de majoration de nuit, de week-end ni de jour férié. Si un médecin n'a pas de tarif pour un de ses shifts, « tarif manquant » remplace le montant, et le total n'est pas calculé.`,
   },
   {
     id: 'admin-depart',
@@ -389,7 +389,7 @@ Chaque médecin compté voit pour lui seul la carte « Mes fériés » : voir la
     id: 'admin-cibles',
     audience: 'admin',
     q: 'D’où viennent les cibles (nuits, week-ends, pénibilité 1,00) ?',
-    a: `Une cible est la moyenne réelle des médecins comptés sur les 12 derniers mois glissants, mois affiché compris (au démarrage, depuis le début des statistiques) : l'ensemble de leurs shifts, pondéré par les heures, avec les durées et les coefficients de « Réglages ». Les shifts des médecins occasionnels et extérieurs sont laissés de côté, pour que l'équilibre se fasse entre les collègues comptés. Les écarts des médecins comptés s'annulent donc à peu près.
+    a: `Une cible est la moyenne réelle des médecins comptés sur les 12 derniers mois glissants, mois affiché compris (au démarrage, depuis le début des statistiques) : l'ensemble de leurs shifts, pondéré par les heures, avec les durées réelles des shifts (nuit du vendredi 13 h, nuit du dimanche 11 h…) et les coefficients de « Réglages ». Les shifts des médecins occasionnels et extérieurs sont laissés de côté, pour que l'équilibre se fasse entre les collègues comptés. Les écarts des médecins comptés s'annulent donc à peu près.
 
 Par exemple :
 - « Nuits » : 42 % des heures des médecins comptés sont des heures de nuit ;
@@ -498,7 +498,7 @@ Pour un mois antérieur à cette date, le tableau « Vers où on va » n'a pas d
     audience: 'admin',
     q: 'Que contiennent les réglages ?',
     a: `« Gestion » › « Réglages » :
-- « Durées des shifts » : les heures de chaque shift, utilisées par toutes les statistiques ;
+- « Durées des shifts » : les heures du X ; les jours durent toujours 12 h et les nuits suivent la règle expliquée juste dessous (nuit du vendredi 13 h, nuit du dimanche 11 h, 12 h les autres nuits ; un jour commence à 9 h le week-end et un jour férié officiel, pas les réveillons du 24/12 et du 31/12). Ces durées sont utilisées par toutes les statistiques et par la page 2 du PDF ;
 - « Coefficients de pénibilité » : le plus élevé des coefficients applicables à un shift est retenu. « Long week-end » (1,75 par défaut) s'applique au week-end collé à un jour férié tombant un vendredi ou un lundi : le vendredi soir, le samedi et le dimanche pour un lundi férié ; le samedi et le dimanche pour un vendredi férié. Le jour férié lui-même garde son coefficient « Jour férié » ;
 - « Jours fériés » : retirer ou ajouter une date ;
 - « Vacances scolaires » : pour les statistiques de congés ;
