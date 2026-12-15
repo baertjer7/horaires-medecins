@@ -443,9 +443,7 @@ export default function MyCalendarPage() {
                   <span className="text-[15px]">
                     {capitalize(rangeLabel(l.startDate, l.endDate, lang))}
                     {l.lastMinute && (
-                      <span className="ml-2">
-                        <LateBadge>{t('leave.lastMinute')}</LateBadge>
-                      </span>
+                      <LateBadge className="ml-2">{t('leave.lastMinute')}</LateBadge>
                     )}
                   </span>
                   {l.adminComment && <span className="text-[13px] text-[var(--color-text-muted)]">{l.adminComment}</span>}

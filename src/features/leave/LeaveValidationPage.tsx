@@ -115,9 +115,7 @@ function PendingRequest({
           <span className="font-semibold">{name}</span> · {range}{' '}
           <span className="text-[var(--color-text-muted)]">{t('validation.days', { n: days })}</span>
           {leave.lastMinute && (
-            <span className="ml-2">
-              <LateBadge>{t('leave.lastMinute')}</LateBadge>
-            </span>
+            <LateBadge className="ml-2">{t('leave.lastMinute')}</LateBadge>
           )}
         </p>
         <p className="text-[13px] text-[var(--color-text-muted)]">{metricsText(metrics, t)}</p>

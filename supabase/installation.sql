@@ -1407,7 +1407,7 @@ create trigger desiderata_last_minute before insert on public.desiderata
 create function public.keep_last_minute() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  if not public.is_admin() then
+  if auth.uid() is not null and not public.is_admin() then
     new.last_minute := old.last_minute;
   end if;
   return new;
