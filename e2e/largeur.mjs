@@ -200,6 +200,32 @@ async function checkBubbleAt(page, origin, L, label, failures) {
   console.log(`  ${label} bulle près du bas : ${r.top.toFixed(0)}–${r.bottom.toFixed(0)} px, barre d'onglets à ${nav.toFixed(0)} px`)
 }
 
+/** La bulle ne couvre jamais la case touchée (première colonne et colonne X, haut et bas du mois). */
+async function checkBubbleClearsCell(page, origin, L, label, failures) {
+  await page.goto(`${origin}/#/planning`)
+  await page.reload()
+  await settle(page)
+  await page.getByRole('button', { name: L['planning.edit'], exact: true }).click()
+  await settle(page)
+  await page.getByRole('button', { name: L['planning.clearHighlights'], exact: true }).click()
+  const cells = page.locator('button.planning-post')
+  const count = await cells.count()
+  // Chaque jour compte 5 cases dans l'ordre J1, J2, X, N1, N2.
+  for (const [name, index] of [['1re colonne, haut', 15], ['colonne X, haut', 17], ['1re colonne, bas', count - 5], ['colonne X, bas', count - 3]]) {
+    const cell = cells.nth(index)
+    await cell.scrollIntoViewIfNeeded()
+    await cell.click()
+    const dialog = page.getByRole('dialog')
+    await dialog.waitFor()
+    await page.waitForTimeout(200)
+    const [bubble, anchor] = [await dialog.evaluate((el) => el.getBoundingClientRect().toJSON()), await cell.evaluate((el) => el.getBoundingClientRect().toJSON())]
+    const overlap = bubble.left < anchor.right && anchor.left < bubble.right && bubble.top < anchor.bottom && anchor.top < bubble.bottom
+    if (overlap) failures.push(`${label} bulle (${name}) couvre la case : bulle ${bubble.left.toFixed(0)}-${bubble.right.toFixed(0)} x ${bubble.top.toFixed(0)}-${bubble.bottom.toFixed(0)}, case ${anchor.left.toFixed(0)}-${anchor.right.toFixed(0)} x ${anchor.top.toFixed(0)}-${anchor.bottom.toFixed(0)}`)
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'detached' })
+  }
+}
+
 /** Les sous-onglets d'Échanges, « Historique » compris, sont tous visibles sans défiler. */
 async function checkExchangeTabsVisible(page, origin, label, failures) {
   await page.goto(`${origin}/#/echanges`)
@@ -247,12 +273,30 @@ try {
       }
       try {
         await checkExchangeTabsVisible(page, preview.origin, label, failures)
+        await checkBubbleClearsCell(page, preview.origin, L, label, failures)
         if (size.width === 390) await checkBubbleAboveTabBar(page, preview.origin, L, label, failures)
       } catch (e) {
         failures.push(`${label} contrôles ciblés : ${String(e.message).split('\n')[0]}`)
       }
       await context.close()
     }
+  }
+  // Écran de connexion : hors session, à 320 px.
+  for (const lang of Object.keys(LANGS)) {
+    const label = `[${lang} 320px, hors session]`
+    const context = await browser.newContext({ viewport: WIDTHS[0], deviceScaleFactor: 1, serviceWorkers: 'block' })
+    await context.addInitScript((langue) => localStorage.setItem('langue', langue), lang)
+    await interceptSupabase(context)
+    const page = await context.newPage()
+    page.on('pageerror', (e) => failures.push(`${label} erreur de page : ${e.message}`))
+    console.log(label)
+    try {
+      await runScreen(page, preview.origin, { name: 'connexion', hash: '#/connexion' }, label, failures)
+      if ((await page.getByRole('button').count()) === 0) failures.push(`${label} connexion : page vide`)
+    } catch (e) {
+      failures.push(`${label} connexion : ${String(e.message).split('\n')[0]}`)
+    }
+    await context.close()
   }
 } finally {
   await browser.close()

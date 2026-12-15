@@ -82,4 +82,19 @@ describe('placePopover', () => {
     expect(r.left).toBeGreaterThanOrEqual(8)
     expect(r.left + 320).toBeLessThanOrEqual(390 - 8)
   })
+
+  it.each([
+    ['X à 390 px, tout en bas', 390, cell(317.19, 754, 64.81, 30), 738],
+    ['X à 390 px, bulle plus haute que la place', 390, cell(317.19, 754, 64.81, 30), 900],
+    ['X à 390 px, au milieu', 390, cell(317.19, 400, 64.81, 30), 700],
+    ['première colonne à 390 px', 390, cell(46, 754, 110, 30), 738],
+    ['première colonne à 320 px', 320, cell(46, 300, 80, 30), 700],
+    ['X à 320 px, en haut', 320, cell(236, 20, 64, 30), 700],
+  ])('ne couvre jamais la case : %s', (_nom, width, c, popHeight) => {
+    const popWidth = Math.min(320, width - 16)
+    const r = placePopover(c, { width: popWidth, height: popHeight }, { width, height: 788 })
+    expect(overlaps({ left: r.left, top: r.top, width: popWidth, height: r.height }, c)).toBe(false)
+    expect(r.top).toBeGreaterThanOrEqual(8)
+    expect(r.top + r.height).toBeLessThanOrEqual(788 - 8)
+  })
 })

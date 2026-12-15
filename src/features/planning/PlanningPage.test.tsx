@@ -198,6 +198,33 @@ describe('PlanningPage', () => {
     expect(screen.queryByRole('region', { name: 'Médecins colorés' })).not.toBeInTheDocument()
   })
 
+  it('publie la hauteur réelle de la barre pour le bouton flottant, et la retire avec elle', async () => {
+    const callbacks: (() => void)[] = []
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(cb: () => void) { callbacks.push(cb) }
+      observe() {}
+      disconnect() {}
+    })
+    let height = 40
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return { height: this.tagName === 'SECTION' ? height : 0 } as DOMRect
+    })
+    try {
+      renderPage()
+      await screen.findByRole('heading', { name: 'Janvier 2027' })
+      const root = document.documentElement
+      expect(root.style.getPropertyValue('--floating-stack-offset')).toBe('52px')
+      height = 96 // la barre passe sur trois lignes
+      callbacks.forEach((cb) => cb())
+      expect(root.style.getPropertyValue('--floating-stack-offset')).toBe('108px')
+      await userEvent.click(screen.getByRole('button', { name: 'Tout effacer' }))
+      expect(root.style.getPropertyValue('--floating-stack-offset')).toBe('')
+    } finally {
+      spy.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('un poste avec alerte affiche le point d’exclamation', async () => {
     // Bernard : deux postes de jour le 7 janvier → alerte « double_jour »
     planningApi.getAssignments.mockResolvedValue([

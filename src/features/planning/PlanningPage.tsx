@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { CSSProperties, TouchEvent } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
@@ -109,8 +109,26 @@ function HighlightBar({
   onClear(): void
 }) {
   const t = useT()
+  const ref = useRef<HTMLElement>(null)
+  // Le bouton « Échanger » se pose au-dessus de la barre, même quand elle passe sur plusieurs lignes :
+  // sa hauteur réelle est publiée dans `--floating-stack-offset` (le thème garde une valeur de repli).
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const root = document.documentElement
+    const publish = () => root.style.setProperty('--floating-stack-offset', `${el.getBoundingClientRect().height + 12}px`)
+    publish()
+    if (typeof ResizeObserver === 'undefined') return () => root.style.removeProperty('--floating-stack-offset')
+    const observer = new ResizeObserver(publish)
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty('--floating-stack-offset')
+    }
+  }, [])
   return (
     <section
+      ref={ref}
       aria-label={t('planning.highlighted')}
       className="fixed inset-x-3 bottom-[calc(var(--nav-height)+var(--space-2))] z-20 flex items-center gap-2 rounded-[22px] bg-[var(--color-bar)] py-1.5 pl-2 pr-1.5 shadow-[var(--shadow-soft)] [backdrop-filter:var(--blur-bar)] lg:bottom-[var(--space-4)] lg:left-[calc(var(--sidebar-width)+var(--space-4))] lg:right-[var(--space-4)] lg:mx-auto lg:max-w-2xl"
     >
