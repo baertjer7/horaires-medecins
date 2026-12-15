@@ -72,7 +72,7 @@ export default function ExcessSwitch({ complete, value, onChange }: ExcessSwitch
                 onKeyDown={(e) => onKeyDown(e, index)}
                 disabled={!complete}
                 onClick={() => onChange(o.value)}
-                className={`rounded-full px-3 py-1 text-[13px] font-medium transition-colors disabled:opacity-40 ${
+                className={`rounded-full px-2 py-1 sm:px-3 text-[13px] font-medium transition-colors disabled:opacity-40 ${
                   checked
                     ? 'bg-[var(--color-accent)] text-white'
                     : 'text-[var(--color-accent)] active:opacity-60'

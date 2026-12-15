@@ -46,6 +46,17 @@ function measure() {
   const de = document.documentElement
   if (de.scrollWidth > window.innerWidth) {
     problems.push(`page : scrollWidth ${de.scrollWidth} > largeur ${window.innerWidth}`)
+    // Nommer les coupables : les éléments les plus profonds qui dépassent à droite.
+    const over = [...document.querySelectorAll('body *')].filter((el) => {
+      const r = el.getBoundingClientRect()
+      return r.width > 0 && r.right > window.innerWidth + 0.5 && ![...el.children].some((c) => c.getBoundingClientRect().right > window.innerWidth + 0.5)
+    })
+    for (const el of over.slice(0, 5)) {
+      const r = el.getBoundingClientRect()
+      const cls = String(el.className ?? '').slice(0, 70)
+      const text = (el.textContent ?? '').trim().slice(0, 40)
+      problems.push(`  dépasse : <${el.tagName.toLowerCase()} class="${cls}"> « ${text} » jusqu'à ${Math.round(r.right)} px`)
+    }
   }
   const describe = (el) => {
     const label = el.getAttribute('aria-label') ?? ''
