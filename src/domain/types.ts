@@ -74,6 +74,8 @@ export interface Desideratum {
   doctorId: string
   date: IsoDate
   part: Part
+  /** Campagne d'origine ; `null` hors campagne (dernière minute). */
+  campaignId?: string | null
   /** Posé hors campagne (posé par la base) : un signal pour l'admin, jamais une priorité. */
   lastMinute: boolean
 }

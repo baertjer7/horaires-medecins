@@ -1,4 +1,4 @@
--- Installation complète de la base « horaires-medecins » : migrations 0001 à 0008 puis vacances scolaires.
+-- Installation complète de la base « horaires-medecins » : migrations 0001 à 0006, vacances scolaires, puis migrations 0007 et 0008.
 -- Fichier généré : à coller en une fois dans l'éditeur SQL de Supabase sur un projet vierge.
 
 -- ═══════════ supabase/migrations/0001_socle.sql
@@ -1369,7 +1369,8 @@ grant execute on function public.delete_doctor(uuid) to authenticated;
 -- Hors campagne, un médecin peut encore demander un congé ou marquer un desiderata pour une date
 -- à venir ; la ligne est alors marquée « dernière minute ». Le drapeau est posé par la base
 -- (jamais par le client). Migration exécutée une seule fois, sûre sur la base de production :
--- colonnes en « add column if not exists », politiques remplacées explicitement.
+-- colonnes en « add column if not exists », fonctions en « create or replace », déclencheurs et
+-- politiques supprimés puis recréés : elle peut être rejouée sans dommage.
 
 alter table public.leave_requests add column if not exists last_minute boolean not null default false;
 alter table public.desiderata add column if not exists last_minute boolean not null default false;
@@ -1377,7 +1378,7 @@ alter table public.desiderata alter column campaign_id drop not null;
 
 -- ─────────────────────────────────────────────────────────────── Drapeau posé par la base
 
-create function public.leave_request_set_last_minute() returns trigger
+create or replace function public.leave_request_set_last_minute() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   if not public.is_admin() then
@@ -1387,10 +1388,11 @@ begin
 end
 $$;
 
+drop trigger if exists leave_requests_last_minute on public.leave_requests;
 create trigger leave_requests_last_minute before insert on public.leave_requests
   for each row execute function public.leave_request_set_last_minute();
 
-create function public.desideratum_set_last_minute() returns trigger
+create or replace function public.desideratum_set_last_minute() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   if not public.is_admin() then
@@ -1400,11 +1402,12 @@ begin
 end
 $$;
 
+drop trigger if exists desiderata_last_minute on public.desiderata;
 create trigger desiderata_last_minute before insert on public.desiderata
   for each row execute function public.desideratum_set_last_minute();
 
 -- Le drapeau ne se modifie pas après coup (un médecin ne peut pas se l'attribuer par UPDATE).
-create function public.keep_last_minute() returns trigger
+create or replace function public.keep_last_minute() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   if auth.uid() is not null and not public.is_admin() then
@@ -1414,14 +1417,16 @@ begin
 end
 $$;
 
+drop trigger if exists leave_requests_keep_last_minute on public.leave_requests;
 create trigger leave_requests_keep_last_minute before update on public.leave_requests
   for each row execute function public.keep_last_minute();
+drop trigger if exists desiderata_keep_last_minute on public.desiderata;
 create trigger desiderata_keep_last_minute before update on public.desiderata
   for each row execute function public.keep_last_minute();
 
 -- ─────────────────────────────────────────────────────────────── Congés : insertion
 
-drop policy leave_requests_own_insert on public.leave_requests;
+drop policy if exists leave_requests_own_insert on public.leave_requests;
 create policy leave_requests_own_insert on public.leave_requests for insert to authenticated
   with check (
     doctor_id = (select public.current_doctor_id())
@@ -1461,7 +1466,7 @@ $$;
 
 -- ─────────────────────────────────────────────────────────────── Desiderata
 
-drop policy desiderata_own_insert on public.desiderata;
+drop policy if exists desiderata_own_insert on public.desiderata;
 create policy desiderata_own_insert on public.desiderata for insert to authenticated
   with check (
     doctor_id = (select public.current_doctor_id())
@@ -1471,7 +1476,7 @@ create policy desiderata_own_insert on public.desiderata for insert to authentic
     )
   );
 
-drop policy desiderata_own_delete on public.desiderata;
+drop policy if exists desiderata_own_delete on public.desiderata;
 create policy desiderata_own_delete on public.desiderata for delete to authenticated
   using (
     doctor_id = (select public.current_doctor_id())

@@ -192,6 +192,8 @@ U kunt ze intrekken ("Aanvraag intrekken") zolang ze in behandeling is en het ve
 3. Kies "Dag", "Nacht" of "Beide".
 4. Om te annuleren tikt u op de datum en daarna op "Wegnemen".
 
+Zodra de aanvraagronde gesloten is, kunt u een desiderata van de ronde niet meer wegnemen of wijzigen: vraag het aan een admin.
+
 Tijdens een aanvraagronde voor desiderata houden de admins er eerst rekening mee: een arts met een desiderata komt bij de suggesties voor dat vakje achteraan. Het is geen garantie: de admin beslist.`,
   },
   {

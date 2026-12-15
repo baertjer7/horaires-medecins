@@ -36,6 +36,7 @@ interface DesideratumRow {
   doctor_id: string
   date: string
   part: Part
+  campaign_id: string | null
   last_minute: boolean
 }
 
@@ -64,6 +65,7 @@ const toDesideratum = (r: DesideratumRow): Desideratum => ({
   doctorId: r.doctor_id,
   date: r.date,
   part: r.part,
+  campaignId: r.campaign_id,
   lastMinute: r.last_minute,
 })
 
@@ -223,7 +225,7 @@ export async function getMyDesiderata(from: IsoDate, to: IsoDate): Promise<Desid
   const rows = await fetchAllPages<DesideratumRow>((start, end) =>
     supabase
       .from('desiderata')
-      .select('doctor_id, date, part, last_minute')
+      .select('doctor_id, date, part, campaign_id, last_minute')
       .eq('doctor_id', me)
       .gte('date', from)
       .lte('date', to)
@@ -238,7 +240,7 @@ export async function getAllDesiderata(from: IsoDate, to: IsoDate): Promise<Desi
   const rows = await fetchAllPages<DesideratumRow>((start, end) =>
     supabase
       .from('desiderata')
-      .select('doctor_id, date, part, last_minute')
+      .select('doctor_id, date, part, campaign_id, last_minute')
       .gte('date', from)
       .lte('date', to)
       .order('id')
@@ -263,8 +265,14 @@ export async function toggleDesideratum(date: IsoDate, part: Part): Promise<bool
     .maybeSingle()
   if (error) throw error
   if (data) {
-    const { error: delError } = await supabase.from('desiderata').delete().eq('id', (data as { id: string }).id)
+    const { data: deleted, error: delError } = await supabase
+      .from('desiderata')
+      .delete()
+      .eq('id', (data as { id: string }).id)
+      .select('id')
     if (delError) throw delError
+    // La RLS refuse sans erreur (campagne clôturée) : aucune ligne supprimée.
+    if (!deleted || deleted.length === 0) throw new LocalizedError('leave.desiderataNotRemovable')
     return false
   }
   const campaign = await openCampaignFor('desiderata', date)

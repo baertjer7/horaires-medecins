@@ -166,6 +166,8 @@ export const fr = {
   'candidates.tag.lastMinuteDesiderata': 'desiderata · dernière minute',
   'common.choose': 'Choisir…',
   'common.keep': 'Garder',
+  'common.loadFailed': 'Cette page n’a pas pu être chargée. Vérifiez la connexion, puis rechargez.',
+  'common.reload': 'Recharger',
 
   'exchanges.title': 'Échanges',
   'exchanges.tabs': 'Demandes',
@@ -294,6 +296,8 @@ export const fr = {
   'leave.lastMinuteRequest': 'Demande de dernière minute',
   'leave.lastMinuteDesiderata': 'Desiderata de dernière minute',
   'leave.pastDate': 'Cette date est passée. Choisissez une date à venir.',
+  'leave.desiderataClosed': 'Desiderata d’une campagne clôturée : demandez à un admin de le retirer.',
+  'leave.desiderataNotRemovable': 'Ce desiderata n’a pas pu être retiré (campagne clôturée) : demandez à un admin.',
   'leave.loadError': 'Impossible de charger vos congés. Réessayez.',
   'leave.campaignsLoadError': 'Impossible de charger les campagnes. Réessayez.',
   'leave.desiderataLoadError': 'Impossible de charger vos desiderata. Réessayez.',

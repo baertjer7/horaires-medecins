@@ -166,6 +166,8 @@ export const nl: Dictionary = {
 
   'common.choose': 'Kies…',
   'common.keep': 'Behouden',
+  'common.loadFailed': 'Deze pagina kon niet geladen worden. Controleer de verbinding en laad opnieuw.',
+  'common.reload': 'Herladen',
 
   'exchanges.title': 'Ruilen',
   'exchanges.tabs': 'Aanvragen',
@@ -294,6 +296,8 @@ export const nl: Dictionary = {
   'leave.lastMinuteRequest': 'Last-minute aanvraag',
   'leave.lastMinuteDesiderata': 'Last-minute desiderata',
   'leave.pastDate': 'Deze datum is voorbij. Kies een datum in de toekomst.',
+  'leave.desiderataClosed': 'Desiderata van een gesloten aanvraagronde: vraag een admin om ze te verwijderen.',
+  'leave.desiderataNotRemovable': 'Deze desiderata kon niet verwijderd worden (gesloten aanvraagronde): vraag het aan een admin.',
   'leave.loadError': 'Uw verlof kan niet geladen worden. Probeer opnieuw.',
   'leave.campaignsLoadError': 'De aanvraagrondes kunnen niet geladen worden. Probeer opnieuw.',
   'leave.desiderataLoadError': 'Uw desiderata kunnen niet geladen worden. Probeer opnieuw.',

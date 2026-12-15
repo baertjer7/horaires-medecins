@@ -35,11 +35,15 @@ export interface LeaveExportRow {
   end_date: string
   status: string
   admin_comment: string | null
+  campaign_id: string | null
+  last_minute: boolean
 }
 export interface DesiderataExportRow {
   doctor_id: string
   date: string
   part: string
+  campaign_id: string | null
+  last_minute: boolean
 }
 export interface ExchangeExportRow {
   id: string
@@ -163,6 +167,12 @@ export async function buildWorkbook(data: ExportData): Promise<ArrayBuffer> {
     const a = id ? posts.get(id) : undefined
     return a ? `${a.date} ${a.post}` : ''
   }
+  const campaigns = new Map(data.campaigns.map((c) => [c.id, c]))
+  /** « congés 2027-01 à 2027-03 » ; vide hors campagne. */
+  const campaignLabel = (id: string | null) => {
+    const c = id ? campaigns.get(id) : undefined
+    return c ? `${CAMPAIGN_KIND[c.kind] ?? c.kind} ${c.first_month.slice(0, 7)} à ${c.last_month.slice(0, 7)}` : ''
+  }
   const monthStatus = new Map(data.months.map((m) => [`${m.year}-${String(m.month).padStart(2, '0')}`, m.status]))
 
   const wb = new ExcelJS.Workbook()
@@ -180,17 +190,18 @@ export async function buildWorkbook(data: ExportData): Promise<ArrayBuffer> {
   )
 
   addSheet(
-    wb, 'Congés', ['Médecin', 'Début', 'Fin', 'Statut', 'Commentaire'],
+    wb, 'Congés', ['Médecin', 'Début', 'Fin', 'Statut', 'Commentaire', 'Campagne', 'Dernière minute'],
     data.leaveRequests.map((l) => [
       name(l.doctor_id), l.start_date, l.end_date, LEAVE_STATUS[l.status] ?? l.status, l.admin_comment ?? '',
+      campaignLabel(l.campaign_id), yesNo(l.last_minute),
     ]),
-    [20, 12, 12, 12, 40],
+    [20, 12, 12, 12, 40, 28, 16],
   )
 
   addSheet(
-    wb, 'Desiderata', ['Médecin', 'Date', 'Partie'],
-    data.desiderata.map((d) => [name(d.doctor_id), d.date, d.part]),
-    [20, 12, 10],
+    wb, 'Desiderata', ['Médecin', 'Date', 'Partie', 'Campagne', 'Dernière minute'],
+    data.desiderata.map((d) => [name(d.doctor_id), d.date, d.part, campaignLabel(d.campaign_id), yesNo(d.last_minute)]),
+    [20, 12, 10, 28, 16],
   )
 
   addSheet(

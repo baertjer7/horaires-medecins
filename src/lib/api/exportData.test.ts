@@ -2,12 +2,16 @@ import { describe, expect, it, vi } from 'vitest'
 import { fetchExportData } from './exportData'
 
 const tables = vi.hoisted(() => [] as string[])
+const selects = vi.hoisted(() => new Map<string, string>())
 vi.mock('../supabase', () => ({
   supabase: {
     from: (table: string) => {
       tables.push(table)
       const query = {
-        select: () => query,
+        select: (cols: string) => {
+          selects.set(table, cols)
+          return query
+        },
         order: () => query,
         // Une table « pleine » (1000 lignes) puis vide : chaque table est lue par pages.
         range: async (from: number) => ({
@@ -32,5 +36,9 @@ describe('fetchExportData', () => {
       ]),
     )
     expect(Object.keys(data)).toHaveLength(12)
+    for (const table of ['leave_requests', 'desiderata']) {
+      expect(selects.get(table)).toContain('last_minute')
+      expect(selects.get(table)).toContain('campaign_id')
+    }
   })
 })

@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import ChangePasswordPage from './auth/ChangePasswordPage'
 import LoginPage from './auth/LoginPage'
 import { RequireAuth, RequireRole } from './auth/RequireRole'
+import ChunkErrorBoundary from './components/ChunkErrorBoundary'
 import { AppLayout } from './components/Layout'
 import AlertsPage from './features/admin/AlertsPage'
 import DoctorsPage from './features/admin/DoctorsPage'
@@ -54,9 +55,11 @@ export default function AppRoutes() {
           <Route
             path="/aide"
             element={
-              <Suspense fallback={<Loading />}>
-                <HelpPage />
-              </Suspense>
+              <ChunkErrorBoundary>
+                <Suspense fallback={<Loading />}>
+                  <HelpPage />
+                </Suspense>
+              </ChunkErrorBoundary>
             }
           />
           <Route element={<RequireRole admin />}>

@@ -197,6 +197,8 @@ Vous pouvez la retirer (« Retirer la demande ») tant qu'elle est en attente et
 3. Choisissez « Jour », « Nuit » ou « Les deux ».
 4. Pour annuler, touchez la date puis « Retirer ».
 
+Une fois la campagne clôturée, vous ne pouvez plus retirer ni modifier un desiderata de campagne : demandez à un admin.
+
 Pendant une campagne de desiderata, les admins en tiennent compte en priorité : un médecin qui a un desiderata passe après les autres dans les suggestions pour cette case. Ce n'est pas une garantie : l'admin décide.`,
   },
   {

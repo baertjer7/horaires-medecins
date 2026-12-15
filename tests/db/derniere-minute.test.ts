@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { asService, asUser, closeDb, createDoctor, resetDb } from './helpers'
 
@@ -240,4 +241,11 @@ test('pas de congé ni de desiderata hors campagne pour un autre médecin', asyn
       ]),
     ),
   ).rejects.toThrow(/row-level security/)
+})
+
+test('la migration 0008 peut être rejouée sans erreur', async () => {
+  const sql = readFileSync(new URL('../../supabase/migrations/0008_derniere_minute.sql', import.meta.url), 'utf8')
+  await asService((c) => c.query(sql))
+  const r = await insertLeave(A, await day(5), await day(6))
+  expect(r.rows[0].last_minute).toBe(true)
 })

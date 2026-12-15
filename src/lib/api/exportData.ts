@@ -23,9 +23,11 @@ export async function fetchExportData(): Promise<ExportData> {
     fetchAll<ExportData['months'][number]>('months', 'year, month, status', ['year', 'month']),
     fetchAll<ExportData['assignments'][number]>('assignments', 'id, date, post, doctor_id', ['date', 'post']),
     fetchAll<ExportData['leaveRequests'][number]>(
-      'leave_requests', 'id, doctor_id, start_date, end_date, status, admin_comment', ['start_date', 'id'],
+      'leave_requests', 'id, doctor_id, start_date, end_date, status, admin_comment, campaign_id, last_minute', ['start_date', 'id'],
     ),
-    fetchAll<ExportData['desiderata'][number]>('desiderata', 'id, doctor_id, date, part', ['date', 'id']),
+    fetchAll<ExportData['desiderata'][number]>(
+      'desiderata', 'id, doctor_id, date, part, campaign_id, last_minute', ['date', 'id'],
+    ),
     fetchAll<ExportData['exchangeRequests'][number]>(
       'exchange_requests',
       'id, kind, mode, requester_id, assignment_id, target_doctor_id, target_assignment_id, taker_id, taken_assignment_id, status, created_at, concluded_at',

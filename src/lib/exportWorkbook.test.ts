@@ -17,8 +17,8 @@ const data: ExportData = {
     { id: 'p2', date: '2027-03-14', post: 'J1', doctor_id: 'b' },
     { id: 'p3', date: '2027-03-15', post: 'J1', doctor_id: null },
   ],
-  leaveRequests: [{ doctor_id: 'b', start_date: '2027-03-20', end_date: '2027-03-25', status: 'valide', admin_comment: null }],
-  desiderata: [{ doctor_id: 'b', date: '2027-03-12', part: 'nuit' }],
+  leaveRequests: [{ doctor_id: 'b', start_date: '2027-03-20', end_date: '2027-03-25', status: 'valide', admin_comment: null, campaign_id: 'k1', last_minute: false }, { doctor_id: 'b', start_date: '2027-04-02', end_date: '2027-04-03', status: 'en_attente', admin_comment: null, campaign_id: null, last_minute: true }],
+  desiderata: [{ doctor_id: 'b', date: '2027-03-12', part: 'nuit', campaign_id: null, last_minute: true }],
   exchangeRequests: [{
     id: 'x1', kind: 'cession', mode: 'cantonade', requester_id: 'b', assignment_id: 'p2', target_doctor_id: null,
     target_assignment_id: null, taker_id: 'c', taken_assignment_id: null, status: 'conclue',
@@ -82,6 +82,11 @@ describe('buildWorkbook', () => {
     const wb = await load()
     expect(wb.getWorksheet('Congés')!.getRow(2).getCell(1).value).toBe('Bravo')
     expect(wb.getWorksheet('Desiderata')!.rowCount).toBe(2)
+    const leaves = wb.getWorksheet('Congés')!
+    expect([6, 7].map((c) => leaves.getRow(2).getCell(c).value)).toEqual(['congés 2027-01 à 2027-03', 'non'])
+    expect([6, 7].map((c) => leaves.getRow(3).getCell(c).value)).toEqual(['', 'oui'])
+    const des = wb.getWorksheet('Desiderata')!
+    expect([4, 5].map((c) => des.getRow(2).getCell(c).value)).toEqual(['', 'oui'])
     expect(wb.getWorksheet('Échanges')!.getRow(2).getCell(7).value).toBe('Externe')
     expect(wb.getWorksheet('Médecins')!.rowCount).toBe(4)
     const journal = wb.getWorksheet('Journal')!.getRow(2)

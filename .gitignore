@@ -8,3 +8,4 @@ dev-dist
 coverage
 *.tsbuildinfo
 dist-e2e
+.superpowers/

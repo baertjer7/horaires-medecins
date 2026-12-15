@@ -202,6 +202,49 @@ describe('MyCalendarPage', () => {
   })
 })
 
+describe('MyCalendarPage (desiderata de campagne clôturée)', () => {
+  it('un desiderata de campagne clôturée est en lecture seule, avec une explication', async () => {
+    leaveApi.listCampaigns.mockResolvedValue([campaign({ id: 'c9', kind: 'desiderata', status: 'verrouillee' })])
+    leaveApi.getMyDesiderata.mockResolvedValue([
+      { doctorId: 'd0', date: '2027-01-20', part: 'nuit', campaignId: 'c9', lastMinute: false },
+    ])
+    renderIn(<MyCalendarPage />)
+    await userEvent.click(await screen.findByRole('radio', { name: 'Desiderata' }))
+    await userEvent.click(await day(/^mercredi 20 janvier/))
+    expect(screen.getByRole('alert')).toHaveTextContent('Desiderata d’une campagne clôturée : demandez à un admin')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(leaveApi.toggleDesideratum).not.toHaveBeenCalled()
+  })
+
+  it('un desiderata de campagne encore ouverte reste modifiable', async () => {
+    leaveApi.listCampaigns.mockResolvedValue([campaign({ id: 'c9', kind: 'desiderata' })])
+    leaveApi.getMyDesiderata.mockResolvedValue([
+      { doctorId: 'd0', date: '2027-01-20', part: 'nuit', campaignId: 'c9', lastMinute: false },
+    ])
+    renderIn(<MyCalendarPage />)
+    await userEvent.click(await day(/^mercredi 20 janvier/))
+    expect(screen.getByRole('dialog', { name: /mercredi 20 janvier/ })).toBeInTheDocument()
+  })
+
+  it('en néerlandais, l’explication suit le registre', async () => {
+    localStorage.setItem('langue', 'nl')
+    leaveApi.listCampaigns.mockResolvedValue([campaign({ id: 'c9', kind: 'desiderata', status: 'verrouillee' })])
+    leaveApi.getMyDesiderata.mockResolvedValue([
+      { doctorId: 'd0', date: '2027-01-20', part: 'nuit', campaignId: 'c9', lastMinute: false },
+    ])
+    render(
+      <I18nProvider>
+        <MemoryRouter>
+          <MyCalendarPage />
+        </MemoryRouter>
+      </I18nProvider>,
+    )
+    await userEvent.click(await screen.findByRole('radio', { name: 'Desiderata' }))
+    await userEvent.click(await day(/^woensdag 20 januari/))
+    expect(screen.getByRole('alert')).toHaveTextContent('gesloten aanvraagronde')
+  })
+})
+
 describe('LeaveValidationPage', () => {
   it('affiche « 3 refus » à côté d’un médecin qui a 3 refus, et valide avec commentaire', async () => {
     auth.value = { doctor: martin, isAdmin: true }

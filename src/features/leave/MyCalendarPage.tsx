@@ -244,6 +244,14 @@ export default function MyCalendarPage() {
       return
     }
     if (activeMode === 'desiderata') {
+      // Desiderata d'une campagne clôturée : seul un admin peut le retirer.
+      const closed = desiderata?.list.some(
+        (d) => d.date === date && d.campaignId && !openCampaigns.some((c) => c.id === d.campaignId),
+      )
+      if (closed) {
+        setError('leave.desiderataClosed')
+        return
+      }
       setDesideratumDate(date)
       return
     }
