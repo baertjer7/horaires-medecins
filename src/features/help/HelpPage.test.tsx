@@ -153,7 +153,9 @@ describe('contenu de la FAQ', () => {
     for (const text of [textFr, textNl]) {
       expect(text).toContain('42')
       expect(text).toContain('35')
-      expect(text).toContain('1,30')
+      expect(text).toContain('1,00')
+      expect(text).not.toContain('1,30')
+      expect(text).not.toContain('1,29')
     }
   })
 })

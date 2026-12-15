@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { datesOfMonth } from './calendar'
 import { DEFAULT_SETTINGS, type Assignment, type Doctor, type PostCode } from './types'
+import { structuralTargets } from './structural'
 import { activeMonthsIn, clipToStatsStart, computeEquity, deviationLevel, samePeriodLastYear, statsPeriod } from './stats'
 
 const doc = (id: string, over: Partial<Doctor> = {}): Doctor => ({
@@ -80,7 +82,8 @@ describe('computeEquity', () => {
     expect(m.posts).toBe(2)
     expect(m.holidayCount).toBe(1)
     expect(m.holidayHours).toBe(12)
-    expect(m.penibilite).toBeCloseTo((12 * 2 + 12 * 1.0) / 24)
+    // brut 1,5 ÷ pénibilité structurelle de l'année (normalisée : 1 = part équitable)
+    expect(m.penibilite).toBeCloseTo(1.5 / structuralTargets(year, S).penibiliteRaw, 6)
     expect(m.weekdayHours[2].jour).toBe(12)
   })
 })
@@ -143,5 +146,37 @@ describe('computeEquity et stats_start', () => {
     expect(r.rows).toHaveLength(1)
     expect(row(r, 'A')).toMatchObject({ totalHours: 0, activeMonths: 0, monthlyAvgHours: null, pctNight: null })
     expect(r.group.pctNight).toBeNull()
+  })
+})
+
+describe('pénibilité normalisée (cible équitable = 1)', () => {
+  const all = (from: string, to: string, id: string): Assignment[] =>
+    datesOfMonth(Number(from.slice(0, 4)), Number(from.slice(5, 7)))
+      .filter((d) => d >= from && d <= to)
+      .flatMap((d) => (['J1', 'J2', 'J3', 'N1', 'N2'] as PostCode[]).map((p) => asg(d, p, id)))
+
+  it('un médecin qui tient tous les shifts de la période vaut exactement 1', () => {
+    const p = { from: '2027-03-01', to: '2027-03-31' }
+    const r = computeEquity({ assignments: all(p.from, p.to, 'A'), doctors: [doc('A')], settings: S, period: p })
+    expect(row(r, 'A').penibilite).toBeCloseTo(1, 9)
+    expect(r.group.penibilite).toBeCloseTo(1, 9)
+  })
+
+  it('chaque période est normalisée par sa propre cible (mois différents → même échelle)', () => {
+    for (const month of ['2027-02', '2027-03', '2027-05']) {
+      const p = { from: `${month}-01`, to: `${month}-28` }
+      const r = computeEquity({ assignments: all(p.from, p.to, 'A'), doctors: [doc('A')], settings: S, period: p })
+      expect(row(r, 'A').penibilite).toBeCloseTo(1, 9)
+    }
+  })
+
+  it('un médecin qui ne fait que des mardis de jour est sous 1 ; sans heures : null', () => {
+    const p = { from: '2027-03-01', to: '2027-03-31' }
+    const r = computeEquity({
+      assignments: [asg('2027-03-02', 'J1', 'A')], doctors: [doc('A'), doc('B')], settings: S, period: p,
+    })
+    expect(row(r, 'A').penibilite).toBeCloseTo(1 / structuralTargets(p, S).penibiliteRaw, 9)
+    expect(row(r, 'A').penibilite!).toBeLessThan(1)
+    expect(row(r, 'B').penibilite).toBeNull()
   })
 })

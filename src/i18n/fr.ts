@@ -643,7 +643,7 @@ export const fr = {
   'settings.statsStart.title': 'Début des statistiques',
   'settings.statsStart.hint': 'Les shifts antérieurs restent visibles au planning mais ne comptent dans aucune statistique, moyenne ni suggestion.',
   'settings.statsStart.label': 'Début des statistiques',
-  'settings.thresholds.hint': 'Indicateurs seulement : ils colorent les statistiques, sans rien bloquer.',
+  'settings.thresholds.hint': 'Indicateurs seulement : ils colorent les statistiques, sans rien bloquer. La pénibilité s’exprime sur une échelle où 1,00 = la part équitable : un seuil de 0,05 correspond à 5 % d’écart (1,05 = 5 % plus lourd que la part équitable).',
   'settings.thresholds.pctOrange': 'Écart en points de % · orange',
   'settings.thresholds.pctRed': 'Écart en points de % · rouge',
   'settings.thresholds.penOrange': 'Écart de pénibilité · orange',

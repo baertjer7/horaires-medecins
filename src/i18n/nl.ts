@@ -643,7 +643,7 @@ export const nl: Dictionary = {
   'settings.statsStart.title': 'Start van de statistieken',
   'settings.statsStart.hint': 'Eerdere shifts blijven zichtbaar in de planning, maar tellen niet mee in statistieken, gemiddelden of suggesties.',
   'settings.statsStart.label': 'Start van de statistieken',
-  'settings.thresholds.hint': 'Enkel indicatoren: ze kleuren de statistieken, zonder iets te blokkeren.',
+  'settings.thresholds.hint': 'Enkel indicatoren: ze kleuren de statistieken, zonder iets te blokkeren. De zwaarte staat op een schaal waar 1,00 = het eerlijke deel: een drempel van 0,05 komt overeen met 5 % verschil (1,05 = 5 % zwaarder dan het eerlijke deel).',
   'settings.thresholds.pctOrange': 'Verschil in procentpunten · oranje',
   'settings.thresholds.pctRed': 'Verschil in procentpunten · rood',
   'settings.thresholds.penOrange': 'Verschil in zwaarte · oranje',

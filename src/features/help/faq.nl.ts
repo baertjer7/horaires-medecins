@@ -104,12 +104,12 @@ Elk gepresteerd uur krijgt een zwaarte-coëfficiënt, volgens het moment waarop 
 - feestdag (dag en nacht): 2,0.
 Als meerdere coëfficiënten gelden voor een shift, telt alleen de hoogste. Dit zijn de standaardwaarden: de admins kunnen ze aanpassen.
 
-Uw zwaarte is het gemiddelde van die coëfficiënten over al uw uren. Een zwaarte van 1,40 betekent dat uw uren gemiddeld zwaarder zijn dan die van de groep.
+Uw zwaarte is het gemiddelde van die coëfficiënten over al uw uren, weergegeven op een schaal waar uw eerlijk deel altijd 1,00 is. Boven 1 zijn uw uren zwaarder dan uw eerlijk deel; onder 1 zijn ze lichter. Bijvoorbeeld: 1,08 = 8 % meer dan uw eerlijk deel.
 
 Drie doelen beschrijven ieders eerlijk deel, berekend op alle shifts van de periode (vijf shifts per dag, weekends en feestdagen inbegrepen):
 - ongeveer 42 % van uw uren 's nachts;
 - ongeveer 35 % van uw uren in het weekend;
-- een gemiddelde zwaarte van ongeveer 1,30.
+- een zwaarte van 1,00, per definitie (dat is de schaal zelf).
 De exacte cijfers schommelen wat met de kalender van het jaar.
 
 Het evenwicht wordt gezocht sinds 1 januari, maand na maand: wie een maand veel nachten had, krijgt er daarna minder. Daarvoor zien de admins bij het invullen van een maand per arts hoeveel nachten of weekends hij te veel of te weinig heeft, en kleuren in het rooster tonen welke shifts nuttig zijn om te ruilen.
@@ -337,7 +337,7 @@ De vermeldingen (buiten periode), nog niet in dienst en vertrokken gaan over dat
 - 2 te veel (bijvoorbeeld), met "geef hem er minder";
 - er ontbreken er 4 (bijvoorbeeld), met "geef hem er meer".
 
-Voor "Zwaarte" alleen woorden: "✓ juist", "een beetje te veel zware shifts" of "veel te veel zware shifts" ("geef hem lichtere"), of "te weinig zware shifts" ("hij kan zwaardere nemen"). Rechts, klein, staat het percentage van de arts en het doel (bijvoorbeeld 52 % · doel 42 %).
+Voor "Zwaarte" alleen woorden: "✓ juist", "een beetje te veel zware shifts" of "veel te veel zware shifts" ("geef hem lichtere"), of "te weinig zware shifts" ("hij kan zwaardere nemen"). Rechts, klein, staat het percentage van de arts en het doel (bijvoorbeeld 52 % · doel 42 %); voor de zwaarte zijn dat zijn waarde en het doel 1,00 (bijvoorbeeld 1,08 · doel 1,00).
 
 Een regel "Deze maand:" zegt of de maand de arts dichter bij het doel brengt (groen) of verder weg (rood). Een arts zonder enige shift toont "nog geen historiek". Artsen die al binnen het doel zitten, staan samen in een ingeklapte regel (bijvoorbeeld: ✓ 3 artsen zitten binnen het doel).
 
@@ -346,13 +346,13 @@ Voor een maand vóór de startdatum van de statistieken staat er "Statistieken v
   {
     id: 'admin-cibles',
     audience: 'admin',
-    q: 'Waar komen de doelen vandaan (42 %, 35 %, 1,30)?',
+    q: 'Waar komen de doelen vandaan (42 %, 35 %, 1,00)?',
     a: `Een doel is de waarde die elke arts zou hebben als alle shifts van de periode gelijk verdeeld waren. Het wordt berekend op alle theoretische uren (vijf shifts per dag, weekends en feestdagen inbegrepen), met de duur en de coëfficiënten uit "Instellingen".
 
 Met de huidige instellingen, over een jaar:
 - "Nachten": ongeveer 42 % van de uren zijn nachturen;
 - "Weekends": ongeveer 35 % van de uren valt in een weekend;
-- "Zwaarte": ongeveer 1,30 gemiddeld (gemiddelde coëfficiënt van een gepresteerd uur).
+- "Zwaarte": altijd 1,00. De zwaarte is de gemiddelde coëfficiënt van uw uren gedeeld door die van een perfect gelijke verdeling van de periode: boven 1 zijn uw uren zwaarder dan uw eerlijk deel; 1,08 = 8 % meer.
 
 Een voltijdse arts die zijn billijk deel krijgt, zit dus dicht bij die drie cijfers. De exacte cijfers veranderen met de duur van de shifts, de coëfficiënten en de kalender van het jaar; ze staan in de titel van de tabel.
 
@@ -362,7 +362,7 @@ De kleurdrempels ("Kleurdrempels" in "Instellingen") bepalen vanaf welk verschil
     id: 'admin-exces',
     audience: 'admin',
     q: 'Waarvoor dient de schakelaar "Teveel"?',
-    a: `Boven het rooster, in de modus "Bewerken", kleurt "Teveel" de vakjes in een verloop. Kies een indicator: "Geen", "Weekends", "Nachten" of "Zwaarte". De kleuren zijn voor alle drie dezelfde: paars / bordeaux als een arts er te veel heeft (hoe donkerder, hoe meer te veel), blauw als hij er te weinig heeft (hoe donkerder, hoe meer er ontbreken). Een arts binnen het doel krijgt geen kleur. Voor weekends en nachten volgt het niveau het verschil in shifts, hetzelfde als in "Waar gaan we naartoe": 2 verschil = bleek, 3 of 4 = middel, 5 of meer = donker; voor de zwaarte volgt het de drempels voor zwaarte ("Kleurdrempels" in "Instellingen").
+    a: `Boven het rooster, in de modus "Bewerken", kleurt "Teveel" de vakjes in een verloop. Kies een indicator: "Geen", "Weekends", "Nachten" of "Zwaarte". De kleuren zijn voor alle drie dezelfde: paars / bordeaux als een arts er te veel heeft (hoe donkerder, hoe meer te veel), blauw als hij er te weinig heeft (hoe donkerder, hoe meer er ontbreken). Een arts binnen het doel krijgt geen kleur. Voor weekends en nachten volgt het niveau het verschil in shifts, hetzelfde als in "Waar gaan we naartoe": 2 verschil = bleek, 3 of 4 = middel, 5 of meer = donker; voor de zwaarte volgt het de drempels voor zwaarte ("Kleurdrempels" in "Instellingen"), op de schaal waar 1,00 het eerlijke deel is (0,05 = 5 % verschil).
 
 Gekleurd zijn de vakjes die je zou kunnen ruilen: in paars de shifts van de maand die onder de indicator vallen (weekend, nacht, zware shift) van een arts die er te veel heeft; in blauw de andere shifts van de maand (weekdag, dag, lichte shift) van een arts die er te weinig heeft. Occasionele en externe artsen worden nooit gekleurd. Zodra een indicator gekozen is, komen in "Waar gaan we naartoe" de drie artsen met het meeste teveel bovenaan, met een rondje in hun kleur naast de naam. Onder de schakelaar staat een legende.
 
@@ -459,7 +459,7 @@ Voor een maand vóór die datum heeft de tabel "Waar gaan we naartoe" geen doele
 - "Zwaarte-coëfficiënten": de hoogste toepasselijke coëfficiënt voor een shift wordt gebruikt. "Lang weekend" (standaard 1,75) geldt voor het weekend naast een feestdag op vrijdag of maandag: vrijdagnacht, zaterdag en zondag bij een feestdag op maandag; zaterdag en zondag bij een feestdag op vrijdag. De feestdag zelf behoudt zijn coëfficiënt "Feestdag";
 - "Feestdagen": een datum verwijderen of toevoegen;
 - "Schoolvakanties": voor de verlofstatistieken;
-- "Kleurdrempels": vanaf welk verschil een waarde oranje of rood kleurt;
+- "Kleurdrempels": vanaf welk verschil een waarde oranje of rood kleurt (voor de zwaarte op de schaal waar 1,00 het eerlijke deel is: 0,05 = 5 %);
 - "Start van de statistieken".
 
 Elke wijziging wordt bewaard ("Opgeslagen").`,

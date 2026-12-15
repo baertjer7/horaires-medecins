@@ -1,16 +1,18 @@
-import { holidaysAround, datesOfMonth, isHolidayPost, isWeekendPost, partOf, postHours } from './calendar'
+
+import { datesOfMonth, holidaysAround, isWeekendPost, partOf } from './calendar'
 import { countsInStats } from './doctors'
 import { coefficientFor } from './penibilite'
 import { clipToStatsStart, computeEquity, type DoctorMetrics, type Period } from './stats'
+import { structuralTargets, type Targets } from './structural'
 import type { Assignment, Doctor, IsoDate, PostCode, Settings, Thresholds } from './types'
+
+export { structuralTargets, type Targets }
 
 export type BalanceIndicator = 'pctNight' | 'pctWeekend' | 'penibilite'
 export const BALANCE_INDICATORS: BalanceIndicator[] = ['pctWeekend', 'pctNight', 'penibilite']
 
 /** Excès signé : 1 à 3 = trop (de peu à beaucoup), −1 à −3 = pas assez, 0 = juste. */
 export type ExcessLevel = -3 | -2 | -1 | 0 | 1 | 2 | 3
-
-export interface Targets { pctNight: number; pctWeekend: number; pctHoliday: number; penibilite: number }
 
 /**
  * ok : dans la cible ; same : écart inchangé (ex. aucun shift ce mois-ci) ; closer / further : se rapproche /
@@ -53,35 +55,8 @@ export function previousCumulativePeriod(year: number, month: number, statsStart
   return cumulativePeriod(year, month - 1, statsStart)
 }
 
-/** Part de l'indicateur dans toutes les heures théoriques de la période (5 shifts × chaque jour). */
-export function structuralTargets(period: Period, settings: Settings): Targets {
-  const holidays = new Map<IsoDate, string>()
-  const y1 = Number(period.from.slice(0, 4))
-  const y2 = Number(period.to.slice(0, 4))
-  for (const [d, label] of holidaysAround(y1, y2, settings.holidayOverrides)) holidays.set(d, label)
-  let total = 0, night = 0, weekend = 0, holiday = 0, weighted = 0
-  for (let y = y1; y <= y2; y++) {
-    for (let m = 1; m <= 12; m++) {
-      for (const date of datesOfMonth(y, m)) {
-        if (date < period.from || date > period.to) continue
-        for (const post of POSTS) {
-          const h = postHours(post, settings)
-          total += h
-          if (partOf(post) === 'nuit') night += h
-          if (isWeekendPost(date, post)) weekend += h
-          if (isHolidayPost(date, post, holidays)) holiday += h
-          weighted += h * coefficientFor(date, post, holidays, settings.coefficients)
-        }
-      }
-    }
-  }
-  return {
-    pctNight: (night / total) * 100,
-    pctWeekend: (weekend / total) * 100,
-    pctHoliday: (holiday / total) * 100,
-    penibilite: weighted / total,
-  }
-}
+/** Tolérance d'arrondi flottant : 1,20 − 1 doit atteindre le seuil de 0,20. */
+const EPS = 1e-9
 
 function signed(level: 0 | 1 | 2 | 3, negative: boolean): ExcessLevel {
   return (negative && level !== 0 ? -level : level) as ExcessLevel
@@ -94,10 +69,10 @@ export function shiftExcessLevel(shiftGap: number | null): ExcessLevel {
   return signed(a >= 5 ? 3 : a >= 3 ? 2 : a >= 2 ? 1 : 0, shiftGap < 0)
 }
 
-/** Pénibilité : d'après l'écart « avec ce mois » − cible ; pen_orange : 1, pen_rouge : 2, 2 × pen_rouge : 3. */
+/** Pénibilité (échelle normalisée, 1 = part équitable ; 0,05 = 5 %) : d'après l'écart « avec ce mois » − cible ; pen_orange : 1, pen_rouge : 2, 2 × pen_rouge : 3. */
 export function penibiliteExcessLevel(gap: number | null, t: Thresholds): ExcessLevel {
   if (gap === null) return 0
-  const a = Math.abs(gap)
+  const a = Math.abs(gap) + EPS
   const { pen_orange: orange, pen_rouge: rouge } = t
   return signed(a >= 2 * rouge ? 3 : a >= rouge ? 2 : a >= orange ? 1 : 0, gap < 0)
 }
@@ -129,9 +104,9 @@ export type PenibiliteWord = 'ok' | 'aLittleTooHeavy' | 'muchTooHeavy' | 'tooLig
 export function penibiliteWord(ib: IndicatorBalance, thresholds: Thresholds): PenibiliteWord {
   if (ib.gap === null) return 'unknown'
   const { pen_orange: orange, pen_rouge: rouge } = thresholds
-  if (ib.gap >= rouge) return 'muchTooHeavy'
-  if (ib.gap >= orange) return 'aLittleTooHeavy'
-  if (ib.gap <= -orange) return 'tooLight'
+  if (ib.gap + EPS >= rouge) return 'muchTooHeavy'
+  if (ib.gap + EPS >= orange) return 'aLittleTooHeavy'
+  if (ib.gap - EPS <= -orange) return 'tooLight'
   return 'ok'
 }
 
@@ -229,7 +204,7 @@ export function excessCells(input: {
         ? isWeekendPost(a.date, a.post)
         : indicator === 'pctNight'
           ? partOf(a.post) === 'nuit'
-          : coefficientFor(a.date, a.post, holidays, settings.coefficients) > targets.penibilite
+          : coefficientFor(a.date, a.post, holidays, settings.coefficients) > targets.penibiliteRaw
     if (concerned === level > 0) out.set(`${a.date}|${a.post}`, level)
   }
   return out

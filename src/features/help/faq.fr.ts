@@ -109,12 +109,12 @@ Chaque heure prestée reçoit un coefficient de pénibilité, selon le moment o�
 - jour férié (jour et nuit) : 2,0.
 Si plusieurs coefficients s'appliquent à un shift, seul le plus élevé compte. Ce sont les valeurs par défaut : les admins peuvent les ajuster.
 
-Votre pénibilité est la moyenne de ces coefficients sur toutes vos heures. Une pénibilité de 1,40 veut dire que vos heures sont en moyenne plus lourdes que celles du groupe.
+Votre pénibilité est la moyenne de ces coefficients sur toutes vos heures, présentée sur une échelle où votre part équitable vaut toujours 1,00. Au-dessus de 1, vos heures sont plus lourdes que votre part équitable ; en dessous de 1, elles sont plus légères. Par exemple, 1,08 = 8 % de plus que votre part équitable.
 
 Trois cibles décrivent la part équitable de chacun, calculées sur tous les shifts de la période (cinq shifts par jour, week-ends et fériés compris) :
 - environ 42 % de vos heures la nuit ;
 - environ 35 % de vos heures le week-end ;
-- une pénibilité moyenne d'environ 1,30.
+- une pénibilité de 1,00, par définition (c'est l'échelle elle-même).
 Les chiffres exacts varient un peu selon le calendrier de l'année.
 
 L'équilibre se fait depuis le 1er janvier, mois après mois : si quelqu'un a eu beaucoup de nuits un mois, il en reçoit moins ensuite. Pour cela, quand ils remplissent un mois, les admins voient pour chaque médecin combien de nuits ou de week-ends il a en trop ou en moins, et des couleurs dans la grille montrent les shifts qu'il serait utile d'échanger.
@@ -342,7 +342,7 @@ Les mentions (hors période), pas encore arrivé et parti concernent les dates h
 - 2 de trop (par exemple), avec « lui en donner moins » ;
 - il en manque 4 (par exemple), avec « lui en donner plus ».
 
-Pour « Pénibilité », seuls des mots : « ✓ juste », « un peu trop de shifts lourds », « beaucoup trop de shifts lourds » (« lui en donner des plus légers »), ou « pas assez de shifts lourds » (« il peut en prendre des plus lourds »). À droite, en petit, le pourcentage du médecin et la cible (par exemple 52 % · cible 42 %).
+Pour « Pénibilité », seuls des mots : « ✓ juste », « un peu trop de shifts lourds », « beaucoup trop de shifts lourds » (« lui en donner des plus légers »), ou « pas assez de shifts lourds » (« il peut en prendre des plus lourds »). À droite, en petit, le pourcentage du médecin et la cible (par exemple 52 % · cible 42 %) ; pour la pénibilité, sa valeur et la cible 1,00 (par exemple 1,08 · cible 1,00).
 
 Une ligne « Ce mois-ci : » dit si le mois rapproche le médecin de la cible (en vert) ou l'en éloigne (en rouge). Un médecin sans aucun shift affiche « pas encore d'historique ». Les médecins déjà dans la cible sont regroupés dans une ligne repliée (par exemple : ✓ 3 médecins sont dans la cible).
 
@@ -351,13 +351,13 @@ Pour un mois antérieur à la date de début des statistiques, le tableau affich
   {
     id: 'admin-cibles',
     audience: 'admin',
-    q: 'D’où viennent les cibles (42 %, 35 %, 1,30) ?',
+    q: 'D’où viennent les cibles (42 %, 35 %, 1,00) ?',
     a: `Une cible est la valeur qu'aurait chaque médecin si tous les shifts de la période étaient répartis à parts égales. Elle se calcule sur toutes les heures théoriques (cinq shifts chaque jour, week-ends et fériés compris), avec les durées et les coefficients de « Réglages ».
 
 Avec les réglages actuels, sur une année :
 - « Nuits » : environ 42 % des heures sont des heures de nuit ;
 - « Week-ends » : environ 35 % des heures tombent un week-end ;
-- « Pénibilité » : environ 1,30 en moyenne (coefficient moyen d'une heure prestée).
+- « Pénibilité » : 1,00, toujours. La pénibilité est le coefficient moyen de vos heures divisé par celui d'une répartition parfaitement égale de la période : au-dessus de 1, vos heures sont plus lourdes que votre part équitable ; 1,08 = 8 % de plus.
 
 Un médecin à temps plein qui reçoit sa part équitable se retrouve donc près de ces trois chiffres. Les chiffres exacts changent avec les durées des shifts, les coefficients et le calendrier de l'année ; ils sont affichés dans le titre du tableau.
 
@@ -367,7 +367,7 @@ Les seuils de couleur (« Seuils de couleur » dans « Réglages ») fixent l'é
     id: 'admin-exces',
     audience: 'admin',
     q: 'À quoi sert l’interrupteur « Excès » ?',
-    a: `Au-dessus de la grille, en mode « Modifier », « Excès » colore les cases en dégradé. Choisissez un indicateur : « Aucun », « Week-ends », « Nuits » ou « Pénibilité ». Les couleurs sont les mêmes pour les trois : du mauve / bordeaux quand un médecin en a trop (plus c'est foncé, plus il en a trop), du bleu quand il lui en manque (plus c'est foncé, plus il en manque). Un médecin dans la cible n'a aucune couleur. Pour les week-ends et les nuits, le niveau suit l'écart en shifts, le même que dans « Vers où on va » : 2 d'écart = pâle, 3 ou 4 = moyen, 5 ou plus = foncé ; pour la pénibilité, il suit les seuils de pénibilité (« Seuils de couleur » dans « Réglages »).
+    a: `Au-dessus de la grille, en mode « Modifier », « Excès » colore les cases en dégradé. Choisissez un indicateur : « Aucun », « Week-ends », « Nuits » ou « Pénibilité ». Les couleurs sont les mêmes pour les trois : du mauve / bordeaux quand un médecin en a trop (plus c'est foncé, plus il en a trop), du bleu quand il lui en manque (plus c'est foncé, plus il en manque). Un médecin dans la cible n'a aucune couleur. Pour les week-ends et les nuits, le niveau suit l'écart en shifts, le même que dans « Vers où on va » : 2 d'écart = pâle, 3 ou 4 = moyen, 5 ou plus = foncé ; pour la pénibilité, il suit les seuils de pénibilité (« Seuils de couleur » dans « Réglages »), sur l'échelle où 1,00 est la part équitable (0,05 = 5 % d'écart).
 
 Sont colorées les cases qu'on pourrait échanger : en mauve, les shifts du mois concernés par l'indicateur (week-end, nuit, shift lourd) d'un médecin qui en a trop ; en bleu, les autres shifts du mois (semaine, jour, shift léger) d'un médecin à qui il en manque. Les médecins occasionnels et extérieurs ne sont jamais colorés. Quand un indicateur est choisi, dans « Vers où on va », les trois médecins les plus en trop passent en tête, et un petit rond de la couleur du médecin s'affiche à côté de son nom. Une légende s'affiche sous l'interrupteur.
 
@@ -464,7 +464,7 @@ Pour un mois antérieur à cette date, le tableau « Vers où on va » n'a pas d
 - « Coefficients de pénibilité » : le plus élevé des coefficients applicables à un shift est retenu. « Long week-end » (1,75 par défaut) s'applique au week-end collé à un jour férié tombant un vendredi ou un lundi : le vendredi soir, le samedi et le dimanche pour un lundi férié ; le samedi et le dimanche pour un vendredi férié. Le jour férié lui-même garde son coefficient « Jour férié » ;
 - « Jours fériés » : retirer ou ajouter une date ;
 - « Vacances scolaires » : pour les statistiques de congés ;
-- « Seuils de couleur » : à partir de quel écart une valeur est colorée en orange ou en rouge ;
+- « Seuils de couleur » : à partir de quel écart une valeur est colorée en orange ou en rouge (pour la pénibilité, sur l'échelle où 1,00 est la part équitable : 0,05 = 5 %) ;
 - « Début des statistiques ».
 
 Chaque modification est enregistrée (« Enregistré »).`,

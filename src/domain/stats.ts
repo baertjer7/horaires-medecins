@@ -1,6 +1,7 @@
 import { holidaysAround, isHolidayPost, isWeekendPost, partOf, postHours, weekday } from './calendar'
 import { countsInStats } from './doctors'
 import { coefficientFor } from './penibilite'
+import { structuralTargets } from './structural'
 import type { Assignment, Doctor, IsoDate, Settings, Thresholds } from './types'
 
 export interface Period { from: IsoDate; to: IsoDate }
@@ -15,6 +16,7 @@ export interface DoctorMetrics {
   weekendPosts: number
   holidayHours: number
   holidayCount: number
+  /** Normalisée : moyenne pondérée des coefficients ÷ celle de la période (1 = part équitable). */
   penibilite: number | null
   pctNight: number | null
   pctWeekend: number | null
@@ -163,6 +165,12 @@ export function computeEquity(input: {
       r.monthlyAvgHours = r.totalHours / r.activeMonths
       r.monthlyAvgPosts = r.posts / r.activeMonths
     }
+  }
+
+  // Pénibilité normalisée : ÷ la pénibilité structurelle de CETTE période → la cible équitable vaut toujours 1.
+  const penibiliteRaw = period ? structuralTargets(period, settings).penibiliteRaw : 0
+  if (penibiliteRaw > 0) {
+    for (const r of rows.values()) if (r.penibilite !== null) r.penibilite /= penibiliteRaw
   }
 
   const list = [...rows.values()]

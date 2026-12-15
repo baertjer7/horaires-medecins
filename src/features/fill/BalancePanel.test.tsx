@@ -69,14 +69,14 @@ describe('BalancePanel', () => {
   it('affiche l’en-tête avec les cibles (FR)', () => {
     renderPanel()
     expect(
-      screen.getByRole('heading', { name: nbsp('Vers où on va · cible : nuits 42 % · week-ends 37 % · pénibilité 1,30') }),
+      screen.getByRole('heading', { name: nbsp('Vers où on va · cible : nuits 42 % · week-ends 37 % · pénibilité 1,00') }),
     ).toBeInTheDocument()
   })
 
   it('affiche l’en-tête avec les cibles (NL)', () => {
     renderPanel({}, 'nl')
     expect(
-      screen.getByRole('heading', { name: nbsp('Waar gaan we naartoe · doel: nachten 42 % · weekends 37 % · zwaarte 1,30') }),
+      screen.getByRole('heading', { name: nbsp('Waar gaan we naartoe · doel: nachten 42 % · weekends 37 % · zwaarte 1,00') }),
     ).toBeInTheDocument()
   })
 
@@ -84,7 +84,7 @@ describe('BalancePanel', () => {
     before: 40, after: 52, target: 42, gap: 10, shiftGap: 2, status: 'same', level: 0, ...over,
   })
   const pen = (over: Partial<IndicatorBalance> = {}): IndicatorBalance =>
-    ind({ before: 1.3, after: 1.35, target: 1.29, gap: 0.06, shiftGap: null, ...over })
+    ind({ before: 1.03, after: 1.08, target: 1, gap: 0.08, shiftGap: null, ...over })
   const make = (id: string, nights: IndicatorBalance, weekends: IndicatorBalance, p: IndicatorBalance): DoctorBalance => ({
     doctorId: id, indicators: { pctNight: nights, pctWeekend: weekends, penibilite: p }, score: 1,
   })
@@ -93,7 +93,7 @@ describe('BalancePanel', () => {
     forced.rows = [
       make('d0', ind({ shiftGap: 2 }), ind({ shiftGap: -4, after: 20, target: 35, gap: -15 }), pen()),
       make('d1', ind({ shiftGap: -1 }), ind({ shiftGap: 1 }), pen({ gap: 0.12 })),
-      make('d2', ind({ shiftGap: -2 }), ind({ shiftGap: 0 }), pen({ gap: -0.07, after: 1.22 })),
+      make('d2', ind({ shiftGap: -2 }), ind({ shiftGap: 0 }), pen({ gap: -0.07, after: 0.93 })),
     ] satisfies DoctorBalance[]
     renderPanel()
     const n = line('Martin', 'Nuits')
@@ -101,7 +101,7 @@ describe('BalancePanel', () => {
     expect(n).toHaveTextContent('52 % · cible 42 %')
     expect(line('Martin', 'Week-ends')).toHaveTextContent('il en manque 4 → lui en donner plus')
     expect(line('Martin', 'Pénibilité')).toHaveTextContent('un peu trop de shifts lourds → lui en donner des plus légers')
-    expect(line('Martin', 'Pénibilité')).toHaveTextContent('1,35 · cible 1,29')
+    expect(line('Martin', 'Pénibilité')).toHaveTextContent('1,08 · cible 1,00')
     expect(line('Bernard', 'Nuits')).toHaveTextContent('✓ juste')
     expect(line('Bernard', 'Week-ends')).toHaveTextContent('✓ juste')
     expect(line('Bernard', 'Pénibilité')).toHaveTextContent('beaucoup trop de shifts lourds')

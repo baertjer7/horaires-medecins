@@ -48,7 +48,8 @@ describe('structuralTargets', () => {
     const t = structuralTargets({ from: '2027-01-01', to: '2027-12-31' }, S)
     expect(t.pctNight).toBeCloseTo(42.105, 2)
     expect(t.pctWeekend).toBeCloseTo(34.6, 1)
-    expect(t.penibilite).toBeCloseTo(1.301, 2)
+    expect(t.penibilite).toBe(1)
+    expect(t.penibiliteRaw).toBeCloseTo(1.301, 2)
     expect(t.pctHoliday).toBeCloseTo(3.3, 1)
   })
 })
@@ -59,7 +60,51 @@ describe('structuralTargets : période à cheval sur deux années', () => {
     // 62 jours ; fériés : 24/12, 25/12, 31/12 (2026) et 01/01 (2027) → 4 jours sur 62
     expect(t.pctHoliday).toBeCloseTo((4 / 62) * 100, 6)
     expect(t.pctNight).toBeCloseTo(42.105, 2)
-    expect(t.penibilite).toBeGreaterThan(1.2)
+    expect(t.penibilite).toBe(1)
+    expect(t.penibiliteRaw).toBeGreaterThan(1.2)
+  })
+})
+
+describe('pénibilité normalisée dans doctorBalances', () => {
+  const allOf = (months: number[], id: string) =>
+    months.flatMap((m) => forDates(datesOfMonth(2027, m), POSTS, id))
+
+  it('cible = 1 ; un médecin à la part exacte vaut 1,00 avant (période précédente) et après (période cumulée)', () => {
+    const r = doctorBalances({ assignments: allOf([1, 2], 'A'), doctors: [doc('A')], settings: S, year: 2027, month: 2 })
+    expect(r.targets!.penibilite).toBe(1)
+    const ib = rowOf(r, 'A').indicators.penibilite
+    expect(ib.target).toBe(1)
+    expect(ib.before).toBeCloseTo(1, 9) // janvier, normalisé par la cible de janvier
+    expect(ib.after).toBeCloseTo(1, 9) // janvier-février, normalisé par la cible de janvier-février
+    expect(ib.gap).toBeCloseTo(0, 9)
+    expect(ib.level).toBe(0)
+    expect(penibiliteWord(ib, T)).toBe('ok')
+  })
+
+  it('médecin sur les seuls mardis de jour : sous 1, « pas assez de shifts lourds »', () => {
+    const tuesdays = datesOfMonth(2027, 1).filter((d) => new Date(`${d}T00:00:00Z`).getUTCDay() === 2)
+    const r = doctorBalances({
+      assignments: [...forDates(tuesdays, ['J1'], 'A'), asg('2027-01-04', 'N1', 'B')],
+      doctors: [doc('A'), doc('B')], settings: S, year: 2027, month: 1,
+    })
+    const ib = rowOf(r, 'A').indicators.penibilite
+    expect(ib.after!).toBeCloseTo(1 / r.targets!.penibiliteRaw, 9)
+    expect(ib.gap!).toBeLessThan(-0.2)
+    expect(ib.level).toBe(-3)
+    expect(penibiliteWord(ib, T)).toBe('tooLight')
+  })
+
+  it('seuils sur l’échelle normalisée : 1,05 / 1,10 / 1,20 → niveaux 1 / 2 / 3 et mots', () => {
+    const ib = (after: number) => ({ before: 1, after, target: 1, gap: after - 1, shiftGap: null, status: 'same' as const, level: 0 as const })
+    expect(penibiliteExcessLevel(1.04 - 1, T)).toBe(0)
+    expect(penibiliteExcessLevel(1.05 - 1, T)).toBe(1)
+    expect(penibiliteExcessLevel(1.1 - 1, T)).toBe(2)
+    expect(penibiliteExcessLevel(1.2 - 1, T)).toBe(3)
+    expect(penibiliteExcessLevel(0.8 - 1, T)).toBe(-3)
+    expect(penibiliteWord(ib(1.04), T)).toBe('ok')
+    expect(penibiliteWord(ib(1.06), T)).toBe('aLittleTooHeavy')
+    expect(penibiliteWord(ib(1.12), T)).toBe('muchTooHeavy')
+    expect(penibiliteWord(ib(0.94), T)).toBe('tooLight')
   })
 })
 
