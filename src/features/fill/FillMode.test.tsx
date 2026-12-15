@@ -440,8 +440,8 @@ describe('FillMode (long week-end)', () => {
     for (const p of ['J1', 'J2', 'J3', 'N1', 'N2'] as Assignment['post'][]) noel.push(a(d, p, d === '2026-12-26' && p === 'J1' ? 'd0' : 'x1'))
   }
 
-  function Harness() {
-    const [list, setList] = useState<Assignment[]>(base)
+  function Harness({ list0 = base }: { list0?: Assignment[] }) {
+    const [list, setList] = useState<Assignment[]>(list0)
     const [info, setInfo] = useState({ status: 'publie' as const, correctedAfterClose: false, closedAt: null })
     return (
       <FillMode year={2027} month={1} info={info} assignments={list} doctors={doctors} settings={DEFAULT_SETTINGS}
@@ -449,19 +449,40 @@ describe('FillMode (long week-end)', () => {
     )
   }
 
-  it('sur une case du long week-end du Nouvel An : « Hors statistiques » en tête et « N libres » par médecin', async () => {
+  it('sur une case du long week-end du Nouvel An : « Hors statistiques », puis ceux déjà présents dans le bloc, puis les autres avec « N libres »', async () => {
     store = [...base, ...noel]
-    render(<Harness />)
+    // Leroy (nuit du samedi 2) et Martin (samedi 2), Bernard (dimanche 3) sont tous dans le bloc du 1er au 3 janvier :
+    // on retire la nuit de Leroy pour qu'il reste « libre ».
+    const list0 = base.filter((x) => !(x.date === '2027-01-02' && x.post === 'N1'))
+    render(<Harness list0={list0} />)
     // Les données de l'année précédente (Noël) arrivent après le premier rendu.
     await screen.findByText('Fériés à venir')
     await userEvent.click(post('dimanche 3 janvier', 'Shift 2 jour : vide'))
     const panel = await screen.findByRole('dialog')
     await waitFor(() =>
       expect(within(within(panel).getByRole('group', { name: 'Médecins' })).getAllByRole('button').map((o) => o.textContent)).toEqual([
-        'Bernard · déjà ce jour · 🏖 1 libre', 'Leroy · 🏖 1 libre', 'Martin · 🏖 0 libre',
+        'Leroy · 🏖 1 libre',
       ]),
     )
-    expect(within(panel).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Hors statistiques', 'Médecins'])
+    expect(within(panel).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual([
+      'Hors statistiques', 'Déjà ce long week-end', 'Médecins',
+    ])
+    expect(
+      within(within(panel).getByRole('group', { name: 'Déjà ce long week-end' })).getAllByRole('button').map((o) => o.textContent),
+    ).toEqual(['Bernard · déjà ce jour · 🏖 déjà ce long week-end', 'Martin · 🏖 déjà ce long week-end'])
+  })
+
+  it('un seul shift dans le bloc suffit, et il compte pour le bloc même s’il est d’un autre jour que la case touchée', async () => {
+    store = [...base, ...noel]
+    render(<Harness />) // base : Martin (sam. 2), Leroy (sam. 2, nuit), Bernard (dim. 3)
+    await screen.findByText('Fériés à venir')
+    await userEvent.click(post('vendredi 1 janvier', 'Shift 1 jour : vide'))
+    const panel = await screen.findByRole('dialog')
+    await waitFor(() => expect(within(panel).getByRole('group', { name: 'Déjà ce long week-end' })).toBeInTheDocument())
+    expect(
+      within(within(panel).getByRole('group', { name: 'Déjà ce long week-end' })).getAllByRole('button').map((o) => o.textContent),
+    ).toEqual(['Bernard · 🏖 déjà ce long week-end', 'Leroy · 🏖 déjà ce long week-end', 'Martin · 🏖 déjà ce long week-end'])
+    expect(within(panel).queryByRole('group', { name: 'Médecins' })).toBeNull()
   })
 
   it('une case hors long week-end garde l’ordre habituel et n’a pas d’étiquette', async () => {

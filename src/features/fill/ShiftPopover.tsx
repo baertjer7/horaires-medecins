@@ -34,10 +34,11 @@ export interface ShiftPopoverProps {
   dayPartnerId?: string | null
   /**
    * Case d'un long week-end : le groupe « Hors statistiques » passe avant les médecins du staff (après l'exception
-   * 24 h) et chaque médecin du staff porte l'étiquette « N libres » (longs week-ends libres sur 12 mois).
+   * 24 h), puis le groupe des médecins du staff déjà présents dans ce bloc (`worked`, étiquette « déjà ce long
+   * week-end »), puis les autres, chacun avec l'étiquette « N libres » (longs week-ends libres sur 12 mois).
    * `null` ou absent : case ordinaire.
    */
-  longWeekend?: { free: Map<string, number> } | null
+  longWeekend?: { free: Map<string, number>; worked?: Set<string> } | null
   onChoose(doctorId: string | null): void
   onClose(): void
 }
@@ -50,6 +51,10 @@ interface Entry {
   reason?: string
   /** Longs week-ends libres sur 12 mois (case de long week-end, médecin du staff). */
   lweFree?: number
+  /** Case de long week-end : le médecin tient déjà un shift dans ce bloc (remplace « N libres »). */
+  lweWorked?: boolean
+  /** Desiderata sur cette case (campagne ou dernière minute) : l'entrée est estompée, jamais écartée. */
+  dim?: boolean
 }
 
 const itemClass =
@@ -79,7 +84,7 @@ export default function ShiftPopover({
   const [placement, setPlacement] = useState<Placement | null>(null)
 
   // Liste alphabétique (nom dans la grille). Seule exception : le médecin du jour, en tête de la nuit (24 h).
-  const { partner, others } = useMemo(() => {
+  const { partner, already, others } = useMemo(() => {
     const known = (candidates ?? []).filter((c) => doctorsById.has(c.doctorId))
     const all: (Entry & { sortKey: string })[] = [
       ...known.map((c) => {
@@ -88,15 +93,22 @@ export default function ShiftPopover({
         const tags = d.id === dayPartnerId && DAY_PARTNER[post] ? { ...c, alreadyThatDay: false } : c
         return {
           id: d.id, label: optionLabel(d.shortName, tags, lang), lateTag: lastMinuteTag(c, lang) ?? undefined,
-          lweFree: longWeekend?.free.get(d.id), sortKey: d.shortName,
+          lweFree: longWeekend?.free.get(d.id), lweWorked: longWeekend?.worked?.has(d.id), sortKey: d.shortName,
+          dim: c.hasDesiderata || c.lastMinuteDesiderata,
         }
       }),
       ...outOfPeriod.map((d) => ({
-        id: d.id, label: `${d.shortName}${periodSuffix(d, date, lang)}`, lweFree: longWeekend?.free.get(d.id), sortKey: d.shortName,
+        id: d.id, label: `${d.shortName}${periodSuffix(d, date, lang)}`, lweFree: longWeekend?.free.get(d.id),
+        lweWorked: longWeekend?.worked?.has(d.id), sortKey: d.shortName,
       })),
     ].sort((a, b) => a.sortKey.localeCompare(b.sortKey, LOCALES[lang]))
     const top = dayPartnerId ? all.find((e) => e.id === dayPartnerId) : undefined
-    return { partner: top ? [top] : [], others: top ? all.filter((e) => e !== top) : all }
+    const rest = top ? all.filter((e) => e !== top) : all
+    return {
+      partner: top ? [top] : [],
+      already: rest.filter((e) => e.lweWorked),
+      others: rest.filter((e) => !e.lweWorked),
+    }
   }, [candidates, doctorsById, outOfPeriod, date, lang, dayPartnerId, post, longWeekend])
   const partnerPost = DAY_PARTNER[post]
 
@@ -207,8 +219,9 @@ export default function ShiftPopover({
       key={e.id}
       type="button"
       aria-current={e.id === currentDoctorId ? 'true' : undefined}
+      data-dimmed={e.dim ? 'true' : undefined}
       onClick={() => choose(e.id)}
-      className={itemClass}
+      className={`${itemClass} ${e.dim ? 'opacity-55' : ''}`}
     >
       <span>
         {e.label}
@@ -218,12 +231,19 @@ export default function ShiftPopover({
             <LateBadge>{e.lateTag}</LateBadge>
           </>
         )}
-        {e.lweFree !== undefined && (
+        {e.lweWorked ? (
+          <>
+            {' · '}
+            <span aria-hidden="true">🏖</span> {t('candidates.tag.lweAlready')}
+          </>
+        ) : (
+          e.lweFree !== undefined && (
           <>
             {' · '}
             <span aria-hidden="true">🏖</span>{' '}
             {t(isSingular(e.lweFree, lang) ? 'candidates.tag.lweFree.one' : 'candidates.tag.lweFree.other', { n: e.lweFree })}
           </>
+          )
         )}
         {e.id === currentDoctorId && <span aria-hidden="true"> ✓</span>}
       </span>
@@ -282,6 +302,7 @@ export default function ShiftPopover({
           <>
             {partnerPost && group(t('candidates.sameDay', { post: postLabel(partnerPost, lang) }), partnerEntries)}
             {longWeekend && group(t('candidates.externals'), externalEntries)}
+            {longWeekend && group(t('candidates.lweAlready'), already)}
             {group(t(partnerEntries.length > 0 ? 'candidates.others' : 'candidates.doctors'), others)}
           </>
         )}

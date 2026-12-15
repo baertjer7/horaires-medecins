@@ -127,6 +127,46 @@ describe('ShiftPopover', () => {
       expect(names(within(dialog).getByRole('group', { name: 'Même médecin que le J2 (24 h)' }))).toEqual(['Zoé · 🏖 1 libre'])
     })
 
+    describe('médecins déjà présents dans le même long week-end', () => {
+      const worked = new Set(['z', 'a', 'o'])
+
+      it('groupe dédié après « Hors statistiques », avant les autres : étiquette « 🏖 déjà ce long week-end », ordre alphabétique', () => {
+        renderPopover({ date: '2027-03-27', longWeekend: { free, worked } })
+        const dialog = screen.getByRole('dialog')
+        const groups = within(dialog).getAllByRole('group').map((g) => g.getAttribute('aria-label'))
+        expect(groups).toEqual(['Hors statistiques', 'Déjà ce long week-end', 'Médecins'])
+        expect(names(within(dialog).getByRole('group', { name: 'Déjà ce long week-end' }))).toEqual([
+          'Alice · 🏖 déjà ce long week-end', 'Olivier · pas encore arrivé · 🏖 déjà ce long week-end', 'Zoé · 🏖 déjà ce long week-end',
+        ])
+        expect(names(within(dialog).getByRole('group', { name: 'Médecins' }))).toEqual([
+          'Bernard · 🏖 0 libre', 'Carole · 🏖 1 libre', 'Denis · 🏖 3 libres', 'Étienne · 🏖 2 libres',
+        ])
+      })
+
+      it('l’exception 24 h reste tout en haut, même pour un médecin déjà présent dans le bloc', () => {
+        renderPopover({ date: '2027-03-27', post: 'N2', dayPartnerId: 'z', longWeekend: { free, worked } })
+        const dialog = screen.getByRole('dialog')
+        const groups = within(dialog).getAllByRole('group').map((g) => g.getAttribute('aria-label'))
+        expect(groups).toEqual(['Même médecin que le J2 (24 h)', 'Hors statistiques', 'Déjà ce long week-end', 'Autres médecins'])
+        expect(names(within(dialog).getByRole('group', { name: 'Même médecin que le J2 (24 h)' }))).toHaveLength(1)
+        expect(names(within(dialog).getByRole('group', { name: 'Déjà ce long week-end' }))).toEqual([
+          'Alice · 🏖 déjà ce long week-end', 'Olivier · pas encore arrivé · 🏖 déjà ce long week-end',
+        ])
+      })
+
+      it('personne de présent dans le bloc : pas de groupe vide', () => {
+        renderPopover({ date: '2027-03-27', longWeekend: { free, worked: new Set() } })
+        expect(screen.queryByRole('group', { name: 'Déjà ce long week-end' })).toBeNull()
+      })
+
+      it('en néerlandais', () => {
+        localStorage.setItem('langue', 'nl')
+        renderPopover({ date: '2027-03-27', longWeekend: { free, worked } })
+        expect(screen.getByRole('group', { name: 'Al dit lange weekend' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /^Alice · .*al dit lange weekend/ })).toBeInTheDocument()
+      })
+    })
+
     it('case ordinaire : ordre habituel, pas d’étiquette', () => {
       renderPopover()
       const groups = within(screen.getByRole('dialog')).getAllByRole('group').map((g) => g.getAttribute('aria-label'))
@@ -150,6 +190,26 @@ describe('ShiftPopover', () => {
     const list = [cand('c', { onLeave: true, hasDesiderata: true, alreadyThatDay: true }), ...candidates.slice(1)]
     renderPopover({ candidates: list })
     expect(screen.getByRole('button', { name: /^Carole · congé · desiderata · déjà ce jour/ })).toBeInTheDocument()
+  })
+
+  it('desiderata (campagne ou dernière minute) : le médecin garde sa place alphabétique mais est estompé, étiquette conservée', () => {
+    const list = [
+      cand('c', { hasDesiderata: true }), cand('b', { lastMinuteDesiderata: true }), cand('a', { onLeave: true }),
+      ...candidates.slice(3),
+    ]
+    renderPopover({ candidates: list })
+    const doctors = within(screen.getByRole('group', { name: 'Médecins' }))
+    const buttons = doctors.getAllByRole('button')
+    expect(buttons.map((b) => b.textContent?.split(' · ')[0])).toEqual([
+      'Alice', 'Bernard', 'Carole', 'Denis', 'Étienne', 'Olivier', 'Zoé',
+    ])
+    const dimmed = (name: RegExp) => doctors.getByRole('button', { name }).getAttribute('data-dimmed')
+    expect(dimmed(/^Carole/)).toBe('true')
+    expect(dimmed(/^Bernard/)).toBe('true')
+    expect(dimmed(/^Alice/)).toBeNull() // un congé seul n'estompe pas
+    expect(dimmed(/^Denis/)).toBeNull()
+    expect(doctors.getByRole('button', { name: /^Carole · desiderata/ })).toBeEnabled()
+    expect(doctors.getByRole('button', { name: /^Bernard · desiderata · dernière minute/ })).toBeEnabled()
   })
 
   it('desiderata de dernière minute : étiquette ambre « desiderata · dernière minute »', () => {

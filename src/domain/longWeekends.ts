@@ -115,3 +115,11 @@ export function longWeekendShiftCount(assignments: Assignment[], blocks: LongWee
   const cells = new Set(blocks.flatMap((b) => b.posts.map(([d, p]) => `${d}|${p}`)))
   return assignments.filter((a) => a.doctorId === doctorId && cells.has(`${a.date}|${a.post}`)).length
 }
+
+/** Médecins ayant au moins un shift dans ce bloc (chacun une seule fois : un long week-end travaillé compte une fois). */
+export function longWeekendWorkers(assignments: Assignment[], block: LongWeekend): Set<string> {
+  const cells = new Set(block.posts.map(([d, p]) => `${d}|${p}`))
+  const out = new Set<string>()
+  for (const a of assignments) if (a.doctorId !== null && cells.has(`${a.date}|${a.post}`)) out.add(a.doctorId)
+  return out
+}

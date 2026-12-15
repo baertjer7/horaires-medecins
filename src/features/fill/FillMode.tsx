@@ -4,7 +4,7 @@ import { datesOfMonth, weekday } from '../../domain/calendar'
 import { countsInStats } from '../../domain/doctors'
 import { balancePeriod, doctorBalances, excessCells, isMonthComplete } from '../../domain/balance'
 import type { Period } from '../../domain/stats'
-import { longWeekendOfCell, longWeekendShare } from '../../domain/longWeekends'
+import { longWeekendOfCell, longWeekendShare, longWeekendWorkers } from '../../domain/longWeekends'
 import { mergeOrHistory, OR_HISTORY_FROM_YEAR, orHistoryDates } from '../../domain/medals'
 import { rankCandidates, upcomingHolidays } from '../../domain/suggest'
 import type { Assignment, Desideratum, Doctor, IsoDate, LeaveRequest, PostCode, Settings } from '../../domain/types'
@@ -240,13 +240,16 @@ export default function FillMode({
     })
   }, [yearAssignments, yearData, monthFrom, doctors, settings, cumulative, orHistory])
 
-  /** Case d'un long week-end : longs week-ends libres de chaque médecin du staff (blocs entièrement planifiés, 12 mois). */
+  /** Case d'un long week-end : longs week-ends libres de chaque médecin du staff (blocs entièrement planifiés, 12 mois) et médecins déjà présents dans ce bloc. */
   const longWeekend = useMemo(() => {
-    if (!selected || !longWeekendOfCell(selected.date, selected.post, settings)) return null
-    if (!yearAssignments) return { free: new Map<string, number>() }
+    const block = selected ? longWeekendOfCell(selected.date, selected.post, settings) : null
+    if (!block) return null
+    // Déjà présents dans ce bloc : tout shift du bloc (état vivant du mois compris), un long week-end ne compte qu'une fois.
+    const worked = longWeekendWorkers(yearAssignments ?? assignments, block)
+    if (!yearAssignments) return { free: new Map<string, number>(), worked }
     const { free } = longWeekendShare({ assignments: yearAssignments, doctors, settings, period: cumulative, month: { year, month } })
-    return { free }
-  }, [selected, yearAssignments, doctors, settings, cumulative, year, month])
+    return { free, worked }
+  }, [selected, yearAssignments, assignments, doctors, settings, cumulative, year, month])
 
   const currentHolder = selected ? holderOf(assignments, selected.date, selected.post) : null
   const partnerPost = selected ? DAY_PARTNER[selected.post] : undefined

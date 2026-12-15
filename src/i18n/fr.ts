@@ -749,6 +749,8 @@ export const fr = {
   'balance.lwe.detail': '{free} libres · moyenne {mean}',
   'candidates.tag.lweFree.one': '{n} libre',
   'candidates.tag.lweFree.other': '{n} libres',
+  'candidates.lweAlready': 'Déjà ce long week-end',
+  'candidates.tag.lweAlready': 'déjà ce long week-end',
   'validation.lwe.hint.one': 'Long week-end — {name} en a déjà eu {n} libre sur 12 mois (moyenne {mean})',
   'validation.lwe.hint.other': 'Long week-end — {name} en a déjà eu {n} libres sur 12 mois (moyenne {mean})',
   'medals.col.lwe': 'Longs week-ends libres',

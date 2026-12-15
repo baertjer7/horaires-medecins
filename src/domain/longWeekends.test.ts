@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from './types'
 import type { Assignment, Doctor, IsoDate, PostCode, Settings } from './types'
 import {
-  longWeekendGapWord, longWeekendOfCell, longWeekendShare, longWeekendShiftCount, longWeekends,
+  longWeekendGapWord, longWeekendOfCell, longWeekendShare, longWeekendShiftCount, longWeekendWorkers, longWeekends,
 } from './longWeekends'
 
 const settings: Settings = DEFAULT_SETTINGS
@@ -143,5 +143,26 @@ describe('longWeekendShare : libres, moyenne et mots', () => {
     expect(longWeekendGapWord(-0.99)).toBe('fair')
     expect(longWeekendGapWord(1)).toBe('over')
     expect(longWeekendGapWord(-1.4)).toBe('under')
+  })
+})
+
+describe('longWeekendWorkers : médecins ayant au moins un shift dans le bloc', () => {
+  const [block] = longWeekends({ from: '2027-03-29', to: '2027-03-29' }, settings)
+
+  it('une personne ne compte qu’une fois, quel que soit le nombre de shifts ; les shifts hors bloc et les cases vides sont ignorés', () => {
+    const list: Assignment[] = [
+      { id: '1', date: '2027-03-27', post: 'J1', doctorId: 'a' },
+      { id: '2', date: '2027-03-28', post: 'N2', doctorId: 'a' },
+      { id: '3', date: '2027-03-29', post: 'J3', doctorId: 'b' },
+      { id: '4', date: '2027-03-26', post: 'J1', doctorId: 'c' }, // vendredi de jour : hors bloc (seulement ses nuits)
+      { id: '5', date: '2027-03-26', post: 'N1', doctorId: 'd' }, // nuit du vendredi : dans le bloc
+      { id: '6', date: '2027-03-27', post: 'J2', doctorId: null },
+      { id: '7', date: '2027-04-05', post: 'J1', doctorId: 'e' },
+    ]
+    expect([...longWeekendWorkers(list, block)].sort()).toEqual(['a', 'b', 'd'])
+  })
+
+  it('bloc vide : personne', () => {
+    expect(longWeekendWorkers([], block).size).toBe(0)
   })
 })

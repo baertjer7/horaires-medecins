@@ -749,6 +749,8 @@ export const nl: Dictionary = {
   'balance.lwe.detail': '{free} vrij · gemiddelde {mean}',
   'candidates.tag.lweFree.one': '{n} vrij',
   'candidates.tag.lweFree.other': '{n} vrij',
+  'candidates.lweAlready': 'Al dit lange weekend',
+  'candidates.tag.lweAlready': 'al dit lange weekend',
   'validation.lwe.hint.one': 'Lang weekend — {name} had er al {n} vrij in 12 maanden (gemiddelde {mean})',
   'validation.lwe.hint.other': 'Lang weekend — {name} had er al {n} vrij in 12 maanden (gemiddelde {mean})',
   'medals.col.lwe': 'Vrije lange weekends',
