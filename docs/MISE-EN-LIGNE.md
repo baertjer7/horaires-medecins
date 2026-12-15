@@ -41,7 +41,7 @@ Les comptes sont créés uniquement par les admins : personne ne doit pouvoir s'
 ## 3. Créer les tables (migrations et données de départ)
 
 1. Dans Supabase, ouvrez **SQL Editor** (icône `>_` à gauche) puis **New query**.
-2. Vous allez exécuter **neuf fichiers, l'un après l'autre, dans cet ordre exact**. Ils se trouvent dans le dossier `supabase` du projet (sur GitHub : ouvrez le fichier, puis le bouton « Copy raw file »).
+2. Vous allez exécuter **dix fichiers, l'un après l'autre, dans cet ordre exact**. Ils se trouvent dans le dossier `supabase` du projet (sur GitHub : ouvrez le fichier, puis le bouton « Copy raw file »).
    Pour chacun : ouvrez le fichier, copiez tout son contenu, collez-le dans une nouvelle requête de l'éditeur SQL, cliquez sur **Run**. Attendez « Success. No rows returned » avant de passer au suivant.
 
    1. `supabase/migrations/0001_socle.sql`
@@ -53,12 +53,15 @@ Les comptes sont créés uniquement par les admins : personne ne doit pouvoir s'
    7. `supabase/seed/vacances_scolaires.sql` (vacances scolaires de départ)
    8. `supabase/migrations/0007_evolutions.sql`
    9. `supabase/migrations/0008_derniere_minute.sql`
+   10. `supabase/migrations/0009_desiderata_retrait.sql`
 
    Plus simple : le fichier unique `supabase/installation.sql` contient tout cela, dans le bon ordre (les vacances scolaires se placent entre 0006 et 0007).
 
    **Mise à jour d'une base existante (v1.1)** : exécutez seulement `supabase/migrations/0007_evolutions.sql` (une seule fois), puis recollez `supabase/admin-users-un-fichier.ts` dans la fonction `admin-users` (étape 4).
 
    **Mise à jour d'une base existante (v1.1 → v1.2)** : exécutez seulement `supabase/migrations/0008_derniere_minute.sql`, une seule fois, dans le **SQL Editor**, **avant** de publier la nouvelle version sur `main` (la nouvelle application lit la colonne `last_minute`, qui doit déjà exister). Ne rejouez pas `installation.sql`. La fonction `admin-users` ne change pas : il n'y a rien à recoller.
+
+   **Correctif v1.2.1** : exécutez seulement `supabase/migrations/0009_desiderata_retrait.sql`, une seule fois (elle peut être rejouée sans dommage). Elle permet de toujours retirer un desiderata hors campagne. Rien d'autre à faire.
 
    Ne les exécutez **qu'une fois chacun**. Si un message d'erreur rouge apparaît, arrêtez-vous et envoyez-le à la personne qui vous aide.
 

@@ -249,3 +249,51 @@ test('la migration 0008 peut être rejouée sans erreur', async () => {
   const r = await insertLeave(A, await day(5), await day(6))
   expect(r.rows[0].last_minute).toBe(true)
 })
+
+// ─────────────────────────────────────────── 0009 : un desiderata hors campagne se retire toujours
+
+test('un admin pose puis retire son propre desiderata hors campagne (marqué dernière minute)', async () => {
+  const d = await day(10)
+  const ins = await asUser(admin.userId, (c) =>
+    c.query("insert into desiderata (doctor_id, campaign_id, date, part) values ($1, null, $2, 'nuit') returning last_minute", [admin.doctorId, d]),
+  )
+  expect(ins.rows[0].last_minute).toBe(true)
+  const del = await asUser(admin.userId, (c) =>
+    c.query("delete from desiderata where doctor_id = $1 and date = $2 returning id", [admin.doctorId, d]),
+  )
+  expect(del.rowCount).toBe(1)
+})
+
+test('un médecin retire toujours son desiderata hors campagne, même non marqué', async () => {
+  const d = await day(5)
+  await asService((c) =>
+    c.query("insert into desiderata (doctor_id, campaign_id, date, part, last_minute) values ($1, null, $2, 'jour', false)", [A.doctorId, d]),
+  )
+  const del = await asUser(A.userId, (c) => c.query('delete from desiderata where doctor_id = $1 and date = $2 returning id', [A.doctorId, d]))
+  expect(del.rowCount).toBe(1)
+})
+
+test('ni retrait d’un desiderata hors campagne d’un autre médecin, ni d’une date passée', async () => {
+  const futur = await day(5)
+  const passe = await day(-1)
+  await asService((c) =>
+    c.query(
+      "insert into desiderata (doctor_id, campaign_id, date, part, last_minute) values ($1, null, $2, 'jour', true), ($1, null, $3, 'jour', true)",
+      [A.doctorId, futur, passe],
+    ),
+  )
+  const autre = await asUser(B.userId, (c) => c.query('delete from desiderata where doctor_id = $1 returning id', [A.doctorId]))
+  expect(autre.rowCount).toBe(0)
+  const vieux = await asUser(A.userId, (c) => c.query('delete from desiderata where date = $1 returning id', [passe]))
+  expect(vieux.rowCount).toBe(0)
+})
+
+test('0009 marque « dernière minute » les desiderata hors campagne déjà enregistrés', async () => {
+  const d = await day(7)
+  await asService((c) =>
+    c.query("insert into desiderata (doctor_id, campaign_id, date, part, last_minute) values ($1, null, $2, 'jour', false)", [admin.doctorId, d]),
+  )
+  await asService((c) => c.query(readFileSync('supabase/migrations/0009_desiderata_retrait.sql', 'utf8')))
+  const r = await asService((c) => c.query('select last_minute from desiderata where doctor_id = $1', [admin.doctorId]))
+  expect(r.rows[0].last_minute).toBe(true)
+})
