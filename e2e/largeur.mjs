@@ -169,7 +169,6 @@ function screens(L) {
       },
     },
     { name: 'mot de passe', hash: '#/mot-de-passe', has: ['form input'] },
-    { name: 'impression', hash: '#/imprimer/2026/12', has: ['table, [role=table]'] },
     { name: 'gestion', hash: '#/gestion', has: ['main ul li'] },
     { name: 'gestion › statistiques', hash: '#/gestion/statistiques', each: 'tab', has: ['main ul li'] },
     {
@@ -195,6 +194,15 @@ function screens(L) {
     },
     { name: 'gestion › alertes', hash: '#/gestion/alertes', has: ['main section'] },
     { name: 'gestion › médecins', hash: '#/gestion/medecins', has: ['main ul li'] },
+    {
+      name: 'gestion › médecins › fiche (tarif horaire)',
+      hash: '#/gestion/medecins',
+      has: [`main section[aria-labelledby] h3`],
+      setup: async (page) => {
+        await page.locator('main ul li button').first().click()
+        await page.getByRole('heading', { name: L['rates.title'], exact: true }).waitFor()
+      },
+    },
     { name: 'gestion › réglages', hash: '#/gestion/reglages', has: ['main input'] },
     { name: 'gestion › congés', hash: '#/gestion/conges', has: ['main li'] },
     { name: 'gestion › journal', hash: '#/gestion/journal', has: ['main li, main tr'] },

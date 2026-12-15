@@ -19,3 +19,23 @@ export function fmtDelta(v: number, digits = 0): string {
   if (Number(text.replace(',', '.')) === 0) return '±0'
   return `${v < 0 ? '−' : '+'}${text}`
 }
+
+/** Montant en euros au format belge : « 14 820,00 € » (espaces insécables, WinAnsi compatible). */
+export function fmtEuro(v: number): string {
+  const [int, dec] = Math.abs(v).toFixed(2).split('.')
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
+  return `${v < 0 ? '-' : ''}${grouped},${dec} €`
+}
+
+const rateText = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ','))
+
+/** Tarif horaire : « 90 €/h » (« 90,50 €/h » avec centimes ; « 90 €/u » en néerlandais). */
+export function fmtRate(v: number, lang: 'fr' | 'nl' = 'fr'): string {
+  return fmtRates([v], lang)
+}
+
+/** Plusieurs tarifs d'un même mois : « 90 / 95 €/h » ; « — » s'il n'y en a aucun. */
+export function fmtRates(list: number[], lang: 'fr' | 'nl' = 'fr'): string {
+  if (list.length === 0) return '—'
+  return `${list.map(rateText).join(' / ')}\u00a0€/${lang === 'nl' ? 'u' : 'h'}`
+}

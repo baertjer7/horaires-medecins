@@ -17,6 +17,8 @@ const api = vi.hoisted(() => ({
   markDeparted: vi.fn(),
 }))
 vi.mock('../../lib/api/doctors', () => api)
+const ratesApi = vi.hoisted(() => ({ listRates: vi.fn(), addRate: vi.fn(), deleteRate: vi.fn() }))
+vi.mock('../../lib/api/rates', () => ratesApi)
 vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => ({ doctor: { id: 'd0' }, isAdmin: true }) }))
 vi.mock('../../domain/doctors', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../domain/doctors')>()),
@@ -65,6 +67,7 @@ beforeEach(() => {
   api.createExternal.mockResolvedValue('d8')
   api.markDeparted.mockResolvedValue(undefined)
   api.deleteDoctor.mockResolvedValue(undefined)
+  ratesApi.listRates.mockResolvedValue([])
 })
 
 async function openDoctor(name: string) {
@@ -73,6 +76,18 @@ async function openDoctor(name: string) {
 }
 
 describe('DoctorsPage', () => {
+  it('fiche : section « Tarif horaire » pour un médecin avec login comme pour un extérieur', async () => {
+    ratesApi.listRates.mockImplementation(async (id: string) =>
+      id === 'd2' ? [{ id: 'r1', doctorId: 'd2', rate: 80, validFrom: '2027-01-01' }] : [],
+    )
+    renderPage()
+    const row = await openDoctor('Jeanne Martin')
+    expect(within(row).getByRole('region', { name: 'Tarif horaire' })).toBeInTheDocument()
+    expect(ratesApi.listRates).toHaveBeenCalledWith('d1')
+    const ext = await openDoctor('Paul Durand')
+    expect(await within(ext).findByText('80 €/h', { exact: false })).toBeInTheDocument()
+  })
+
   it('liste actifs, extérieurs et partis', async () => {
     renderPage()
     const actifs = await screen.findByRole('region', { name: 'Actifs' })

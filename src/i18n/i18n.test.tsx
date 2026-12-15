@@ -36,8 +36,8 @@ describe('dictionnaires', () => {
   })
 
   it('interpole les paramètres', () => {
-    expect(translate('fr', 'print.printedOn', { date: '01/03/2027' })).toBe('Imprimé le 01/03/2027')
-    expect(translate('nl', 'print.printedOn', { date: '01/03/2027' })).toBe('Afgedrukt op 01/03/2027')
+    expect(translate('fr', 'pdf.printedOn', { date: '01/03/2027' })).toBe('Imprimé le 01/03/2027')
+    expect(translate('nl', 'pdf.printedOn', { date: '01/03/2027' })).toBe('Afgedrukt op 01/03/2027')
   })
 })
 

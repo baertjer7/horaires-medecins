@@ -126,13 +126,4 @@ body {
   [role='status'] {
     display: none !important;
   }
-
-  .print-page {
-    max-width: none;
-    padding: 0;
-  }
-
-  .print-page tr {
-    break-inside: avoid;
-  }
 }

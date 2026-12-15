@@ -60,7 +60,7 @@ describe('contenu de la FAQ', () => {
   // Libellés qui ne sont qu'un aria-label (jamais écrits à l'écran) : les citer induirait en erreur.
   const ARIA_ONLY = [
     'planning.highlighted', 'exchanges.offers', 'planning.previousMonth', 'planning.nextMonth',
-    'planning.changeMonth', 'planning.print', 'leave.openCampaigns', 'leave.encode', 'grid.alert',
+    'planning.changeMonth', 'planning.export', 'leave.openCampaigns', 'leave.encode', 'grid.alert',
     'exchanges.tabs', 'nav.label', 'lang.switch', 'help.search',
   ]
   const QUOTE: Record<Lang, RegExp> = { fr: /«\s*([^»]+?)\s*»/g, nl: /["“„]([^"“”„]+)["”]/g }

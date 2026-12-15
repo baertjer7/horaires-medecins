@@ -220,14 +220,14 @@ C'est un simple signal pour l'admin : il le voit au moment de remplir le plannin
 Une pastille s'affiche sur un onglet (« Planning », « Échanges », « Mes congés ») quand il y a du nouveau : mois publié, demande d'échange reçue, décision sur un congé, nouvelle campagne… Ouvrez l'onglet : la pastille disparaît. L'app se met à jour toutes les minutes et quand vous revenez dessus ; ouvrez-la de temps en temps.`,
   },
   {
-    id: 'imprimer',
+    id: 'exporter-pdf',
     audience: 'all',
-    q: 'Comment imprimer ou partager le planning d’un mois ?',
+    q: 'Comment exporter ou partager le planning d’un mois en PDF ?',
     a: `1. Dans « Planning », affichez le mois voulu (il doit être publié).
-2. Touchez l'icône de partage en haut à droite (le carré avec une flèche vers le haut).
-3. Touchez « Imprimer / PDF ».
+2. Touchez l'icône de partage en haut à droite (le carré avec une flèche vers le haut). Un cercle tourne pendant que le PDF se prépare.
+3. Sur iPhone, la fenêtre de partage s'ouvre : enregistrez le PDF dans Fichiers, envoyez-le par Mail ou WhatsApp, ou imprimez-le. Sur un ordinateur, le fichier Planning-AAAA-MM.pdf est simplement téléchargé.
 
-La page est mise en forme pour le papier ; vous pouvez aussi l'enregistrer en PDF. Un mois « En préparation » ne s'imprime pas. Pour revenir, touchez « ‹ Planning ».`,
+Un mois « En préparation » ne s'exporte pas. Si vous fermez la fenêtre de partage sans rien choisir, il ne se passe rien. L'app n'envoie rien elle-même : le partage passe par votre téléphone.`,
   },
 
   // ───────────────────────────────────────── Pour les admins
@@ -260,6 +260,18 @@ Votre propre rôle et votre propre login ne se modifient pas depuis cet écran.`
 À la création, cochez « Médecin extérieur (sans login) » pour un médecin qui n'a ni e-mail ni mot de passe et n'utilise pas l'app (un remplaçant générique, par exemple). Il est lui aussi hors statistiques et rangé dans « Extérieurs ».
 
 Dans la bulle de choix, ces médecins apparaissent à part, dans « Hors statistiques », sous les autres : vous pouvez les attribuer à une case comme les autres. Tout médecin qui a un login, occasionnel compris, peut participer aux échanges ; sans login, il ne le peut pas.`,
+  },
+  {
+    id: 'admin-tarifs',
+    audience: 'admin',
+    q: 'Comment encoder les tarifs horaires et obtenir les montants à verser ?',
+    a: `1. « Gestion » › « Médecins », ouvrez la fiche du médecin (un médecin extérieur aussi), puis la section « Tarif horaire ».
+2. Indiquez « Montant (€/h) » et « À partir du », puis touchez « Ajouter ce tarif ». Pour une augmentation, ajoutez un nouveau tarif avec sa date de début : l'ancien reste dans l'historique, du plus récent au plus ancien.
+3. Une ligne encodée par erreur se retire avec « Supprimer ».
+
+Seuls les administrateurs voient et modifient les tarifs ; les autres médecins n'y ont pas accès.
+
+Quand vous exportez un mois publié, le PDF compte une 2e page réservée aux administrateurs : pour chaque médecin ayant au moins un shift (occasionnels et extérieurs compris), le nombre de shifts, les heures (durées des « Réglages »), le tarif et le « Montant à verser », puis le total. Le tarif d'un shift est celui en vigueur le jour du shift. Il n'y a pas de majoration de nuit, de week-end ni de jour férié. Si un médecin n'a pas de tarif pour un de ses shifts, « tarif manquant » remplace le montant, et le total n'est pas calculé.`,
   },
   {
     id: 'admin-depart',

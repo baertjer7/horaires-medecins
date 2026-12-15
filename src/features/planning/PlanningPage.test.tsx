@@ -27,6 +27,16 @@ vi.mock('../../lib/api/alerts', () => alertsApi)
 vi.mock('../../lib/api/settings', () => settingsApi)
 vi.mock('../../lib/api/doctors', () => doctorsApi)
 vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => auth.value }))
+const ratesApi = vi.hoisted(() => ({ listRates: vi.fn() }))
+vi.mock('../../lib/api/rates', () => ratesApi)
+const shareLib = vi.hoisted(() => ({ sharePdf: vi.fn() }))
+vi.mock('../../lib/sharePdf', () => shareLib)
+const pdfLib = vi.hoisted(() => ({
+  buildPlanningPdf: vi.fn(),
+  planningPdfFilename: (y: number, m: number) => `Planning-${y}-${String(m).padStart(2, '0')}.pdf`,
+  planningPdfTitle: () => 'Planning janvier 2027 — Publié, non clôturé',
+}))
+vi.mock('./planningPdf', () => pdfLib)
 
 function doctor(id: string, shortName: string, color: string): Doctor {
   return {
@@ -78,6 +88,9 @@ beforeEach(() => {
   monthsApi.getMonth.mockResolvedValue({ status: 'publie', correctedAfterClose: false, closedAt: null })
   planningApi.getAssignments.mockResolvedValue(assignments)
   settingsApi.getSettings.mockResolvedValue(DEFAULT_SETTINGS)
+  ratesApi.listRates.mockResolvedValue([{ id: 'r1', doctorId: 'd0', rate: 90, validFrom: '2027-01-01' }])
+  pdfLib.buildPlanningPdf.mockResolvedValue(new Blob(['%PDF']))
+  shareLib.sharePdf.mockResolvedValue(undefined)
 })
 
 afterEach(() => vi.useRealTimers())
@@ -315,5 +328,69 @@ describe('MonthGrid', () => {
     )
     expect(post('lundi 4 janvier', 'X-shift : vide')).toHaveAttribute('data-selected', 'true')
     expect(post('lundi 4 janvier', 'Shift 1 jour : Martin')).not.toHaveAttribute('data-selected')
+  })
+
+  describe('export PDF', () => {
+    const exportButton = () => screen.findByRole('button', { name: 'Exporter en PDF' })
+
+    it('un utilisateur : PDF d’une page, sans tarifs, partagé sous le nom Planning-AAAA-MM.pdf', async () => {
+      renderPage()
+      await userEvent.click(await exportButton())
+      await vi.waitFor(() => expect(shareLib.sharePdf).toHaveBeenCalled())
+      expect(ratesApi.listRates).not.toHaveBeenCalled()
+      const input = pdfLib.buildPlanningPdf.mock.calls[0][0]
+      expect(input).toMatchObject({ year: 2027, month: 1, rates: null, lang: 'fr' })
+      expect(input.assignments).toEqual(assignments)
+      expect(shareLib.sharePdf).toHaveBeenCalledWith(expect.any(Blob), 'Planning-2027-01.pdf', 'Planning janvier 2027 — Publié, non clôturé')
+    })
+
+    it('un admin : les tarifs sont chargés pour la page 2', async () => {
+      auth.value = { doctor: martin, isAdmin: true }
+      renderPage()
+      await userEvent.click(await exportButton())
+      await vi.waitFor(() => expect(shareLib.sharePdf).toHaveBeenCalled())
+      expect(ratesApi.listRates).toHaveBeenCalledOnce()
+      expect(pdfLib.buildPlanningPdf.mock.calls[0][0].rates).toEqual([
+        { id: 'r1', doctorId: 'd0', rate: 90, validFrom: '2027-01-01' },
+      ])
+    })
+
+    it('pendant la préparation : bouton occupé et désactivé', async () => {
+      let finish: (b: Blob) => void = () => undefined
+      pdfLib.buildPlanningPdf.mockReturnValue(new Promise<Blob>((resolve) => (finish = resolve)))
+      renderPage()
+      await userEvent.click(await exportButton())
+      const busy = await screen.findByRole('button', { name: 'Préparation du PDF…' })
+      expect(busy).toBeDisabled()
+      expect(busy).toHaveAttribute('aria-busy', 'true')
+      finish(new Blob(['%PDF']))
+      expect(await exportButton()).toBeEnabled()
+    })
+
+    it('un échec affiche un message et rend la main', async () => {
+      pdfLib.buildPlanningPdf.mockRejectedValue(new Error('boom'))
+      renderPage()
+      await userEvent.click(await exportButton())
+      expect(await screen.findByRole('alert')).toHaveTextContent('Le PDF n’a pas pu être créé. Réessayez.')
+      expect(shareLib.sharePdf).not.toHaveBeenCalled()
+      expect(await exportButton()).toBeEnabled()
+    })
+
+    it('tarifs illisibles pour un admin : erreur, pas de PDF sans la page 2', async () => {
+      auth.value = { doctor: martin, isAdmin: true }
+      ratesApi.listRates.mockRejectedValue(new Error('rls'))
+      renderPage()
+      await userEvent.click(await exportButton())
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+      expect(pdfLib.buildPlanningPdf).not.toHaveBeenCalled()
+    })
+
+    it('mois en préparation (admin) : pas de bouton d’export', async () => {
+      auth.value = { doctor: martin, isAdmin: true }
+      monthsApi.getMonth.mockResolvedValue({ status: 'preparation', correctedAfterClose: false, closedAt: null })
+      renderPage()
+      await screen.findByText('En préparation')
+      expect(screen.queryByRole('button', { name: 'Exporter en PDF' })).not.toBeInTheDocument()
+    })
   })
 })

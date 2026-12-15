@@ -15,7 +15,6 @@ import CampaignsPage from './features/leave/CampaignsPage'
 import LeaveValidationPage from './features/leave/LeaveValidationPage'
 import MyCalendarPage from './features/leave/MyCalendarPage'
 import PlanningPage from './features/planning/PlanningPage'
-import PrintPage from './features/planning/PrintPage'
 import StatsPage from './features/stats/StatsPage'
 import { useT } from './i18n'
 
@@ -47,7 +46,6 @@ export default function AppRoutes() {
       <Route path="/connexion" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
         <Route path="/mot-de-passe" element={<ChangePasswordPage />} />
-        <Route path="/imprimer/:year/:month" element={<PrintPage />} />
         <Route element={<AppLayout />}>
           <Route path="/planning" element={<PlanningPage />} />
           <Route path="/echanges" element={<ExchangesPage />} />

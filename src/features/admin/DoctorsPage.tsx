@@ -24,6 +24,7 @@ import {
   updateDoctor,
 } from '../../lib/api/doctors'
 import type { AdminDoctor } from '../../lib/api/doctors'
+import DoctorRates from './DoctorRates'
 import { errorMessage, LOCALES, useLang, useT } from '../../i18n'
 import type { Lang, Message, MessageKey } from '../../i18n'
 
@@ -490,150 +491,154 @@ function DoctorEditor({
   }
 
   return (
-    <form onSubmit={onSave} className="flex flex-col gap-4 px-4 pb-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className={labelClass}>
-          {t('doctors.fullName')}
-          <input required value={displayName} onChange={(e) => setDisplayName(e.target.value)} className={fieldClass} />
-        </label>
-        <label className={labelClass}>
-          {t('doctors.shortName')}
-          <input
-            required
-            maxLength={30}
-            value={shortName}
-            onChange={(e) => setShortName(e.target.value)}
-            className={fieldClass}
-          />
-        </label>
-      </div>
-      {!doctor.isExternal && (
-        <label className={labelClass}>
-          {t('doctors.role')}
-          <select
-            value={role}
-            disabled={isSelf}
-            onChange={(e) => setRole(e.target.value as Doctor['role'])}
-            className={`${fieldClass} disabled:opacity-50`}
-          >
-            {ROLES.map((r) => (
-              <option key={r} value={r}>
-                {t(`role.${r}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {/* Un médecin extérieur (sans login) est déjà hors statistiques : la case n'a pas de sens pour lui. */}
-      {!doctor.isExternal && (
-        <label className="flex items-center gap-3">
-          <input type="checkbox" checked={isOccasional} onChange={(e) => setIsOccasional(e.target.checked)} />
-          {t('doctors.occasional')}
-        </label>
-      )}
-      {!doctor.isExternal && isOccasional && <p className="-mt-2 text-sm text-[var(--color-text-muted)]">{t('doctors.outOfStats')}</p>}
-      <ColorPicker value={color} onChange={setColor} />
-      <label className="flex items-center gap-3">
-        <input type="checkbox" checked={fixedDays} onChange={(e) => setFixedDays(e.target.checked)} />
-        {t('doctors.fixedDays')}
-      </label>
-      {error && <ErrorText>{t(error.key, error.params)}</ErrorText>}
-      {saved && !error && (
-        <p role="status" className="text-sm text-[var(--color-success)]">
-          {t('doctors.saved')}
-        </p>
-      )}
-      <button type="submit" disabled={busy} className={`${buttonClass} sm:w-auto sm:self-start`}>
-        {t('common.save')}
-      </button>
-
-      {password && (
-        <PasswordReveal name={doctor.displayName} password={password} onClose={() => setPassword(null)} />
-      )}
-
-      {(doctor.hasLogin || departure || !isSelf) && (
-        <div className="flex flex-col gap-3 pt-2">
-          {doctor.hasLogin && (
-            <button type="button" disabled={busy} onClick={onReset} className={linkButtonClass}>
-              {t('doctors.resetPassword')}
-            </button>
-          )}
-          {departure && !confirmDeparture && (
-            <button
-              type="button"
-              disabled={busy || isSelf}
-              onClick={() => setConfirmDeparture(true)}
-              className={dangerButtonClass}
-            >
-              {departure.open}
-            </button>
-          )}
-          {isSelf && (
-            <p className="text-sm text-[var(--color-text-muted)]">
-              {t('doctors.selfNote')}
-            </p>
-          )}
-          {!isSelf && !confirmDelete && (
-            <button type="button" disabled={busy} onClick={() => setConfirmDelete(true)} className={dangerButtonClass}>
-              {t('doctors.deleteForever')}
-            </button>
-          )}
-          {!isSelf && confirmDelete && (
-            <div
-              role="alertdialog"
-              aria-labelledby={`suppr-${doctor.id}`}
-              className="flex flex-col gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg)] p-4 shadow-[var(--shadow-soft)]"
-            >
-              <p id={`suppr-${doctor.id}`}>
-                {t('doctors.deleteQuestion', { name: doctor.displayName })}
-              </p>
-              <p className="text-sm text-[var(--color-text-muted)]">
-                {t('doctors.deleteHint')}
-              </p>
-              <div className="flex gap-6">
-                <button type="button" disabled={busy} onClick={onDelete} className={dangerButtonClass}>
-                  {t('doctors.deleteConfirm')}
-                </button>
-                <button type="button" onClick={() => setConfirmDelete(false)} className={linkButtonClass}>
-                  {t('common.cancel')}
-                </button>
-              </div>
-            </div>
-          )}
-          {departure && confirmDeparture && (
-            <div
-              role="alertdialog"
-              aria-labelledby={`depart-${doctor.id}`}
-              className="flex flex-col gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg)] p-4 shadow-[var(--shadow-soft)]"
-            >
-              <p id={`depart-${doctor.id}`}>{departure.question}</p>
-              <label className={labelClass}>
-                {t('doctors.endDate')}
-                <input
-                  type="date"
-                  required
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className={fieldClass}
-                />
-              </label>
-              <div className="flex gap-6">
-                <button
-                  type="button"
-                  disabled={busy || !endDate}
-                  onClick={onDeparture}
-                  className={dangerButtonClass}
-                >
-                  {departure.confirm}
-                </button>
-                <button type="button" onClick={() => setConfirmDeparture(false)} className={linkButtonClass}>
-                  {t('common.cancel')}
-                </button>
-              </div>
-            </div>
-          )}
+    <>
+      <form onSubmit={onSave} className="flex flex-col gap-4 px-4 pb-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className={labelClass}>
+            {t('doctors.fullName')}
+            <input required value={displayName} onChange={(e) => setDisplayName(e.target.value)} className={fieldClass} />
+          </label>
+          <label className={labelClass}>
+            {t('doctors.shortName')}
+            <input
+              required
+              maxLength={30}
+              value={shortName}
+              onChange={(e) => setShortName(e.target.value)}
+              className={fieldClass}
+            />
+          </label>
         </div>
-      )}
-    </form>
+        {!doctor.isExternal && (
+          <label className={labelClass}>
+            {t('doctors.role')}
+            <select
+              value={role}
+              disabled={isSelf}
+              onChange={(e) => setRole(e.target.value as Doctor['role'])}
+              className={`${fieldClass} disabled:opacity-50`}
+            >
+              {ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {t(`role.${r}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {/* Un médecin extérieur (sans login) est déjà hors statistiques : la case n'a pas de sens pour lui. */}
+        {!doctor.isExternal && (
+          <label className="flex items-center gap-3">
+            <input type="checkbox" checked={isOccasional} onChange={(e) => setIsOccasional(e.target.checked)} />
+            {t('doctors.occasional')}
+          </label>
+        )}
+        {!doctor.isExternal && isOccasional && <p className="-mt-2 text-sm text-[var(--color-text-muted)]">{t('doctors.outOfStats')}</p>}
+        <ColorPicker value={color} onChange={setColor} />
+        <label className="flex items-center gap-3">
+          <input type="checkbox" checked={fixedDays} onChange={(e) => setFixedDays(e.target.checked)} />
+          {t('doctors.fixedDays')}
+        </label>
+        {error && <ErrorText>{t(error.key, error.params)}</ErrorText>}
+        {saved && !error && (
+          <p role="status" className="text-sm text-[var(--color-success)]">
+            {t('doctors.saved')}
+          </p>
+        )}
+        <button type="submit" disabled={busy} className={`${buttonClass} sm:w-auto sm:self-start`}>
+          {t('common.save')}
+        </button>
+
+        {password && (
+          <PasswordReveal name={doctor.displayName} password={password} onClose={() => setPassword(null)} />
+        )}
+
+        {(doctor.hasLogin || departure || !isSelf) && (
+          <div className="flex flex-col gap-3 pt-2">
+            {doctor.hasLogin && (
+              <button type="button" disabled={busy} onClick={onReset} className={linkButtonClass}>
+                {t('doctors.resetPassword')}
+              </button>
+            )}
+            {departure && !confirmDeparture && (
+              <button
+                type="button"
+                disabled={busy || isSelf}
+                onClick={() => setConfirmDeparture(true)}
+                className={dangerButtonClass}
+              >
+                {departure.open}
+              </button>
+            )}
+            {isSelf && (
+              <p className="text-sm text-[var(--color-text-muted)]">
+                {t('doctors.selfNote')}
+              </p>
+            )}
+            {!isSelf && !confirmDelete && (
+              <button type="button" disabled={busy} onClick={() => setConfirmDelete(true)} className={dangerButtonClass}>
+                {t('doctors.deleteForever')}
+              </button>
+            )}
+            {!isSelf && confirmDelete && (
+              <div
+                role="alertdialog"
+                aria-labelledby={`suppr-${doctor.id}`}
+                className="flex flex-col gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg)] p-4 shadow-[var(--shadow-soft)]"
+              >
+                <p id={`suppr-${doctor.id}`}>
+                  {t('doctors.deleteQuestion', { name: doctor.displayName })}
+                </p>
+                <p className="text-sm text-[var(--color-text-muted)]">
+                  {t('doctors.deleteHint')}
+                </p>
+                <div className="flex gap-6">
+                  <button type="button" disabled={busy} onClick={onDelete} className={dangerButtonClass}>
+                    {t('doctors.deleteConfirm')}
+                  </button>
+                  <button type="button" onClick={() => setConfirmDelete(false)} className={linkButtonClass}>
+                    {t('common.cancel')}
+                  </button>
+                </div>
+              </div>
+            )}
+            {departure && confirmDeparture && (
+              <div
+                role="alertdialog"
+                aria-labelledby={`depart-${doctor.id}`}
+                className="flex flex-col gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg)] p-4 shadow-[var(--shadow-soft)]"
+              >
+                <p id={`depart-${doctor.id}`}>{departure.question}</p>
+                <label className={labelClass}>
+                  {t('doctors.endDate')}
+                  <input
+                    type="date"
+                    required
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className={fieldClass}
+                  />
+                </label>
+                <div className="flex gap-6">
+                  <button
+                    type="button"
+                    disabled={busy || !endDate}
+                    onClick={onDeparture}
+                    className={dangerButtonClass}
+                  >
+                    {departure.confirm}
+                  </button>
+                  <button type="button" onClick={() => setConfirmDeparture(false)} className={linkButtonClass}>
+                    {t('common.cancel')}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </form>
+      {/* Hors du formulaire : son propre formulaire d'ajout. Page réservée aux admins ; la base refuse les autres. */}
+      <DoctorRates doctorId={doctor.id} today={today} />
+    </>
   )
 }

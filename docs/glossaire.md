@@ -19,6 +19,9 @@ Décisions de l'utilisateur :
 | Excès, sens (nom d'une case colorée) | · trop, niveau {n} · pas assez, niveau {n} | · te veel, niveau {n} · te weinig, niveau {n} |
 | Cible (en petit) · Ce mois-ci | cible 42 % · Ce mois-ci : | doel 42 % · Deze maand: |
 | Congé / desiderata hors campagne (v1.2) | Dernière minute | Last-minute |
+| Tarif par heure d'un médecin (admins) | Tarif horaire | Uurtarief |
+| Page 2 de l'export PDF (admins) | Heures prestées · Montant à verser | Gepresteerde uren · Te betalen bedrag |
+| Tarif absent pour un shift | tarif manquant | tarief ontbreekt |
 
 Les autres termes reprennent la proposition initiale (Ruil, Overdracht, Open aanvraag, Aanbod, Verlof,
 Aanvraagronde, Logboek, Beheer…) sauf correction ultérieure.

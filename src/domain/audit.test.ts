@@ -47,6 +47,20 @@ describe('describeAudit', () => {
     expect(describeAudit(alert, ctx, 'nl')).toBe('Melding weggenomen: Alpha 01/03 (ok)')
   })
 
+  it('tarifs horaires : ajout, modification, suppression', () => {
+    const row = { doctor_id: 'a', rate: '95.50', valid_from: '2027-03-01' }
+    expect(describeAudit(entry({ tableName: 'doctor_rates', action: 'INSERT', after: row }), ctx)).toBe(
+      'Tarif horaire ajouté : Alpha, 95,50\u00a0€/h à partir du 01/03',
+    )
+    expect(describeAudit(entry({ tableName: 'doctor_rates', before: row, after: { ...row, rate: '100' } }), ctx)).toBe(
+      'Tarif horaire modifié : Alpha, 100\u00a0€/h à partir du 01/03',
+    )
+    expect(describeAudit(entry({ tableName: 'doctor_rates', action: 'DELETE', before: row }), ctx, 'nl')).toBe(
+      'Uurtarief verwijderd: Alpha, 95,50\u00a0€/u vanaf 01/03',
+    )
+    expect(tableLabel('doctor_rates', 'nl')).toBe('Uurtarief')
+  })
+
   it('statuts d’une sélection en néerlandais : Gekozen / Niet gekozen', () => {
     const offer = (before: string, after: string) =>
       entry({ tableName: 'exchange_offers', before: { status: before, offerer_id: 'a' }, after: { status: after, offerer_id: 'a' } })

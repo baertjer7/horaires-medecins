@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fmtDelta, fmtHours, fmtPct, fmtScore } from './format'
+import { fmtDelta, fmtEuro, fmtHours, fmtPct, fmtRate, fmtRates, fmtScore } from './format'
 
 describe('format', () => {
   it('fmtPct : « — » si non calculable, sinon entier et « % »', () => {
@@ -29,5 +29,18 @@ describe('fmtHours selon la langue', () => {
     expect(fmtHours(62)).toBe('62\u00a0h')
     expect(fmtHours(62, 'nl')).toBe('62\u00a0u')
     expect(fmtHours(null, 'nl')).toBe('—')
+  })
+  it('fmtEuro : format belge, espaces insécables', () => {
+    expect(fmtEuro(14820)).toBe('14\u00a0820,00\u00a0€')
+    expect(fmtEuro(0)).toBe('0,00\u00a0€')
+    expect(fmtEuro(399.956)).toBe('399,96\u00a0€')
+    expect(fmtEuro(1234567.5)).toBe('1\u00a0234\u00a0567,50\u00a0€')
+  })
+  it('fmtRate : tarif horaire', () => {
+    expect(fmtRate(90)).toBe('90\u00a0€/h')
+    expect(fmtRate(90.5)).toBe('90,50\u00a0€/h')
+    expect(fmtRate(90, 'nl')).toBe('90\u00a0€/u')
+    expect(fmtRates([90, 95])).toBe('90 / 95\u00a0€/h')
+    expect(fmtRates([])).toBe('—')
   })
 })

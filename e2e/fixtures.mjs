@@ -143,9 +143,16 @@ const audit_log = Array.from({ length: 12 }, (_, i) => ({
   after: { doctor_id: 'd03' },
 }))
 
+// Tarifs horaires fictifs (admins) : un historique de trois lignes pour le premier médecin.
+const doctor_rates = [
+  { id: 'r1', doctor_id: 'd01', rate: 95.5, valid_from: '2027-03-01' },
+  { id: 'r2', doctor_id: 'd01', rate: 90, valid_from: '2026-12-01' },
+  { id: 'r3', doctor_id: 'd01', rate: 85, valid_from: '2026-01-01' },
+]
+
 const TABLES = {
   doctors, assignments, months, settings, leave_requests, campaigns, desiderata, school_holidays,
-  exchange_requests, audit_log, notifications: [], alert_dismissals: [],
+  exchange_requests, audit_log, notifications: [], alert_dismissals: [], doctor_rates,
 }
 
 function matches(row, key, expr) {

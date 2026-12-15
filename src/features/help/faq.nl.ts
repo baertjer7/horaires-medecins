@@ -215,14 +215,14 @@ Het is enkel een signaal voor de admin: die ziet het bij het invullen van de pla
 Op een tabblad ("Planning", "Ruilen", "Mijn verlof") verschijnt een bolletje als er iets nieuw is: een gepubliceerde maand, een ontvangen ruilaanvraag, een beslissing over verlof, een nieuwe aanvraagronde… Open het tabblad en het bolletje verdwijnt. De app ververst elke minuut en wanneer u ernaar terugkeert; open ze dus af en toe.`,
   },
   {
-    id: 'imprimer',
+    id: 'exporter-pdf',
     audience: 'all',
-    q: 'Hoe druk ik de planning van een maand af of deel ik ze?',
+    q: 'Hoe exporteer of deel ik de planning van een maand als PDF?',
     a: `1. Toon in "Planning" de gewenste maand (ze moet gepubliceerd zijn).
-2. Tik op het deelicoon rechtsboven (het vierkantje met een pijl naar boven).
-3. Tik op "Afdrukken / PDF".
+2. Tik op het deelicoon rechtsboven (het vierkantje met een pijl naar boven). Er draait een cirkeltje terwijl de PDF wordt voorbereid.
+3. Op iPhone opent het deelvenster: bewaar de PDF in Bestanden, stuur ze via Mail of WhatsApp, of druk ze af. Op een computer wordt het bestand Planning-JJJJ-MM.pdf gewoon gedownload.
 
-De pagina is opgemaakt voor papier; u kunt ze ook als PDF bewaren. Een maand "In voorbereiding" kan niet afgedrukt worden. Om terug te keren tikt u op "‹ Planning".`,
+Een maand "In voorbereiding" kan niet geëxporteerd worden. Sluit u het deelvenster zonder iets te kiezen, dan gebeurt er niets. De app verstuurt zelf niets: het delen gaat via uw telefoon.`,
   },
 
   // ───────────────────────────────────────── Voor admins
@@ -255,6 +255,18 @@ Uw eigen rol en uw eigen login kunt u niet vanuit dit scherm wijzigen.`,
 Vink bij het aanmaken "Toegelaten arts (zonder login)" aan voor een arts zonder e-mailadres of wachtwoord die de app niet gebruikt (bijvoorbeeld een algemene vervanger). Ook hij valt buiten de statistieken en staat onder "Toegelaten artsen".
 
 In het keuzevenster staan deze artsen apart, onder "Buiten de statistieken", onder de andere: u kunt ze aan een vakje toewijzen zoals de anderen. Elke arts met een login, ook een occasionele, kan aan ruilen deelnemen; zonder login kan dat niet.`,
+  },
+  {
+    id: 'admin-tarifs',
+    audience: 'admin',
+    q: 'Hoe voer ik de uurtarieven in en krijg ik de te betalen bedragen?',
+    a: `1. "Beheer" › "Artsen", open het dossier van de arts (ook van een toegelaten arts) en dan de sectie "Uurtarief".
+2. Vul "Bedrag (€/u)" en "Vanaf" in en tik op "Dit tarief toevoegen". Bij een verhoging voegt u een nieuw tarief met zijn begindatum toe: het oude blijft in de geschiedenis, van recent naar oud.
+3. Een per vergissing ingevoerde lijn verwijdert u met "Verwijderen".
+
+Alleen beheerders zien en wijzigen de tarieven; de andere artsen hebben er geen toegang toe.
+
+Exporteert u een gepubliceerde maand, dan heeft de PDF een 2e pagina die enkel voor beheerders bestemd is: voor elke arts met minstens één shift (occasionele en toegelaten artsen inbegrepen) het aantal shifts, de uren (duur uit de "Instellingen"), het tarief en het "Te betalen bedrag", daarna het totaal. Het tarief van een shift is het tarief dat op de dag van de shift geldt. Er is geen toeslag voor nacht, weekend of feestdag. Heeft een arts voor een van zijn shifts geen tarief, dan staat "tarief ontbreekt" in plaats van het bedrag en wordt het totaal niet berekend.`,
   },
   {
     id: 'admin-depart',

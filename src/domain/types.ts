@@ -20,6 +20,15 @@ export interface Doctor {
   endDate: IsoDate | null
 }
 
+/** Tarif horaire d'un médecin, valable à partir de `validFrom` (admins seulement). */
+export interface DoctorRate {
+  id: string
+  doctorId: string
+  /** Euros par heure. */
+  rate: number
+  validFrom: IsoDate
+}
+
 export interface Assignment {
   id: string
   date: IsoDate

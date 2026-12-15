@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest'
+import { monthPayroll, rateAt } from './payroll'
+import { DEFAULT_SETTINGS } from './types'
+import type { Assignment, Doctor, DoctorRate, PostCode } from './types'
+
+function doctor(id: string, displayName: string, isExternal = false): Doctor {
+  return {
+    id, displayName, shortName: displayName, color: '1', role: 'utilisateur',
+    isExternal, isOccasional: false, fixedDays: false, startDate: '2020-01-01', endDate: null,
+  }
+}
+let n = 0
+const shift = (date: string, post: PostCode, doctorId: string | null): Assignment => ({
+  id: `a${n++}`, date, post, doctorId,
+})
+const rate = (doctorId: string, validFrom: string, r: number): DoctorRate => ({ id: `r${n++}`, doctorId, rate: r, validFrom })
+
+const doctors = [doctor('d1', 'Martin'), doctor('d2', 'Alvarez'), doctor('d3', 'Zimmer (ext.)', true)]
+const base = { doctors, settings: DEFAULT_SETTINGS, year: 2027, month: 2 }
+
+describe('rateAt', () => {
+  const rates = [rate('d1', '2027-01-01', 90), rate('d1', '2027-02-15', 95), rate('d2', '2020-01-01', 50)]
+  it('prend le tarif au valid_from le plus récent ≤ date', () => {
+    expect(rateAt(rates, 'd1', '2027-02-14')).toBe(90)
+    expect(rateAt(rates, 'd1', '2027-02-15')).toBe(95)
+    expect(rateAt(rates, 'd1', '2030-01-01')).toBe(95)
+  })
+  it('null avant le premier tarif ou sans tarif', () => {
+    expect(rateAt(rates, 'd1', '2026-12-31')).toBeNull()
+    expect(rateAt(rates, 'd3', '2027-02-01')).toBeNull()
+  })
+})
+
+describe('monthPayroll', () => {
+  it('compte 12 h et 9 h selon les réglages, jour comme nuit', () => {
+    const p = monthPayroll({
+      ...base,
+      assignments: [shift('2027-02-01', 'J1', 'd1'), shift('2027-02-02', 'J3', 'd1'), shift('2027-02-06', 'N1', 'd1')],
+      rates: [rate('d1', '2027-01-01', 100)],
+    })
+    expect(p.rows).toEqual([
+      { doctorId: 'd1', name: 'Martin', shifts: 3, hours: 33, rates: [100], amount: 3300, missingRate: false },
+    ])
+    expect(p.totals).toEqual({ shifts: 3, hours: 33, amount: 3300, missingRate: false })
+  })
+
+  it('utilise les heures modifiées des réglages', () => {
+    const settings = { ...DEFAULT_SETTINGS, postHours: { ...DEFAULT_SETTINGS.postHours, J3: 8 } }
+    const p = monthPayroll({
+      ...base, settings,
+      assignments: [shift('2027-02-02', 'J3', 'd1')],
+      rates: [rate('d1', '2027-01-01', 10)],
+    })
+    expect(p.rows[0].hours).toBe(8)
+    expect(p.rows[0].amount).toBe(80)
+  })
+
+  it('changement de tarif en cours de mois : chaque shift au tarif de son jour', () => {
+    const p = monthPayroll({
+      ...base,
+      assignments: [shift('2027-02-14', 'J1', 'd1'), shift('2027-02-15', 'J1', 'd1'), shift('2027-02-20', 'J3', 'd1')],
+      rates: [rate('d1', '2027-01-01', 90), rate('d1', '2027-02-15', 95)],
+    })
+    expect(p.rows[0].rates).toEqual([90, 95])
+    expect(p.rows[0].amount).toBe(12 * 90 + 12 * 95 + 9 * 95)
+  })
+
+  it('tarif manquant : montant null, ligne et total signalés', () => {
+    const p = monthPayroll({
+      ...base,
+      assignments: [shift('2027-02-01', 'J1', 'd1'), shift('2027-02-01', 'J2', 'd2')],
+      rates: [rate('d1', '2027-01-01', 100)],
+    })
+    const alvarez = p.rows.find((r) => r.doctorId === 'd2')!
+    expect(alvarez).toMatchObject({ amount: null, missingRate: true, rates: [] })
+    expect(p.rows.find((r) => r.doctorId === 'd1')!.amount).toBe(1200)
+    expect(p.totals).toEqual({ shifts: 2, hours: 24, amount: null, missingRate: true })
+  })
+
+  it('tarif seulement après le shift : manquant pour ce shift', () => {
+    const p = monthPayroll({
+      ...base,
+      assignments: [shift('2027-02-01', 'J1', 'd1'), shift('2027-02-20', 'J1', 'd1')],
+      rates: [rate('d1', '2027-02-10', 100)],
+    })
+    expect(p.rows[0]).toMatchObject({ amount: null, missingRate: true, rates: [100] })
+  })
+
+  it('inclut les médecins extérieurs, trie par nom et ignore les médecins sans shift', () => {
+    const p = monthPayroll({
+      ...base,
+      assignments: [shift('2027-02-03', 'J1', 'd3'), shift('2027-02-04', 'J1', 'd1'), shift('2027-02-05', 'J1', 'd2')],
+      rates: [rate('d1', '2027-01-01', 1), rate('d2', '2027-01-01', 1), rate('d3', '2027-01-01', 1)],
+    })
+    expect(p.rows.map((r) => r.name)).toEqual(['Alvarez', 'Martin', 'Zimmer (ext.)'])
+    expect(monthPayroll({ ...base, assignments: [], rates: [] }).rows).toEqual([])
+    expect(monthPayroll({ ...base, assignments: [], rates: [] }).totals).toEqual({ shifts: 0, hours: 0, amount: 0, missingRate: false })
+  })
+
+  it('ignore les autres mois et les postes vides', () => {
+    const p = monthPayroll({
+      ...base,
+      assignments: [shift('2027-01-31', 'J1', 'd1'), shift('2027-03-01', 'J1', 'd1'), shift('2027-02-10', 'J1', null)],
+      rates: [rate('d1', '2027-01-01', 100)],
+    })
+    expect(p.rows).toEqual([])
+  })
+
+  it('arrondit le montant au centime', () => {
+    const p = monthPayroll({
+      ...base,
+      assignments: [shift('2027-02-01', 'J1', 'd1')],
+      rates: [rate('d1', '2027-01-01', 33.33)],
+    })
+    expect(p.rows[0].amount).toBe(399.96)
+  })
+})

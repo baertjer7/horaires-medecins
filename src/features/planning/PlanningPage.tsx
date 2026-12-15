@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import type { CSSProperties, TouchEvent } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
 import { detectAlerts, withoutDismissed } from '../../domain/alerts'
@@ -16,7 +16,9 @@ import { getAllDesiderata, getMyDesiderata, getValidatedLeaves } from '../../lib
 import { getMonth } from '../../lib/api/months'
 import type { MonthInfo } from '../../lib/api/months'
 import { getAssignments } from '../../lib/api/planning'
+import { listRates } from '../../lib/api/rates'
 import { getSettings } from '../../lib/api/settings'
+import { sharePdf } from '../../lib/sharePdf'
 import { monthNames, useLang, useT } from '../../i18n'
 import type { MessageKey } from '../../i18n'
 import MonthGrid from './MonthGrid'
@@ -86,6 +88,14 @@ function Chevron({ direction }: { direction: 'left' | 'right' }) {
         strokeLinejoin="round"
         d={direction === 'left' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}
       />
+    </svg>
+  )
+}
+
+function Spinner() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 animate-spin" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round">
+      <path d="M12 3a9 9 0 019 9" />
     </svg>
   )
 }
@@ -183,6 +193,8 @@ export default function PlanningPage() {
   const [requesting, setRequesting] = useState<{ assignment: Assignment; anchor: HTMLElement } | null>(null)
   /** La demande est partie : la bulle affiche « Demande envoyée ✓ » puis se ferme. */
   const [requestSent, setRequestSent] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState(false)
   const bubbleTitleId = useId()
   const touchStart = useRef<{ x: number; y: number } | null>(null)
 
@@ -218,6 +230,7 @@ export default function PlanningPage() {
     const key = keyOf(ym)
     const dates = datesOfMonth(ym.year, ym.month)
     setError(null)
+    setExportError(false)
     setRequesting(null)
     ;(async () => {
       const info = await getMonth(ym.year, ym.month)
@@ -261,6 +274,27 @@ export default function PlanningPage() {
   const highlightedDoctors = doctors.filter((d) => highlighted.has(d.id))
   const canEdit = isAdmin && assignments !== null
   const isEditing = editing && canEdit
+
+  /**
+   * « Exporter » : fabrique le PDF (planning ; heures × tarif pour un admin) et le partage ou le télécharge.
+   * La bibliothèque PDF n'est chargée qu'ici.
+   */
+  async function exportPdf() {
+    if (!current || !assignments || current.info.status === 'preparation' || exporting) return
+    setExporting(true)
+    setExportError(false)
+    try {
+      const rates = isAdmin ? await listRates() : null
+      const { buildPlanningPdf, planningPdfFilename, planningPdfTitle } = await import('./planningPdf')
+      const input = { ...ym, info: current.info, assignments, doctors, settings, lang, rates, printedOn: new Date() }
+      const blob = await buildPlanningPdf(input)
+      await sharePdf(blob, planningPdfFilename(ym.year, ym.month), planningPdfTitle(input))
+    } catch {
+      setExportError(true)
+    } finally {
+      setExporting(false)
+    }
+  }
 
   // La confirmation reste ≈ 2 s dans la bulle, puis celle-ci se ferme.
   useEffect(() => {
@@ -342,15 +376,23 @@ export default function PlanningPage() {
           </button>
         )}
         {current && assignments !== null && current.info.status !== 'preparation' && (
-          <Link
-            to={`/imprimer/${ym.year}/${ym.month}`}
-            aria-label={t('planning.print')}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-accent)] hover:bg-[var(--color-surface)] active:opacity-60"
+          <button
+            type="button"
+            onClick={() => void exportPdf()}
+            disabled={exporting}
+            aria-busy={exporting}
+            aria-label={t(exporting ? 'pdf.exporting' : 'planning.export')}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-accent)] hover:bg-[var(--color-surface)] active:opacity-60 disabled:opacity-50"
           >
-            <ShareIcon />
-          </Link>
+            {exporting ? <Spinner /> : <ShareIcon />}
+          </button>
         )}
       </div>
+      {exportError && (
+        <p role="alert" className="px-4 pb-2 text-[13px] text-[var(--color-danger)]">
+          {t('pdf.error')}
+        </p>
+      )}
       <header className="flex items-end justify-between gap-2 px-4 pb-2">
         <div className="min-w-0">
           <h1 className="text-[28px] font-bold leading-tight tracking-tight">

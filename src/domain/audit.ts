@@ -1,4 +1,5 @@
 import { postLabel, translate } from '../i18n'
+import { fmtRate } from './format'
 import type { Lang, MessageKey, Params } from '../i18n'
 import type { Doctor, PostCode } from './types'
 
@@ -34,6 +35,7 @@ export const AUDIT_TABLES = [
   'desiderata',
   'school_holidays',
   'alert_dismissals',
+  'doctor_rates',
 ] as const
 
 const SETTING_KEYS = ['post_hours', 'coefficients', 'holiday_overrides', 'thresholds', 'stats_start'] as const
@@ -204,6 +206,11 @@ export function describeAudit(e: AuditEntry, ctx: AuditContext, lang: Lang = 'fr
       const comment = row.comment ? ` (${String(row.comment)})` : ''
       if (e.action === 'DELETE') return t('audit.alert.restored', { what })
       return t('audit.alert.dismissed', { what, comment })
+    }
+    case 'doctor_rates': {
+      const params = { who: name(row.doctor_id), amount: fmtRate(Number(row.rate), lang), date: shortDate(row.valid_from) }
+      const key = e.action === 'INSERT' ? 'audit.rate.added' : e.action === 'DELETE' ? 'audit.rate.deleted' : 'audit.rate.modified'
+      return t(key, params)
     }
     default:
       return t('audit.default', { table: tableLabel(e.tableName, lang), action: e.action })
