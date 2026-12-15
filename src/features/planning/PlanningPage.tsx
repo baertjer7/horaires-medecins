@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { CSSProperties, TouchEvent } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
@@ -7,8 +7,8 @@ import { addDays, datesOfMonth } from '../../domain/calendar'
 import { colorVar, todayIso } from '../../domain/doctors'
 import { DEFAULT_SETTINGS } from '../../domain/types'
 import type { Assignment, Desideratum, Doctor, LeaveRequest, Settings } from '../../domain/types'
-import NewRequestDialog from '../exchanges/NewRequestDialog'
-import { describePost } from '../exchanges/postDescription'
+import AnchoredPopover from '../../components/AnchoredPopover'
+import NewRequestForm from '../exchanges/NewRequestForm'
 import FillMode from '../fill/FillMode'
 import { listDismissedSignatures } from '../../lib/api/alerts'
 import { listDoctors } from '../../lib/api/doctors'
@@ -110,7 +110,7 @@ function HighlightBar({
 }) {
   const t = useT()
   const ref = useRef<HTMLElement>(null)
-  // Le bouton « Échanger » se pose au-dessus de la barre, même quand elle passe sur plusieurs lignes :
+  // Le bas de page se garde au-dessus de la barre, même quand elle passe sur plusieurs lignes :
   // sa hauteur réelle est publiée dans `--floating-stack-offset` (le thème garde une valeur de repli).
   useLayoutEffect(() => {
     const el = ref.current
@@ -129,6 +129,7 @@ function HighlightBar({
   return (
     <section
       ref={ref}
+      data-app-floating
       aria-label={t('planning.highlighted')}
       className="fixed inset-x-3 bottom-[calc(var(--nav-offset)+var(--space-2))] z-20 flex items-center gap-2 rounded-[22px] bg-[var(--color-bar)] py-1.5 pl-2 pr-1.5 shadow-[var(--shadow-soft)] [backdrop-filter:var(--blur-bar)] lg:bottom-[var(--space-4)] lg:left-[calc(var(--sidebar-width)+var(--space-4))] lg:right-[var(--space-4)] lg:mx-auto lg:max-w-2xl"
     >
@@ -162,13 +163,8 @@ function HighlightBar({
   )
 }
 
-/** Marge basse du contenu : au-dessus de la barre des médecins mis en avant et du bouton « Échanger » (le reste vient de <main>). */
-const PAGE_BOTTOM: Record<string, string> = {
-  'false-false': '',
-  'false-true': 'pb-12',
-  'true-false': 'pb-[var(--floating-stack-offset)]',
-  'true-true': 'pb-[calc(var(--floating-stack-offset)+3rem)]',
-}
+/** Marge basse du contenu : au-dessus de la barre des médecins mis en avant (le reste vient de <main>). */
+const PAGE_BOTTOM = ['', 'pb-[var(--floating-stack-offset)]']
 
 export default function PlanningPage() {
   const { doctor: me, isAdmin } = useAuth()
@@ -183,10 +179,11 @@ export default function PlanningPage() {
   const [error, setError] = useState<MessageKey | null>(null)
   const [highlighted, setHighlighted] = useState<Set<string>>(() => new Set(me ? [me.id] : []))
   const [editing, setEditing] = useState(false)
-  /** Dernier de ses propres postes touché, s'il peut s'échanger : propose « Échanger / Céder ». */
-  const [exchangeable, setExchangeable] = useState<Assignment | null>(null)
-  const [requesting, setRequesting] = useState<Assignment | null>(null)
+  /** Poste à soi touché, s'il peut s'échanger : la bulle « Échanger / Céder » s'ouvre contre sa case. */
+  const [requesting, setRequesting] = useState<{ assignment: Assignment; anchor: HTMLElement } | null>(null)
+  /** La demande est partie : la bulle affiche « Demande envoyée ✓ » puis se ferme. */
   const [requestSent, setRequestSent] = useState(false)
+  const bubbleTitleId = useId()
   const touchStart = useRef<{ x: number; y: number } | null>(null)
 
   // Le médecin connecté peut n'être connu qu'après l'ouverture de l'écran : il est alors coloré à son arrivée.
@@ -221,7 +218,7 @@ export default function PlanningPage() {
     const key = keyOf(ym)
     const dates = datesOfMonth(ym.year, ym.month)
     setError(null)
-    setExchangeable(null)
+    setRequesting(null)
     ;(async () => {
       const info = await getMonth(ym.year, ym.month)
       const visible = isAdmin || info.status !== 'preparation'
@@ -265,12 +262,17 @@ export default function PlanningPage() {
   const canEdit = isAdmin && assignments !== null
   const isEditing = editing && canEdit
 
-  // « Demande envoyée » s'efface seul.
+  // La confirmation reste ≈ 2 s dans la bulle, puis celle-ci se ferme.
   useEffect(() => {
     if (!requestSent) return
-    const timer = setTimeout(() => setRequestSent(false), 3000)
+    const timer = setTimeout(closeBubble, 2000)
     return () => clearTimeout(timer)
   }, [requestSent])
+
+  function closeBubble() {
+    setRequesting(null)
+    setRequestSent(false)
+  }
 
   // Liées au mois affiché : une réponse tardive (ex. annulation après erreur) ne touche pas un autre mois.
   const shownKey = keyOf(ym)
@@ -282,11 +284,12 @@ export default function PlanningPage() {
     setData((d) => (d?.key === shownKey ? { ...d, info } : d))
   }
 
-  function toggle(target: Assignment | EmptyPost) {
+  function toggle(target: Assignment | EmptyPost, anchor: HTMLElement) {
     const doctorId = 'doctorId' in target ? target.doctorId : null
     const canExchange =
       doctorId !== null && doctorId === myId && current?.info.status === 'publie' && target.date >= todayIso()
-    setExchangeable(canExchange ? (target as Assignment) : null)
+    // Retoucher la case de la bulle ouverte la ferme.
+    setRequesting((prev) => (canExchange && prev?.anchor !== anchor ? { assignment: target as Assignment, anchor } : null))
     setRequestSent(false)
     if (!doctorId) return
     setHighlighted((prev) => {
@@ -324,7 +327,7 @@ export default function PlanningPage() {
 
   return (
     <div
-      className={`mx-auto ${isEditing ? 'max-w-6xl' : 'max-w-3xl'} ${PAGE_BOTTOM[`${highlightedDoctors.length > 0}-${!isEditing && Boolean(exchangeable || requestSent)}`]}`}
+      className={`mx-auto ${isEditing ? 'max-w-6xl' : 'max-w-3xl'} ${PAGE_BOTTOM[highlightedDoctors.length > 0 ? 1 : 0]}`}
     >
       <div className="flex h-11 items-center justify-end gap-1 px-2">
         {canEdit && (
@@ -416,47 +419,25 @@ export default function PlanningPage() {
         )}
       </div>
 
-      {!isEditing && (exchangeable || requestSent) && (
-        <div
-          className={`pointer-events-none fixed inset-x-3 z-20 flex justify-center *:pointer-events-auto lg:left-[calc(var(--sidebar-width)+var(--space-4))] lg:right-[var(--space-4)] ${
-            highlightedDoctors.length > 0
-              ? 'bottom-[calc(var(--nav-offset)+var(--space-2)+var(--floating-stack-offset))] lg:bottom-[calc(var(--space-4)+var(--floating-stack-offset))]'
-              : 'bottom-[calc(var(--nav-offset)+var(--space-2))] lg:bottom-[var(--space-4)]'
-          }`}
-        >
+      {!isEditing && requesting && myId && (
+        <AnchoredPopover anchor={requesting.anchor} labelledBy={bubbleTitleId} onClose={closeBubble}>
           {requestSent ? (
-            <p role="status" className="rounded-full bg-[var(--color-bar)] px-4 py-2 text-[13px] shadow-[var(--shadow-soft)] [backdrop-filter:var(--blur-bar)]">
-              {t('planning.requestSent')}
+            <p id={bubbleTitleId} role="status" className="px-4 py-6 text-center text-[15px] font-medium">
+              {t('planning.requestSent')} <span aria-hidden="true">✓</span>
             </p>
           ) : (
-            exchangeable && (
-              <button
-                type="button"
-                onClick={() => setRequesting(exchangeable)}
-                className="flex items-center gap-2 rounded-full bg-[var(--color-accent)] py-2 pl-4 pr-3 text-[13px] font-medium text-white shadow-[var(--shadow-soft)] active:opacity-80"
-              >
-                <span>{t('planning.exchange')}</span>
-                <span aria-hidden="true" className="font-normal opacity-80">
-                  {describePost(exchangeable, lang)}
-                </span>
-              </button>
-            )
+            <div className="flex flex-col gap-4 p-4">
+              <NewRequestForm
+                assignment={requesting.assignment}
+                doctors={doctors}
+                meId={myId}
+                titleId={bubbleTitleId}
+                onClose={closeBubble}
+                onCreated={() => setRequestSent(true)}
+              />
+            </div>
           )}
-        </div>
-      )}
-
-      {requesting && myId && (
-        <NewRequestDialog
-          assignment={requesting}
-          doctors={doctors}
-          meId={myId}
-          onClose={() => setRequesting(null)}
-          onCreated={() => {
-            setRequesting(null)
-            setExchangeable(null)
-            setRequestSent(true)
-          }}
-        />
+        </AnchoredPopover>
       )}
 
       {highlightedDoctors.length > 0 && (

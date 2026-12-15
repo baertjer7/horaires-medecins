@@ -6,6 +6,7 @@ import type { Candidate } from '../../domain/suggest'
 import type { Doctor, IsoDate, PostCode } from '../../domain/types'
 import { LOCALES, postLabel, useLang, useT } from '../../i18n'
 import { lastMinuteTag, optionLabel, periodSuffix, postTitle } from './reason'
+import { usableViewport } from '../../components/usableViewport'
 import { placePopover } from './placePopover'
 import type { Placement } from './placePopover'
 
@@ -13,8 +14,6 @@ import type { Placement } from './placePopover'
 export const DAY_PARTNER: Partial<Record<PostCode, PostCode>> = { N1: 'J1', N2: 'J2' }
 
 const MARGIN = 8
-/** Largeur à partir de laquelle la barre d'onglets du bas devient latérale (`lg` de Tailwind). */
-const LG_WIDTH = 1024
 
 export interface ShiftPopoverProps {
   /** Case touchée : la bulle se colle à elle. */
@@ -97,20 +96,6 @@ export default function ShiftPopover({
       : []
   const partnerEntries = partner.length > 0 ? partner : externalPartner
   const externalEntries = externalPartner.length > 0 ? allExternalEntries.filter((e) => e.id !== dayPartnerId) : allExternalEntries
-
-  /** Écran réellement utilisable : sans la barre d'onglets ni la zone sûre du bas sous lg. */
-  function usableViewport() {
-    const vv = window.visualViewport
-    const width = document.documentElement.clientWidth
-    const height = vv?.height ?? window.innerHeight
-    if (width >= LG_WIDTH) return { width, height }
-    // Hauteur réelle de la barre d'onglets (zone sûre comprise) ; `--safe-bottom` n'est qu'un `env(...)` non résolu.
-    const nav = document.querySelector('[data-app-nav]')
-    if (nav) return { width, height: height - nav.getBoundingClientRect().height }
-    const css = getComputedStyle(document.documentElement)
-    const px = (name: string) => parseFloat(css.getPropertyValue(name)) || 0
-    return { width, height: height - px('--nav-height') - px('--safe-bottom') }
-  }
 
   function place() {
     const el = ref.current

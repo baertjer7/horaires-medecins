@@ -59,6 +59,8 @@ export const assignments = []
     }
   }
 }
+// Le médecin connecté occupe le premier poste du dernier jour de l'année : la bulle « Échanger / Céder » s'y ouvre (largeur.mjs).
+assignments.find((a) => a.date === '2026-12-31' && a.post === 'J1').doctor_id = ADMIN_ID
 const postRow = (date, post) => ({ id: `a-${date}-${post}`, date, post })
 
 const months = [

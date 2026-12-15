@@ -265,6 +265,52 @@ async function checkBubbleAt(page, origin, L, label, failures) {
   console.log(`  ${label} bulle près du bas : ${r.top.toFixed(0)}–${r.bottom.toFixed(0)} px, barre d'onglets à ${nav.toFixed(0)} px`)
 }
 
+/**
+ * Échanger / Céder : toucher son propre poste du dernier jour du mois ouvre tout de suite la bulle, entièrement
+ * dans l'écran, au-dessus de la barre d'onglets (et de la barre des médecins mis en avant), sans couvrir la case,
+ * qui reste visible.
+ */
+async function checkExchangeBubble(page, origin, L, label, failures, shot) {
+  const size = page.viewportSize()
+  const tag = `${label} ${size.width}×${size.height} bulle Échanger`
+  await page.goto(`${origin}/#/planning`)
+  await page.reload()
+  await settle(page)
+  const cells = page.locator('button.planning-post')
+  const cell = cells.nth((await cells.count()) - 5) // dernier jour, 1re colonne : à l'utilisateur connecté
+  await cell.scrollIntoViewIfNeeded()
+  await page.evaluate(() => {
+    const sc = document.querySelector('[data-app-scroll]')
+    sc.scrollTop = sc.scrollHeight
+  })
+  await cell.click()
+  const dialog = page.getByRole('dialog')
+  await dialog.waitFor()
+  await page.waitForTimeout(300)
+  const m = await page.evaluate(() => {
+    const rect = (el) => el.getBoundingClientRect().toJSON()
+    const bubble = rect(document.querySelector('[role=dialog]'))
+    const nav = document.querySelector('[data-app-nav]')
+    const floating = [...document.querySelectorAll('[data-app-floating]')].filter((el) => el.getClientRects().length > 0)
+    const floor = Math.min(window.innerHeight, nav ? rect(nav).top : Infinity, ...floating.map((el) => rect(el).top))
+    const cells = [...document.querySelectorAll('button.planning-post')]
+    return { bubble, cell: rect(cells[cells.length - 5]), floor, width: document.documentElement.clientWidth }
+  })
+  const { bubble: b, cell: c, floor, width } = m
+  if (b.top < -0.5 || b.bottom > floor + 0.5) failures.push(`${tag} : bulle ${b.top.toFixed(1)}–${b.bottom.toFixed(1)} hors de la zone libre 0–${floor.toFixed(1)}`)
+  if (b.left < -0.5 || b.right > width + 0.5) failures.push(`${tag} : bulle ${b.left.toFixed(1)}–${b.right.toFixed(1)} hors de la largeur ${width}`)
+  if (c.top < -0.5 || c.bottom > floor + 0.5) failures.push(`${tag} : case ${c.top.toFixed(1)}–${c.bottom.toFixed(1)} non visible (zone libre 0–${floor.toFixed(1)})`)
+  if (b.left < c.right && c.left < b.right && b.top < c.bottom && c.top < b.bottom) failures.push(`${tag} : la bulle couvre la case`)
+  const inner = await dialog.evaluate((el) => {
+    const s = el.firstElementChild
+    return { scrolls: s.scrollHeight > s.clientHeight + 1 }
+  })
+  console.log(`  ${tag} : bulle ${b.top.toFixed(0)}–${b.bottom.toFixed(0)}, case ${c.top.toFixed(0)}–${c.bottom.toFixed(0)}, zone libre jusqu'à ${floor.toFixed(0)} px${inner.scrolls ? ' (défile en interne)' : ''}`)
+  if (shot) await page.screenshot({ path: shot })
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+}
+
 /** La bulle ne couvre jamais la case touchée (première colonne et colonne X, haut et bas du mois). */
 async function checkBubbleClearsCell(page, origin, L, label, failures) {
   await page.goto(`${origin}/#/planning`)
@@ -397,6 +443,7 @@ try {
         await checkExchangeTabsVisible(page, preview.origin, label, failures)
         await checkPlanningBottom(page, preview.origin, L, label, failures, lang === 'fr' && size.width === 390 ? process.env.SHOT : undefined)
         await checkBubbleClearsCell(page, preview.origin, L, label, failures)
+        await checkExchangeBubble(page, preview.origin, L, label, failures, lang === 'fr' && size.width === 390 ? process.env.SHOT_BULLE : undefined)
         if (size.width === 390) await checkBubbleAboveTabBar(page, preview.origin, L, label, failures)
       } catch (e) {
         failures.push(`${label} contrôles ciblés : ${String(e.message).split('\n')[0]}`)

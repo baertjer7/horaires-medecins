@@ -95,24 +95,26 @@ De status van de maand staat onder de titel: "In voorbereiding", "Gepubliceerd",
     audience: 'all',
     q: 'Hoe ruil ik een van mijn shifts, of draag ik hem over?',
     a: `1. Open in "Planning" de maand in kwestie en tik op uw shift (een vakje met uw naam).
-2. Tik op de knop "Ruilen / Overdragen" die onderaan het scherm verschijnt.
+2. Er opent meteen een bubbel "Ruilen / Overdragen", vlak bij uw shift. Ze verschijnt onder het vakje, of erboven als er te weinig plaats is (bijvoorbeeld aan het einde van de maand); het rooster schuift indien nodig mee zodat alles zichtbaar blijft.
 3. Kies de "Soort aanvraag": "Ruil" (u geeft uw shift en krijgt een andere) of "Overdracht" (u geeft uw shift zonder tegenprestatie).
 4. Kies de "Ontvanger": "Gerichte aanvraag" (aan één collega) of "Open aanvraag" (aan iedereen).
 5. Voor een ruil met een collega kiest u de "Collega" en daarna "Shift in ruil".
-6. Tik op "Aanvraag verzenden". De melding "Aanvraag verzonden" bevestigt het.
+6. Tik op "Aanvraag verzenden". De bubbel toont "Aanvraag verzonden" en sluit dan vanzelf.
+
+Om de bubbel te sluiten zonder te verzenden, tikt u op ✕, tikt u ernaast of drukt u op Esc.
 
 Daarna volgt u uw aanvraag op in het tabblad "Ruilen", onder "Verzonden".`,
   },
   {
     id: 'echange-bouton-absent',
     audience: 'all',
-    q: 'Waarom verschijnt de knop "Ruilen / Overdragen" niet?',
-    a: `Hij verschijnt alleen als aan al deze voorwaarden voldaan is:
+    q: 'Waarom opent de bubbel "Ruilen / Overdragen" niet?',
+    a: `Ze opent alleen als aan al deze voorwaarden voldaan is:
 - u hebt op een van uw eigen shifts getikt (niet op die van een collega, en niet op een leeg vakje);
 - de maand is "Gepubliceerd": niet "In voorbereiding" en niet "Afgesloten";
 - de datum van de shift is vandaag of later: een shift uit het verleden kan niet meer geruild worden.
 
-Een admin ziet de knop niet zolang de modus "Bewerken" actief is: tik eerst op "Klaar". Artsen zonder login nemen niet deel aan ruilen; een occasionele arts, die een login heeft, doet mee zoals de anderen.`,
+Een admin ziet de bubbel niet zolang de modus "Bewerken" actief is: tik eerst op "Klaar". Artsen zonder login nemen niet deel aan ruilen; een occasionele arts, die een login heeft, doet mee zoals de anderen.`,
   },
   {
     id: 'echange-reponse',
