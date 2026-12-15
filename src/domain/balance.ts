@@ -1,0 +1,151 @@
+import { belgianHolidays, datesOfMonth, isHolidayPost, isWeekendPost, partOf, postHours } from './calendar'
+import { coefficientFor } from './penibilite'
+import { clipToStatsStart, computeEquity, type DoctorMetrics, type Period } from './stats'
+import type { Assignment, Doctor, IsoDate, PostCode, Settings, Thresholds } from './types'
+
+export type BalanceIndicator = 'pctNight' | 'pctWeekend' | 'penibilite'
+export const BALANCE_INDICATORS: BalanceIndicator[] = ['pctWeekend', 'pctNight', 'penibilite']
+
+export interface Targets { pctNight: number; pctWeekend: number; pctHoliday: number; penibilite: number }
+
+export type BalanceStatus = 'ok' | 'closer' | 'further' | 'unknown'
+export interface IndicatorBalance {
+  before: number | null
+  after: number | null
+  target: number
+  gap: number | null
+  status: BalanceStatus
+  level: 0 | 1 | 2 | 3
+}
+export interface DoctorBalance {
+  doctorId: string
+  indicators: Record<BalanceIndicator, IndicatorBalance>
+  score: number
+}
+
+const POSTS: PostCode[] = ['J1', 'J2', 'J3', 'N1', 'N2']
+const pad = (n: number): string => String(n).padStart(2, '0')
+const monthEnd = (year: number, month: number): IsoDate => datesOfMonth(year, month).at(-1)!
+
+/** De max(1er janvier, statsStart) à la fin du mois rempli ; `null` si cette fin précède statsStart. */
+export function cumulativePeriod(year: number, month: number, statsStart: IsoDate): Period | null {
+  return clipToStatsStart({ from: `${year}-01-01`, to: monthEnd(year, month) }, statsStart)
+}
+
+/** Idem, jusqu'à la fin du mois précédent (même année) ; `null` si vide. */
+export function previousCumulativePeriod(year: number, month: number, statsStart: IsoDate): Period | null {
+  if (month <= 1) return null
+  return cumulativePeriod(year, month - 1, statsStart)
+}
+
+/** Part de l'indicateur dans toutes les heures théoriques de la période (5 shifts × chaque jour). */
+export function structuralTargets(period: Period, settings: Settings): Targets {
+  const holidays = new Map<IsoDate, string>()
+  const y1 = Number(period.from.slice(0, 4))
+  const y2 = Number(period.to.slice(0, 4))
+  for (let y = y1; y <= y2; y++) {
+    for (const [d, label] of belgianHolidays(y, settings.holidayOverrides)) holidays.set(d, label)
+  }
+  let total = 0, night = 0, weekend = 0, holiday = 0, weighted = 0
+  for (let y = y1; y <= y2; y++) {
+    for (let m = 1; m <= 12; m++) {
+      for (const date of datesOfMonth(y, m)) {
+        if (date < period.from || date > period.to) continue
+        for (const post of POSTS) {
+          const h = postHours(post, settings)
+          total += h
+          if (partOf(post) === 'nuit') night += h
+          if (isWeekendPost(date, post)) weekend += h
+          if (isHolidayPost(date, post, holidays)) holiday += h
+          weighted += h * coefficientFor(date, post, holidays, settings.coefficients)
+        }
+      }
+    }
+  }
+  return {
+    pctNight: (night / total) * 100,
+    pctWeekend: (weekend / total) * 100,
+    pctHoliday: (holiday / total) * 100,
+    penibilite: weighted / total,
+  }
+}
+
+function thresholdsFor(indicator: BalanceIndicator, t: Thresholds): [number, number] {
+  return indicator === 'penibilite' ? [t.pen_orange, t.pen_rouge] : [t.pct_orange, t.pct_rouge]
+}
+
+/** Niveau d'excès : ne regarde que les écarts au-dessus de la cible. */
+export function excessLevel(gap: number | null, indicator: BalanceIndicator, t: Thresholds): 0 | 1 | 2 | 3 {
+  if (gap === null) return 0
+  const [orange, rouge] = thresholdsFor(indicator, t)
+  if (gap >= 2 * rouge) return 3
+  if (gap >= rouge) return 2
+  if (gap >= orange) return 1
+  return 0
+}
+
+function indicatorBalance(
+  indicator: BalanceIndicator,
+  before: number | null,
+  after: number | null,
+  target: number | null,
+  t: Thresholds,
+): IndicatorBalance {
+  const gap = after !== null && target !== null ? after - target : null
+  let status: BalanceStatus = 'unknown'
+  if (before !== null && after !== null && target !== null) {
+    const [orange] = thresholdsFor(indicator, t)
+    if (Math.abs(after - target) < orange) status = 'ok'
+    else status = Math.abs(after - target) < Math.abs(before - target) ? 'closer' : 'further'
+  }
+  return { before, after, target: target ?? NaN, gap, status, level: excessLevel(gap, indicator, t) }
+}
+
+function activeInMonth(d: Doctor, year: number, month: number): boolean {
+  return d.startDate <= monthEnd(year, month) && (d.endDate === null || d.endDate >= `${year}-${pad(month)}-01`)
+}
+
+export function doctorBalances(input: {
+  assignments: Assignment[]
+  doctors: Doctor[]
+  settings: Settings
+  year: number
+  month: number
+}): { targets: Targets | null; rows: DoctorBalance[] } {
+  const { assignments, doctors, settings, year, month } = input
+  const afterPeriod = cumulativePeriod(year, month, settings.statsStart)
+  const beforePeriod = previousCumulativePeriod(year, month, settings.statsStart)
+  const targets = afterPeriod ? structuralTargets(afterPeriod, settings) : null
+  const eligible = doctors.filter((d) => !d.isExternal && activeInMonth(d, year, month))
+
+  const metricsOf = (period: Period | null): Map<string, DoctorMetrics> =>
+    new Map(
+      computeEquity({ assignments, doctors: eligible, settings, period }).rows.map((r) => [r.doctorId, r]),
+    )
+  const before = metricsOf(beforePeriod)
+  const after = metricsOf(afterPeriod)
+
+  const rows = eligible.map((d): DoctorBalance => {
+    const indicators = {} as Record<BalanceIndicator, IndicatorBalance>
+    let score = 0
+    for (const k of BALANCE_INDICATORS) {
+      const ib = indicatorBalance(
+        k, before.get(d.id)?.[k] ?? null, after.get(d.id)?.[k] ?? null, targets?.[k] ?? null, settings.thresholds,
+      )
+      indicators[k] = ib
+      if (ib.gap !== null && Math.abs(ib.gap) >= thresholdsFor(k, settings.thresholds)[0]) {
+        score += Math.abs(ib.gap) / thresholdsFor(k, settings.thresholds)[0]
+      }
+    }
+    return { doctorId: d.id, indicators, score }
+  })
+  const name = new Map(eligible.map((d) => [d.id, d.displayName]))
+  rows.sort((a, b) => b.score - a.score || name.get(a.doctorId)!.localeCompare(name.get(b.doctorId)!, 'fr'))
+  return { targets, rows }
+}
+
+/** Les 5 shifts de chaque jour du mois ont un médecin (interne ou externe). */
+export function isMonthComplete(assignments: Assignment[], year: number, month: number): boolean {
+  const filled = new Set(assignments.filter((a) => a.doctorId !== null).map((a) => `${a.date}|${a.post}`))
+  return datesOfMonth(year, month).every((d) => POSTS.every((p) => filled.has(`${d}|${p}`)))
+}
