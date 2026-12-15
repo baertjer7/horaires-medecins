@@ -70,7 +70,7 @@ describe('yearHolidays', () => {
 describe('points au prorata des heures', () => {
   const h = holidaysAround(2027, 2027, none)
   const period = { from: '2027-01-01', to: '2027-12-31' }
-  it('un shift vaut médaille × heures réelles / 24 : 25/12 jour 12 h = 1,5 ; jour + nuit = 3', () => {
+  it('un jour ou une nuit vaut la moitié de la médaille : 25/12 jour = 1,5 ; jour + nuit = 3', () => {
     expect(shiftPoints('2027-12-25', 'J1', h, S)).toBeCloseTo(1.5)
     expect(shiftPoints('2027-12-25', 'N1', h, S)).toBeCloseTo(1.5)
     expect(shiftPoints('2027-12-25', 'J1', h, S) + shiftPoints('2027-12-25', 'N1', h, S)).toBeCloseTo(3)
@@ -78,9 +78,9 @@ describe('points au prorata des heures', () => {
   it('le X (9 h, un shift de jour) le 1er mai : 2 × 9 / 24 = 0,75', () => {
     expect(shiftPoints('2027-05-01', 'J3', h, S)).toBeCloseTo(0.75)
   })
-  it('24/12 : jour Argent 12 h = 1, nuit Or de 13 h réelles = 1,625 (exact au prorata des heures réelles)', () => {
+  it('24/12 : jour Argent = 1, nuit Or = 1,5 (chiffres ronds, même si la nuit réelle fait 13 h)', () => {
     expect(shiftPoints('2027-12-24', 'J1', h, S)).toBeCloseTo(1)
-    expect(shiftPoints('2027-12-24', 'N1', h, S)).toBeCloseTo(1.625)
+    expect(shiftPoints('2027-12-24', 'N1', h, S)).toBeCloseTo(1.5)
   })
   it('31/12 : le X est un shift de jour (Argent)', () => {
     expect(shiftPoints('2027-12-31', 'J3', h, S)).toBeCloseTo((2 * 9) / 24)
@@ -92,13 +92,13 @@ describe('points au prorata des heures', () => {
     const list = [
       asg('2027-12-25', 'J1', 'A'), asg('2027-12-25', 'N1', 'A'), asg('2027-12-25', 'J3', 'A'), // 1,5 + 1,5 + 3×9/24
       asg('2027-05-01', 'J2', 'A'), // 1
-      asg('2027-11-01', 'N2', 'B'), // lundi férié, nuit de 11 h : 1 × 11/24
+      asg('2027-11-01', 'N2', 'B'), // lundi férié, nuit (11 h réelles) : Bronze ÷ 2 = 0,5
       asg('2027-06-10', 'J1', 'A'), // pas férié
       asg('2026-12-25', 'J1', 'A'), asg('2027-12-25', 'J2', null), // hors période, sans titulaire
     ]
     const p = holidayPointsByDoctor({ assignments: list, holidays: h, period, settings: S })
     expect(p.get('A')).toBeCloseTo(1.5 + 1.5 + 1.125 + 1)
-    expect(p.get('B')).toBeCloseTo(11 / 24)
+    expect(p.get('B')).toBeCloseTo(0.5)
     expect(p.size).toBe(2)
   })
   it('la part reste exacte (pas d’arrondi) et l’écart « juste » reste ≤ 2 points', () => {
@@ -192,14 +192,14 @@ describe('Mes fériés', () => {
   })
   it('compte de médailles (shifts de férié tenus, selon la médaille du shift) et points au prorata, prévus compris', () => {
     expect(r.counts).toEqual({ or: 2, argent: 2, bronze: 0 })
-    // 01/01 jour 12 h Or 1,5 ; Ascension nuit 11 h Argent 11/12 et X 9 h Argent 0,75 ; 25/12 jour 12 h Or 1,5
-    expect(r.yearPoints).toBeCloseTo(1.5 + (2 * 11) / 24 + 0.75 + 1.5)
+    // 01/01 jour Or 1,5 ; Ascension nuit Argent 1 et X 9 h Argent 0,75 ; 25/12 jour Or 1,5
+    expect(r.yearPoints).toBeCloseTo(1.5 + 1 + 0.75 + 1.5)
   })
   it('un réveillon : le shift de jour compte Argent, celui de nuit Or', () => {
     const eve = [asg('2027-12-24', 'J1', 'A'), asg('2027-12-24', 'N1', 'A')]
     const y = myHolidaysYear({ assignments: eve, doctorId: 'A', year: 2027, today: '2027-04-01', settings: S })
     expect(y.counts).toEqual({ or: 1, argent: 1, bronze: 0 })
-    expect(y.yearPoints).toBeCloseTo(1 + 1.625)
+    expect(y.yearPoints).toBeCloseTo(1 + 1.5)
     expect(y.rows.find((x) => x.date === '2027-12-24')).toMatchObject({ medal: 'or', dayMedal: 'argent', nightMedal: 'or', letters: ['J', 'N'] })
   })
   it('un shift le jour même est « prévu » ; la veille, « fait »', () => {

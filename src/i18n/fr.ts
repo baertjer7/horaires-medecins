@@ -781,7 +781,7 @@ export const fr = {
   'stats.holidays.orLast': '(dernier : {year})',
   'stats.holidays.orNever': '(jamais ce férié)',
   'stats.tab.medailles': 'Médailles',
-  'medals.note': 'Points par shift tenu un férié (jour, nuit et X), au prorata des heures réelles : Or 3, Argent 2, Bronze 1 pour 24 h (12 h = la moitié). Aux réveillons du 24 et du 31 décembre, le jour est Argent et la nuit Or. La part est la moyenne des médecins comptés sur les 12 derniers mois.',
+  'medals.note': 'Points par shift tenu un férié (jour, nuit et X), Or 3, Argent 2, Bronze 1 pour 24 h : un jour ou une nuit = la moitié, un X = 9/24. Aux réveillons du 24 et du 31 décembre, le jour est Argent et la nuit Or. La part est la moyenne des médecins comptés sur les 12 derniers mois.',
   'medals.caption': 'Fériés {year} : une ligne par médecin. J = jour, N = nuit, X = X-shift.',
   'medals.col.year': 'Points {year}',
   'medals.col.months12': '12 mois',

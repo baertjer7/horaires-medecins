@@ -1,11 +1,11 @@
-import { addDays, easterSunday, holidaysAround, partOf, shiftHours } from './calendar'
+import { addDays, easterSunday, holidaysAround, partOf } from './calendar'
 import { countsInStats, isActiveInMonth } from './doctors'
 import type { Period } from './stats'
 import type { Assignment, Doctor, IsoDate, Part, PostCode, Settings } from './types'
 
 /**
  * Médaille d'un férié : Or (3 points), Argent (2), Bronze (1). La valeur correspond à 24 h de présence : un shift
- * rapporte `valeur × heures réelles / 24` (voir `shiftPoints`). La médaille dépend de la date et de la partie
+ * rapporte la moitié de la valeur (jour ou nuit de 12 h), le X sa part de 24 h (voir `shiftPoints`). La médaille dépend de la date et de la partie
  * (jour / nuit) : aux réveillons, le jour est Argent et la nuit Or.
  */
 export type Medal = 'or' | 'argent' | 'bronze'
@@ -44,10 +44,15 @@ export function medalOf(date: IsoDate, holidays: Map<IsoDate, string>, part?: Pa
   return 'bronze'
 }
 
-/** Points d'un shift tenu un férié : médaille du shift × heures réelles / 24 ; 0 hors férié. */
+/**
+ * Points d'un shift tenu un férié, en chiffres ronds : un jour ou une nuit (shift de 12 h, même si la nuit réelle
+ * fait 11 ou 13 h) = la moitié de la médaille ; le X = médaille × `postHours.J3` / 24 ; 0 hors férié.
+ */
 export function shiftPoints(date: IsoDate, post: PostCode, holidays: Map<IsoDate, string>, settings: Settings): number {
   const medal = medalOf(date, holidays, partOf(post))
-  return medal ? (MEDAL_POINTS[medal] * shiftHours(date, post, settings)) / 24 : 0
+  if (!medal) return 0
+  const hours = post === 'J3' ? settings.postHours.J3 : 12
+  return (MEDAL_POINTS[medal] * hours) / 24
 }
 
 export interface YearHoliday {

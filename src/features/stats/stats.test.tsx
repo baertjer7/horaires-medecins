@@ -321,7 +321,7 @@ describe('StatsPage › Médailles', () => {
     monthsApi.getPublishedMonths.mockResolvedValue(new Set(['2025-12', '2026-01', '2026-02']))
     planningApi.getAssignments.mockResolvedValue([
       ...alicePosts,
-      asg('2026-01-01', 'J1', 'alice'), asg('2026-01-01', 'N1', 'alice'), // 1er janvier : Or, 12 h × 3 / 24 + 11 h × 3 / 24 ≈ 2,9 points
+      asg('2026-01-01', 'J1', 'alice'), asg('2026-01-01', 'N1', 'alice'), // 1er janvier : Or, jour 1,5 + nuit 1,5 = 3 points
       asg('2026-01-01', 'J2', 'ext'), // externe : hors statistiques
       asg('2026-02-14', 'J1', 'bob'), // pas un férié
     ])
@@ -333,7 +333,7 @@ describe('StatsPage › Médailles', () => {
     await userEvent.setup({ advanceTimers: () => undefined }).click(await screen.findByRole('tab', { name: 'Médailles' }))
     const alice = (await screen.findByRole('rowheader', { name: 'alice' })).closest('tr')!
     expect(within(alice).getByLabelText('Or, jour, nuit')).toHaveTextContent('🥇JN')
-    expect(within(alice).getByText('2,9', { selector: '[data-year]' })).toBeInTheDocument()
+    expect(within(alice).getByText('3', { selector: '[data-year]' })).toBeInTheDocument()
     expect(within(alice).getByText('2025')).toBeInTheDocument() // dernier Noël (25/12/2025)
     expect(within(alice).getByText('2026')).toBeInTheDocument() // dernier Nouvel An (01/01/2026)
     const outside = screen.getByRole('heading', { name: 'Hors statistiques' }).closest('section')!
@@ -344,7 +344,7 @@ describe('StatsPage › Médailles', () => {
     expect(screen.getByRole('rowheader', { name: 'bob' })).toBeInTheDocument()
   })
 
-  it('réveillon du 24/12 : médaille double (Argent le jour, Or la nuit) en tête de colonne et dans la case ; points au prorata', async () => {
+  it('réveillon du 24/12 : médaille double (Argent le jour, Or la nuit) en tête de colonne et dans la case ; points ronds', async () => {
     monthsApi.getPublishedMonths.mockResolvedValue(new Set(['2025-12', '2026-12']))
     planningApi.getAssignments.mockResolvedValue([asg('2026-12-24', 'J1', 'alice'), asg('2026-12-24', 'N1', 'alice')])
     render(<StatsPage />)
@@ -352,8 +352,8 @@ describe('StatsPage › Médailles', () => {
     const alice = (await screen.findByRole('rowheader', { name: 'alice' })).closest('tr')!
     const cell = within(alice).getByLabelText('Argent le jour, Or la nuit, jour, nuit')
     expect(cell).toHaveTextContent('🥈🥇JN')
-    // jour 12 h Argent = 1 ; nuit 24/12/2026 : 20 h → 9 h = 13 h, Or = 1,625 → 2,6
-    expect(within(alice).getByText('2,6', { selector: '[data-year]' })).toBeInTheDocument()
+    // jour Argent = 1 ; nuit Or = 1,5 → 2,5
+    expect(within(alice).getByText('2,5', { selector: '[data-year]' })).toBeInTheDocument()
     expect(screen.getAllByText('Argent le jour, Or la nuit').length).toBeGreaterThan(0)
   })
 

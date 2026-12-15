@@ -27,7 +27,7 @@ const asg = (date: string, post: PostCode, doctorId: string): Assignment => ({ i
 
 const list = [
   asg('2027-01-01', 'J1', 'me'), asg('2027-01-01', 'N1', 'me'), // Or, fait : 1,5 + 1,5 points (12 h chacun)
-  asg('2027-05-06', 'N2', 'me'), // Ascension (Argent), prévu : 2 × 11 h / 24 ≈ 0,9
+  asg('2027-05-06', 'N2', 'me'), // Ascension (Argent), prévu : nuit = 1
   asg('2026-12-25', 'J1', 'me'), // Noël dernier (12 mois : 1,5 point)
   asg('2026-07-21', 'J1', 'b') /* Argent 12 h : 1 point */, asg('2027-02-14', 'J1', 'c'),
   asg('2027-11-11', 'J1', 'z'), // hors stats
@@ -63,10 +63,10 @@ describe('carte « Mes fériés »', () => {
     expect(row(/Ascension/)).toHaveTextContent('prévu · nuit')
     expect(row(/Ascension/)).toHaveTextContent('Argent')
     expect(row(/Toussaint/)).toHaveTextContent('—')
-    expect(within(card).getByText('3,9 points cette année, shifts prévus compris')).toBeInTheDocument()
+    expect(within(card).getByText('4 points cette année, shifts prévus compris')).toBeInTheDocument()
   })
 
-  it('réveillon : Argent le jour, Or la nuit ; points au prorata des heures (X de 9 h inclus)', async () => {
+  it('réveillon : Argent le jour, Or la nuit ; points ronds (X de 9 h inclus)', async () => {
     planningApi.getAssignments.mockResolvedValue([
       asg('2027-12-24', 'J1', 'me'), asg('2027-12-24', 'N1', 'me'), asg('2027-12-31', 'J3', 'me'),
     ])
@@ -75,8 +75,8 @@ describe('carte « Mes fériés »', () => {
     const card = (await screen.findByRole('heading', { name: 'Mes fériés 2027' })).closest('section')!
     const row = within(card).getAllByRole('listitem').find((li) => /Réveillon de Noël/.test(li.textContent ?? ''))!
     expect(row).toHaveTextContent('Argent le jour, Or la nuit')
-    // 24/12 : 12 h Argent = 1 ; nuit de 13 h Or = 1,625 ; 31/12 X 9 h Argent = 0,75 → 3,375
-    expect(within(card).getByText('3,4 points cette année, shifts prévus compris')).toBeInTheDocument()
+    // 24/12 : jour Argent = 1 ; nuit Or = 1,5 ; 31/12 X 9 h Argent = 0,75 → 3,25
+    expect(within(card).getByText('3,3 points cette année, shifts prévus compris')).toBeInTheDocument()
     // un shift par médaille : 2 Argent (jour, X), 1 Or (nuit)
     expect(card).toHaveTextContent(/Or\s*1.*Argent\s*2/)
   })
