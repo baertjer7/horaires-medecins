@@ -73,7 +73,7 @@ export function rankCandidates(input: {
   validatedLeaves: LeaveRequest[]
   desiderata: Desideratum[]
   settings: Settings
-  /** Période cumulée (`cumulativePeriod`) ; `null` : avant `stats_start`. */
+  /** Période comptée : fenêtre glissante de 12 mois (`balancePeriod`) au remplissage, année civile aux statistiques ; `null` : avant `stats_start`. */
   yearPeriod: Period | null
 }): Candidate[] {
   const { date, post, assignments, doctors, settings } = input

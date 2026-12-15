@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, type Assignment, type Doctor, type PostCode } from './types'
 import { datesOfMonth, isWeekendPost } from './calendar'
 import {
-  BALANCE_INDICATORS, cumulativePeriod, doctorBalances, excessCells, isMonthComplete, penibiliteExcessLevel, shiftExcessLevel,
-  penibiliteWord, previousCumulativePeriod,
+  BALANCE_INDICATORS, balancePeriod, doctorBalances, excessCells, isMonthComplete, penibiliteExcessLevel, shiftExcessLevel,
+  penibiliteWord, previousBalancePeriod,
 } from './balance'
 
 const S = DEFAULT_SETTINGS
@@ -31,25 +31,54 @@ const withRest = (assignments: Assignment[], upToMonth: number): Assignment[] =>
 }
 const rowOf = (r: ReturnType<typeof doctorBalances>, id: string) => r.rows.find((x) => x.doctorId === id)!
 
-describe('périodes cumulées', () => {
-  it('cumulativePeriod', () => {
-    expect(cumulativePeriod(2027, 3, '2026-12-01')).toEqual({ from: '2027-01-01', to: '2027-03-31' })
-    expect(cumulativePeriod(2026, 12, '2026-12-01')).toEqual({ from: '2026-12-01', to: '2026-12-31' })
-    expect(cumulativePeriod(2026, 11, '2026-12-01')).toBeNull()
+describe('fenêtre glissante de 12 mois', () => {
+  const EARLY = '2020-01-01'
+  it('balancePeriod : 12 mois pleins, mois affiché compris', () => {
+    expect(balancePeriod(2027, 4, EARLY)).toEqual({ from: '2026-05-01', to: '2027-04-30' })
+    expect(balancePeriod(2027, 12, EARLY)).toEqual({ from: '2027-01-01', to: '2027-12-31' })
   })
-  it('cumulativePeriod : année bissextile et statsStart en cours de mois', () => {
-    expect(cumulativePeriod(2028, 2, '2026-12-01')!.to).toBe('2028-02-29')
-    expect(cumulativePeriod(2027, 3, '2027-02-10')).toEqual({ from: '2027-02-10', to: '2027-03-31' })
-    expect(cumulativePeriod(2027, 1, '2027-02-10')).toBeNull()
+  it('balancePeriod : janvier remonte à février de l\'année précédente (pas de remise à zéro)', () => {
+    expect(balancePeriod(2027, 1, EARLY)).toEqual({ from: '2026-02-01', to: '2027-01-31' })
   })
-  it('previousCumulativePeriod', () => {
-    expect(previousCumulativePeriod(2026, 12, '2026-12-01')).toBeNull()
-    expect(previousCumulativePeriod(2027, 3, '2026-12-01')).toEqual({ from: '2027-01-01', to: '2027-02-28' })
-    expect(previousCumulativePeriod(2027, 1, '2026-12-01')).toBeNull()
-    expect(previousCumulativePeriod(2027, 1, '2026-06-01')).toBeNull()
+  it('balancePeriod : fin de mois bissextile', () => {
+    expect(balancePeriod(2028, 2, EARLY)).toEqual({ from: '2027-03-01', to: '2028-02-29' })
   })
-  it('previousCumulativePeriod : statsStart en cours d\'année', () => {
-    expect(previousCumulativePeriod(2027, 3, '2027-02-10')).toEqual({ from: '2027-02-10', to: '2027-02-28' })
+  it('balancePeriod : rognée à statsStart', () => {
+    expect(balancePeriod(2027, 4, '2026-09-01')).toEqual({ from: '2026-09-01', to: '2027-04-30' })
+    expect(balancePeriod(2027, 3, '2027-02-10')).toEqual({ from: '2027-02-10', to: '2027-03-31' })
+    expect(balancePeriod(2026, 12, '2026-12-01')).toEqual({ from: '2026-12-01', to: '2026-12-31' })
+  })
+  it('balancePeriod : null si le mois précède statsStart', () => {
+    expect(balancePeriod(2026, 11, '2026-12-01')).toBeNull()
+    expect(balancePeriod(2027, 1, '2027-02-10')).toBeNull()
+  })
+  it('previousBalancePeriod : même début, fin du mois précédent', () => {
+    expect(previousBalancePeriod(2027, 4, EARLY)).toEqual({ from: '2026-05-01', to: '2027-03-31' })
+    expect(previousBalancePeriod(2027, 3, '2026-12-01')).toEqual({ from: '2026-12-01', to: '2027-02-28' })
+    expect(previousBalancePeriod(2027, 3, '2027-02-10')).toEqual({ from: '2027-02-10', to: '2027-02-28' })
+  })
+  it('previousBalancePeriod : janvier se termine le 31 décembre précédent', () => {
+    expect(previousBalancePeriod(2027, 1, EARLY)).toEqual({ from: '2026-02-01', to: '2026-12-31' })
+    expect(previousBalancePeriod(2027, 1, '2026-12-01')).toEqual({ from: '2026-12-01', to: '2026-12-31' })
+  })
+  it('previousBalancePeriod : null si vide', () => {
+    expect(previousBalancePeriod(2026, 12, '2026-12-01')).toBeNull()
+    expect(previousBalancePeriod(2027, 1, '2027-02-10')).toBeNull()
+  })
+  it('doctorBalances compte les shifts de l\'année précédente dans la fenêtre, pas ceux de 13 mois avant', () => {
+    const early = { ...S, statsStart: '2020-01-01' }
+    const a = [
+      ...forDates(['2026-05-02'], ['J1', 'J2'], 'A'), // 2026-05 : premier mois de la fenêtre d'avril 2027
+      ...forDates(['2026-03-07'], ['J1', 'J2'], 'A'), // 13 mois avant : hors fenêtre
+      ...forDates(['2027-04-06'], ['J1', 'J2'], 'B'),
+    ]
+    const r = doctorBalances({ assignments: a, doctors: [doc('A'), doc('B')], settings: early, year: 2027, month: 4 })
+    const wa = rowOf(r, 'A').indicators.pctWeekend
+    expect(wa.after).toBe(100) // 2026-05-02 est un samedi : 2 shifts de week-end, ceux de mars 2026 sont ignorés
+    expect(wa.before).toBe(100) // avril 2027 n'a rien changé pour A
+    const wb = rowOf(r, 'B').indicators.pctWeekend
+    expect(wb.before).toBeNull() // B n'a rien avant avril 2027
+    expect(wb.after).toBe(0)
   })
 })
 

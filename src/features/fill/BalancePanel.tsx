@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { cumulativePeriod, doctorBalances, penibiliteWord } from '../../domain/balance'
+import { balancePeriod, doctorBalances, penibiliteWord, windowStart } from '../../domain/balance'
 import type { BalanceIndicator, BalanceStatus, DoctorBalance, IndicatorBalance } from '../../domain/balance'
 import { fmtPct, fmtScore } from '../../domain/format'
 import type { Assignment, Doctor, IsoDate, Settings } from '../../domain/types'
@@ -10,7 +10,7 @@ import type { ExcessChoice } from './ExcessSwitch'
 export interface BalancePanelProps {
   year: number
   month: number
-  /** Couvrent la période cumulée (l'année chargée par FillMode). */
+  /** Couvrent la fenêtre de 12 mois (l'année précédente et l'année affichée, chargées par FillMode). */
   assignments: Assignment[]
   doctors: Doctor[]
   settings: Settings
@@ -185,9 +185,18 @@ export default function BalancePanel({
     () => doctorBalances({ assignments, doctors, settings, year, month }),
     [assignments, doctors, settings, year, month],
   )
+  const period = useMemo(() => {
+    const p = balancePeriod(year, month, settings.statsStart)
+    if (!p) return ''
+    const start = windowStart(year, month)
+    if (p.from > start) return t('balance.period.since', { date: `${p.from.slice(8)}/${p.from.slice(5, 7)}/${p.from.slice(0, 4)}` })
+    const names = monthNames(lang)
+    const label = (iso: IsoDate) => `${names[Number(iso.slice(5, 7)) - 1].toLowerCase()} ${iso.slice(0, 4)}`
+    return t('balance.period.window', { from: label(p.from), to: label(p.to) })
+  }, [year, month, settings.statsStart, lang, t])
   const names = useMemo(() => new Map(doctors.map((d) => [d.id, d.displayName])), [doctors])
 
-  if (!targets && cumulativePeriod(year, month, settings.statsStart) !== null) {
+  if (!targets && balancePeriod(year, month, settings.statsStart) !== null) {
     return (
       <p className="px-4 py-3 text-[13px] text-[var(--color-text-muted)]">{t('balance.noData')}</p>
     )
@@ -214,7 +223,7 @@ export default function BalancePanel({
           pen: fmtScore(targets.penibilite),
         })}
       </h3>
-      <p className="text-[13px] text-[var(--color-text-muted)]">{t('balance.legend')}</p>
+      <p className="text-[13px] text-[var(--color-text-muted)]">{t('balance.legend', { period })}</p>
       <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">{cards(outside)}</ul>
       {inside.length > 0 && (
         <details className="group">

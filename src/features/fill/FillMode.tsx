@@ -2,8 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { detectAlerts, withoutDismissed } from '../../domain/alerts'
 import { datesOfMonth, weekday } from '../../domain/calendar'
 import { countsInStats } from '../../domain/doctors'
-import { cumulativePeriod, doctorBalances, excessCells, isMonthComplete } from '../../domain/balance'
-import { statsPeriod } from '../../domain/stats'
+import { balancePeriod, doctorBalances, excessCells, isMonthComplete } from '../../domain/balance'
 import type { Period } from '../../domain/stats'
 import { rankCandidates, upcomingHolidays } from '../../domain/suggest'
 import type { Assignment, Desideratum, Doctor, IsoDate, LeaveRequest, PostCode, Settings } from '../../domain/types'
@@ -126,18 +125,20 @@ export default function FillMode({
     }
   }, [isPublished, year, month])
 
-  /** Année en cours : la copie chargée hors du mois affiché, l'état vivant pour le mois. */
+  /**
+   * Année précédente + année en cours (copie chargée) hors du mois affiché, état vivant pour le mois : couvre toute
+   * fenêtre glissante de 12 mois qui se termine dans l'année affichée (les calculs rognent eux-mêmes à la fenêtre).
+   */
   const yearAssignments = useMemo(() => {
     if (!yearData) return null
-    const outside = yearData.current.filter((a) => a.date < monthFrom || a.date > monthTo)
+    const outside = [...yearData.last, ...yearData.current].filter((a) => a.date < monthFrom || a.date > monthTo)
     const inside = assignments.filter((a) => a.date >= monthFrom && a.date <= monthTo)
     return [...outside, ...inside]
   }, [yearData, assignments, monthFrom, monthTo])
 
-  const yearPeriod: Period | null = useMemo(() => statsPeriod(year, settings.statsStart), [year, settings.statsStart])
-  /** Du 1er janvier (ou stats_start) à la fin du mois rempli : sert au classement des suggestions. */
+  /** 12 derniers mois glissants, mois rempli compris (rognés à stats_start) : sert aux suggestions et à l'équilibrage. */
   const cumulative: Period | null = useMemo(
-    () => cumulativePeriod(year, month, settings.statsStart),
+    () => balancePeriod(year, month, settings.statsStart),
     [year, month, settings.statsStart],
   )
   const monthComplete = useMemo(() => isMonthComplete(assignments, year, month), [assignments, year, month])
@@ -213,9 +214,9 @@ export default function FillMode({
       lastYearAssignments: yearData.last,
       doctors,
       settings,
-      yearPeriod,
+      yearPeriod: cumulative,
     })
-  }, [yearAssignments, yearData, monthFrom, doctors, settings, yearPeriod])
+  }, [yearAssignments, yearData, monthFrom, doctors, settings, cumulative])
 
   const currentHolder = selected ? holderOf(assignments, selected.date, selected.post) : null
   const partnerPost = selected ? DAY_PARTNER[selected.post] : undefined

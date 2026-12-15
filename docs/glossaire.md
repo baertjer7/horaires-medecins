@@ -18,6 +18,7 @@ Décisions de l'utilisateur :
 | Écart « Vers où on va » (en shifts) | juste · {n} de trop · il en manque {n} · lui en donner moins / plus | juist · {n} te veel · er ontbreken er {n} · geef hem er minder / meer |
 | Pénibilité en mots (« Vers où on va ») | un peu / beaucoup trop de shifts lourds · pas assez de shifts lourds | een beetje / veel te veel zware shifts · te weinig zware shifts |
 | Excès, sens (nom d'une case colorée) | · trop, niveau {n} · pas assez, niveau {n} | · te veel, niveau {n} · te weinig, niveau {n} |
+| Période d'équilibrage (« Vers où on va », Excès, fériés à venir) : 12 mois glissants, mois affiché compris | 12 derniers mois : mai 2026 – avril 2027 · depuis le 01/09/2026 · {n} férié sur 12 mois | Laatste 12 maanden: mei 2026 – april 2027 · sinds 01/09/2026 · {n} feestdag in 12 maanden |
 | Cible (en petit) · Ce mois-ci | cible 42 % · Ce mois-ci : | doel 42 % · Deze maand: |
 | Cible = moyenne réelle des médecins comptés sur la période (occasionnels et extérieurs exclus) | cible | doel |
 | Congé / desiderata hors campagne (v1.2) | Dernière minute | Last-minute |

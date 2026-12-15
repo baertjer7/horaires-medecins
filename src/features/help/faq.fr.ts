@@ -99,7 +99,7 @@ Le statut du mois s'affiche sous le titre : « En préparation », « Publié »
     id: 'equite-penibilite',
     audience: 'all',
     q: 'Comment l’app répartit-elle les shifts équitablement ? Qu’est-ce que la pénibilité ?',
-    a: `L'app ne fabrique pas le planning toute seule : ce sont les admins qui le remplissent. L'app les guide pour que chacun reçoive sa juste part des shifts pénibles, sur l'année.
+    a: `L'app ne fabrique pas le planning toute seule : ce sont les admins qui le remplissent. L'app les guide pour que chacun reçoive sa juste part des shifts pénibles, sur les 12 derniers mois glissants.
 
 Chaque heure prestée reçoit un coefficient de pénibilité, selon le moment où elle tombe :
 - jour de semaine : 1,0 le mardi et le jeudi, 1,1 le mercredi, 1,2 le vendredi, 1,3 le lundi ;
@@ -111,13 +111,13 @@ Si plusieurs coefficients s'appliquent à un shift, seul le plus élevé compte.
 
 Votre pénibilité est la moyenne de ces coefficients sur toutes vos heures, présentée sur une échelle où votre part équitable vaut toujours 1,00. Au-dessus de 1, vos heures sont plus lourdes que votre part équitable ; en dessous de 1, elles sont plus légères. Par exemple, 1,08 = 8 % de plus que votre part équitable.
 
-Trois cibles décrivent la part équitable de chacun : la moyenne réelle des médecins comptés, depuis le 1er janvier (ou la date de début des statistiques) :
+Trois cibles décrivent la part équitable de chacun : la moyenne réelle des médecins comptés, sur les 12 derniers mois glissants, mois affiché compris (au démarrage, depuis le début des statistiques) :
 - la part des heures de nuit (par exemple 42 %) ;
 - la part des heures de week-end (par exemple 35 %) ;
 - une pénibilité de 1,00, par définition (c'est l'échelle elle-même).
-Ces chiffres varient un peu au fil de l'année, à mesure que les shifts sont remplis.
+Ces chiffres varient un peu au fil des mois, à mesure que les shifts sont remplis.
 
-L'équilibre se fait depuis le 1er janvier, mois après mois : si quelqu'un a eu beaucoup de nuits un mois, il en reçoit moins ensuite. Pour cela, quand ils remplissent un mois, les admins voient pour chaque médecin combien de nuits ou de week-ends il a en trop ou en moins, et des couleurs dans la grille montrent les shifts qu'il serait utile d'échanger.
+L'équilibre se fait sur les 12 derniers mois glissants, mois après mois : Il n'y a pas de remise à zéro en janvier : chaque férié et chaque saison sont comptés une seule fois. Si quelqu'un a eu beaucoup de nuits un mois, il en reçoit moins ensuite. Pour cela, quand ils remplissent un mois, les admins voient pour chaque médecin combien de nuits ou de week-ends il a en trop ou en moins, et des couleurs dans la grille montrent les shifts qu'il serait utile d'échanger.
 
 Les shifts des médecins occasionnels et des médecins extérieurs sont laissés de côté : l'équilibre se fait entre les collègues comptés.`,
   },
@@ -319,7 +319,7 @@ Quand vous exportez un mois publié, le PDF compte une 2e page réservée aux ad
 4. Continuez case par case. Chaque choix est enregistré tout de suite.
 5. Touchez « Terminé » pour quitter ce mode.
 
-Au-dessus de la grille, la section « Fériés à venir » aide à répartir les fériés des trois prochains mois : elle rappelle qui les a faits l'an dernier et suggère un médecin.`,
+Au-dessus de la grille, la section « Fériés à venir » aide à répartir les fériés des trois prochains mois : elle rappelle qui les a faits l'an dernier et suggère un médecin, d'après le nombre de fériés déjà faits sur les 12 derniers mois glissants, mois affiché compris (au démarrage, depuis le début des statistiques).`,
   },
   {
     id: 'admin-suggestions',
@@ -337,7 +337,7 @@ Les mentions (hors période), pas encore arrivé et parti concernent les dates h
     id: 'admin-vers-ou-on-va',
     audience: 'admin',
     q: 'Que montre le tableau « Vers où on va » ?',
-    a: `Sous la grille, en mode « Modifier », il dit pour chaque médecin quoi faire, en nombre de shifts. Il compte du début de l'année (ou de la date de début des statistiques) jusqu'à la fin du mois affiché, ce mois compris. Pour « Nuits » et « Week-ends », une phrase donne l'écart :
+    a: `Sous la grille, en mode « Modifier », il dit pour chaque médecin quoi faire, en nombre de shifts. Il compte sur les 12 derniers mois glissants, mois affiché compris ; au démarrage, depuis le début des statistiques. Il n'y a pas de remise à zéro en janvier : chaque férié et chaque saison sont comptés une seule fois. Pour « Nuits » et « Week-ends », une phrase donne l'écart :
 - « ✓ juste » : l'écart ne dépasse pas 1 shift ;
 - 2 de trop (par exemple), avec « lui en donner moins » ;
 - il en manque 4 (par exemple), avec « lui en donner plus ».
@@ -352,7 +352,7 @@ Pour un mois antérieur à la date de début des statistiques, le tableau affich
     id: 'admin-cibles',
     audience: 'admin',
     q: 'D’où viennent les cibles (nuits, week-ends, pénibilité 1,00) ?',
-    a: `Une cible est la moyenne réelle des médecins comptés sur la période (depuis le 1er janvier ou la date de début des statistiques) : l'ensemble de leurs shifts, pondéré par les heures, avec les durées et les coefficients de « Réglages ». Les shifts des médecins occasionnels et extérieurs sont laissés de côté, pour que l'équilibre se fasse entre les collègues comptés. Les écarts des médecins comptés s'annulent donc à peu près.
+    a: `Une cible est la moyenne réelle des médecins comptés sur les 12 derniers mois glissants, mois affiché compris (au démarrage, depuis le début des statistiques) : l'ensemble de leurs shifts, pondéré par les heures, avec les durées et les coefficients de « Réglages ». Les shifts des médecins occasionnels et extérieurs sont laissés de côté, pour que l'équilibre se fasse entre les collègues comptés. Les écarts des médecins comptés s'annulent donc à peu près.
 
 Par exemple :
 - « Nuits » : 42 % des heures des médecins comptés sont des heures de nuit ;
@@ -369,7 +369,7 @@ Les seuils de couleur (« Seuils de couleur » dans « Réglages ») fixent l'é
     q: 'À quoi sert l’interrupteur « Excès » ?',
     a: `Au-dessus de la grille, en mode « Modifier », « Excès » colore les cases en dégradé. Choisissez un indicateur : « Aucun », « Week-ends », « Nuits » ou « Pénibilité ». Les couleurs sont les mêmes pour les trois : du mauve / bordeaux quand un médecin en a trop (plus c'est foncé, plus il en a trop), du bleu quand il lui en manque (plus c'est foncé, plus il en manque). Un médecin dans la cible n'a aucune couleur. Pour les week-ends et les nuits, le niveau suit l'écart en shifts, le même que dans « Vers où on va » : 2 d'écart = pâle, 3 ou 4 = moyen, 5 ou plus = foncé ; pour la pénibilité, il suit les seuils de pénibilité (« Seuils de couleur » dans « Réglages »), sur l'échelle où 1,00 est la part équitable (0,05 = 5 % d'écart).
 
-Sont colorées les cases qu'on pourrait échanger : en mauve, les shifts du mois concernés par l'indicateur (week-end, nuit, shift lourd) d'un médecin qui en a trop ; en bleu, les autres shifts du mois (semaine, jour, shift léger) d'un médecin à qui il en manque. Les médecins occasionnels et extérieurs ne sont jamais colorés. Quand un indicateur est choisi, dans « Vers où on va », les trois médecins les plus en trop passent en tête, et un petit rond de la couleur du médecin s'affiche à côté de son nom. Une légende s'affiche sous l'interrupteur.
+Sont colorées les cases qu'on pourrait échanger : en mauve, les shifts du mois concernés par l'indicateur (week-end, nuit, shift lourd) d'un médecin qui en a trop ; en bleu, les autres shifts du mois (semaine, jour, shift léger) d'un médecin à qui il en manque. Les médecins occasionnels et extérieurs ne sont jamais colorés. Les niveaux se calculent sur les 12 derniers mois glissants, mois affiché compris (au démarrage, depuis le début des statistiques), comme dans « Vers où on va » ; seules les cases du mois affiché sont colorées. Quand un indicateur est choisi, dans « Vers où on va », les trois médecins les plus en trop passent en tête, et un petit rond de la couleur du médecin s'affiche à côté de son nom. Une légende s'affiche sous l'interrupteur.
 
 Il reste grisé (« Disponible quand le mois est complet ») tant que toutes les cases du mois ne sont pas remplies, et il est absent pour un mois antérieur à la date de début des statistiques. Quand il est actif, la mise en avant des médecins est suspendue.`,
   },

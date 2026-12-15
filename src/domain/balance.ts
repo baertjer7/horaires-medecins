@@ -41,17 +41,26 @@ const pad = (n: number): string => String(n).padStart(2, '0')
 const monthEnd = (year: number, month: number): IsoDate => datesOfMonth(year, month).at(-1)!
 
 /**
- * De max(1er janvier, statsStart) à la fin du mois rempli.
- * `null` = période vide : la fin du mois précède statsStart, donc rien n'est compté.
+ * Fenêtre glissante d'équilibrage du mois affiché M : du 1er jour du mois situé 11 mois avant M jusqu'à la fin de M
+ * (12 mois pleins, M compris), rognée à statsStart. Pas de remise à zéro en janvier : chaque férié et chaque saison
+ * sont comptés une seule fois. `null` = fenêtre vide : la fin du mois précède statsStart, donc rien n'est compté.
  */
-export function cumulativePeriod(year: number, month: number, statsStart: IsoDate): Period | null {
-  return clipToStatsStart({ from: `${year}-01-01`, to: monthEnd(year, month) }, statsStart)
+export function balancePeriod(year: number, month: number, statsStart: IsoDate): Period | null {
+  return clipToStatsStart({ from: windowStart(year, month), to: monthEnd(year, month) }, statsStart)
 }
 
-/** Idem, jusqu'à la fin du mois précédent (même année) ; `null` si vide. */
-export function previousCumulativePeriod(year: number, month: number, statsStart: IsoDate): Period | null {
-  if (month <= 1) return null
-  return cumulativePeriod(year, month - 1, statsStart)
+/** Même début de fenêtre, mais jusqu'à la fin du mois précédent (de janvier : le 31 décembre d'avant) ; `null` si vide. */
+export function previousBalancePeriod(year: number, month: number, statsStart: IsoDate): Period | null {
+  const idx = year * 12 + (month - 1) - 1
+  return clipToStatsStart(
+    { from: windowStart(year, month), to: monthEnd(Math.floor(idx / 12), (idx % 12) + 1) },
+    statsStart,
+  )
+}
+
+export function windowStart(year: number, month: number): IsoDate {
+  const idx = year * 12 + (month - 1) - 11
+  return `${Math.floor(idx / 12)}-${pad((idx % 12) + 1)}-01`
 }
 
 /** Tolérance d'arrondi flottant : 1,20 − 1 doit atteindre le seuil de 0,20. */
@@ -127,8 +136,8 @@ export function doctorBalances(input: {
   month: number
 }): { targets: Targets | null; rows: DoctorBalance[] } {
   const { assignments, doctors, settings, year, month } = input
-  const afterPeriod = cumulativePeriod(year, month, settings.statsStart)
-  const beforePeriod = previousCumulativePeriod(year, month, settings.statsStart)
+  const afterPeriod = balancePeriod(year, month, settings.statsStart)
+  const beforePeriod = previousBalancePeriod(year, month, settings.statsStart)
   const eligible = doctors.filter((d) => countsInStats(d) && activeInMonth(d, year, month))
 
   // Le pool de chaque période regroupe TOUS les médecins comptés (même ceux qui ne sont plus actifs ce mois-ci) :

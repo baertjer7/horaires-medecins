@@ -94,7 +94,7 @@ De status van de maand staat onder de titel: "In voorbereiding", "Gepubliceerd",
     id: 'equite-penibilite',
     audience: 'all',
     q: 'Hoe verdeelt de app de shifts eerlijk? Wat is zwaarte?',
-    a: `De app maakt de planning niet zelf: de admins vullen ze in. De app helpt hen zodat iedereen over het jaar zijn eerlijk deel van de zware shifts krijgt.
+    a: `De app maakt de planning niet zelf: de admins vullen ze in. De app helpt hen zodat iedereen over de laatste 12 maanden zijn eerlijk deel van de zware shifts krijgt.
 
 Elk gepresteerd uur krijgt een zwaarte-coëfficiënt, volgens het moment waarop het valt:
 - weekdag: 1,0 op dinsdag en donderdag, 1,1 op woensdag, 1,2 op vrijdag, 1,3 op maandag;
@@ -106,13 +106,13 @@ Als meerdere coëfficiënten gelden voor een shift, telt alleen de hoogste. Dit 
 
 Uw zwaarte is het gemiddelde van die coëfficiënten over al uw uren, weergegeven op een schaal waar uw eerlijk deel altijd 1,00 is. Boven 1 zijn uw uren zwaarder dan uw eerlijk deel; onder 1 zijn ze lichter. Bijvoorbeeld: 1,08 = 8 % meer dan uw eerlijk deel.
 
-Drie doelen beschrijven ieders eerlijk deel: het werkelijke gemiddelde van de getelde artsen sinds 1 januari (of de startdatum van de statistieken):
+Drie doelen beschrijven ieders eerlijk deel: het werkelijke gemiddelde van de getelde artsen over de laatste 12 rollende maanden, getoonde maand inbegrepen (bij de start: sinds het begin van de statistieken):
 - het aandeel nachturen (bijvoorbeeld 42 %);
 - het aandeel weekenduren (bijvoorbeeld 35 %);
 - een zwaarte van 1,00, per definitie (dat is de schaal zelf).
-Die cijfers veranderen wat in de loop van het jaar, naarmate er shifts worden ingevuld.
+Die cijfers veranderen wat in de loop van de maanden, naarmate er shifts worden ingevuld.
 
-Het evenwicht wordt gezocht sinds 1 januari, maand na maand: wie een maand veel nachten had, krijgt er daarna minder. Daarvoor zien de admins bij het invullen van een maand per arts hoeveel nachten of weekends hij te veel of te weinig heeft, en kleuren in het rooster tonen welke shifts nuttig zijn om te ruilen.
+Het evenwicht wordt gezocht over de laatste 12 rollende maanden, maand na maand. Er is geen herstart in januari: elke feestdag en elk seizoen telt maar één keer mee. Wie een maand veel nachten had, krijgt er daarna minder. Daarvoor zien de admins bij het invullen van een maand per arts hoeveel nachten of weekends hij te veel of te weinig heeft, en kleuren in het rooster tonen welke shifts nuttig zijn om te ruilen.
 
 De shifts van occasionele en externe artsen worden buiten beschouwing gelaten: het evenwicht wordt gezocht tussen de getelde collega's.`,
   },
@@ -314,7 +314,7 @@ Exporteert u een gepubliceerde maand, dan heeft de PDF een 2e pagina die enkel v
 4. Ga zo verder, vakje per vakje. Elke keuze wordt meteen opgeslagen.
 5. Tik op "Klaar" om deze modus te verlaten.
 
-Boven het rooster helpt de sectie "Komende feestdagen" om de feestdagen van de komende drie maanden te verdelen: ze toont wie ze vorig jaar deed en stelt een arts voor.`,
+Boven het rooster helpt de sectie "Komende feestdagen" om de feestdagen van de komende drie maanden te verdelen: ze toont wie ze vorig jaar deed en stelt een arts voor, op basis van het aantal feestdagen dat al gedaan is over de laatste 12 rollende maanden, getoonde maand inbegrepen (bij de start: sinds het begin van de statistieken).`,
   },
   {
     id: 'admin-suggestions',
@@ -332,7 +332,7 @@ De vermeldingen (buiten periode), nog niet in dienst en vertrokken gaan over dat
     id: 'admin-vers-ou-on-va',
     audience: 'admin',
     q: 'Wat toont de tabel "Waar gaan we naartoe"?',
-    a: `Onder het rooster, in de modus "Bewerken", zegt ze per arts wat je moet doen, in aantal shifts. Ze telt van het begin van het jaar (of de startdatum van de statistieken) tot het einde van de getoonde maand, deze maand inbegrepen. Voor "Nachten" en "Weekends" geeft een zin het verschil:
+    a: `Onder het rooster, in de modus "Bewerken", zegt ze per arts wat je moet doen, in aantal shifts. Ze telt over de laatste 12 rollende maanden, getoonde maand inbegrepen; bij de start sinds het begin van de statistieken. Er is geen herstart in januari: elke feestdag en elk seizoen telt maar één keer mee. Voor "Nachten" en "Weekends" geeft een zin het verschil:
 - "✓ juist": het verschil is niet meer dan 1 shift;
 - 2 te veel (bijvoorbeeld), met "geef hem er minder";
 - er ontbreken er 4 (bijvoorbeeld), met "geef hem er meer".
@@ -347,7 +347,7 @@ Voor een maand vóór de startdatum van de statistieken staat er "Statistieken v
     id: 'admin-cibles',
     audience: 'admin',
     q: 'Waar komen de doelen vandaan (nachten, weekends, zwaarte 1,00)?',
-    a: `Een doel is het werkelijke gemiddelde van de getelde artsen over de periode (sinds 1 januari of de startdatum van de statistieken): al hun shifts, gewogen naar uren, met de duur en de coëfficiënten uit "Instellingen". De shifts van occasionele en externe artsen worden buiten beschouwing gelaten, zodat het evenwicht tussen de getelde collega's wordt gezocht. De verschillen van de getelde artsen heffen elkaar dus ongeveer op.
+    a: `Een doel is het werkelijke gemiddelde van de getelde artsen over de laatste 12 rollende maanden, getoonde maand inbegrepen (bij de start: sinds het begin van de statistieken): al hun shifts, gewogen naar uren, met de duur en de coëfficiënten uit "Instellingen". De shifts van occasionele en externe artsen worden buiten beschouwing gelaten, zodat het evenwicht tussen de getelde collega's wordt gezocht. De verschillen van de getelde artsen heffen elkaar dus ongeveer op.
 
 Bijvoorbeeld:
 - "Nachten": 42 % van de uren van de getelde artsen zijn nachturen;
@@ -364,7 +364,7 @@ De kleurdrempels ("Kleurdrempels" in "Instellingen") bepalen vanaf welk verschil
     q: 'Waarvoor dient de schakelaar "Teveel"?',
     a: `Boven het rooster, in de modus "Bewerken", kleurt "Teveel" de vakjes in een verloop. Kies een indicator: "Geen", "Weekends", "Nachten" of "Zwaarte". De kleuren zijn voor alle drie dezelfde: paars / bordeaux als een arts er te veel heeft (hoe donkerder, hoe meer te veel), blauw als hij er te weinig heeft (hoe donkerder, hoe meer er ontbreken). Een arts binnen het doel krijgt geen kleur. Voor weekends en nachten volgt het niveau het verschil in shifts, hetzelfde als in "Waar gaan we naartoe": 2 verschil = bleek, 3 of 4 = middel, 5 of meer = donker; voor de zwaarte volgt het de drempels voor zwaarte ("Kleurdrempels" in "Instellingen"), op de schaal waar 1,00 het eerlijke deel is (0,05 = 5 % verschil).
 
-Gekleurd zijn de vakjes die je zou kunnen ruilen: in paars de shifts van de maand die onder de indicator vallen (weekend, nacht, zware shift) van een arts die er te veel heeft; in blauw de andere shifts van de maand (weekdag, dag, lichte shift) van een arts die er te weinig heeft. Occasionele en externe artsen worden nooit gekleurd. Zodra een indicator gekozen is, komen in "Waar gaan we naartoe" de drie artsen met het meeste teveel bovenaan, met een rondje in hun kleur naast de naam. Onder de schakelaar staat een legende.
+Gekleurd zijn de vakjes die je zou kunnen ruilen: in paars de shifts van de maand die onder de indicator vallen (weekend, nacht, zware shift) van een arts die er te veel heeft; in blauw de andere shifts van de maand (weekdag, dag, lichte shift) van een arts die er te weinig heeft. Occasionele en externe artsen worden nooit gekleurd. De niveaus worden berekend over de laatste 12 rollende maanden, getoonde maand inbegrepen (bij de start: sinds het begin van de statistieken), zoals in "Waar gaan we naartoe"; alleen de vakjes van de getoonde maand worden gekleurd. Zodra een indicator gekozen is, komen in "Waar gaan we naartoe" de drie artsen met het meeste teveel bovenaan, met een rondje in hun kleur naast de naam. Onder de schakelaar staat een legende.
 
 Hij blijft grijs ("Beschikbaar zodra de maand volledig is") zolang niet alle vakjes van de maand ingevuld zijn, en hij ontbreekt voor een maand vóór de startdatum van de statistieken. Zolang hij actief is, wordt het markeren van artsen onderbroken.`,
   },

@@ -21,7 +21,7 @@ export function postTitle(date: IsoDate, post: PostCode, lang: Lang = 'fr'): str
 
 const oneDecimal = (v: number): string => v.toFixed(1).replace('.', ',')
 
-/** « 0 férié cette année » (FR : singulier jusqu'à 1) ; « 0 feestdagen dit jaar » (NL : singulier seulement pour 1). */
+/** « 0 férié sur 12 mois » (FR : singulier jusqu'à 1) ; « 0 feestdagen in 12 maanden » (NL : singulier seulement pour 1). */
 export function holidaysThisYearLabel(n: number, lang: Lang = 'fr'): string {
   const plural = lang === 'nl' ? n !== 1 : n > 1
   return translate(lang, plural ? 'fill.holidaysThisYear.other' : 'fill.holidaysThisYear.one', { n })
