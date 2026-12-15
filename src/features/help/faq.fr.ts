@@ -201,6 +201,24 @@ Un admin peut seulement annuler un échange déjà conclu (onglet « Historique 
 - « Annulée par un admin » : un admin a annulé un échange conclu.`,
   },
   {
+    id: 'don-heures',
+    audience: 'all',
+    q: 'Comment donner des heures à un collègue ?',
+    a: `Quand un collègue vient plus tôt (vous partez plus tôt) ou reste plus tard (vous arrivez plus tard), vous pouvez lui donner des heures : votre shift ne change pas, seules les heures payées bougent.
+
+1. Dans « Planning », touchez votre shift (mois « Publié », date d'aujourd'hui ou plus tard).
+2. Dans la bulle « Échanger / Céder », choisissez « Donner des heures ».
+3. Choisissez le « Collègue » : les titulaires des shifts qui touchent le vôtre sont proposés en tête (pour un shift de jour : les nuits de la veille et du jour même ; pour une nuit : les shifts de jour du même jour et du lendemain), puis tous les autres par ordre alphabétique. Les médecins sans login n'y figurent pas.
+4. Réglez le nombre d'heures avec − et + : par demi-heure, au moins 0,5 h, au plus la durée du shift.
+5. Touchez « Envoyer le don ». La bulle affiche « Demande envoyée » puis se ferme toute seule.
+
+Votre collègue est prévenu dans l'app (jamais par e-mail) et répond dans « Échanges », onglet « Reçues », avec « Accepter » ou « Refuser ». Aucun admin n'a rien à valider. De votre côté, le don se suit dans l'onglet « Envoyées » ; tant qu'il est « En attente », touchez « Retirer » pour l'annuler.
+
+Une fois le don accepté, vous avez −h et votre collègue +h dans les heures payées (page 2 de l'export PDF, réservée aux admins) ; ses heures reçues sont payées à son propre tarif, celui du jour du shift. Une petite mention −2 h ou +2 h apparaît sur le shift concerné dans le planning, pour vous et pour lui. Les heures données ne changent ni la pénibilité ni les statistiques d'équité : elles restent calculées sur le shift planifié.
+
+Comme pour un échange, un don se crée sur un shift d'un mois « Publié », à partir d'aujourd'hui. Si le shift change ensuite de titulaire, un don accepté reste valable : un admin peut l'annuler.`,
+  },
+  {
     id: 'conges-campagne',
     audience: 'all',
     q: 'Comment demander un congé pendant une campagne ?',
@@ -305,7 +323,19 @@ Dans la bulle de choix, ces médecins apparaissent à part, dans « Hors statist
 
 Seuls les administrateurs voient et modifient les tarifs ; les autres médecins n'y ont pas accès.
 
-Quand vous exportez un mois publié, le PDF compte une 2e page réservée aux administrateurs : pour chaque médecin ayant au moins un shift (occasionnels et extérieurs compris), le nombre de shifts, les heures (durées réelles : 12 h pour un shift de jour, 9 h pour le X, et pour une nuit de 11 h à 13 h selon le jour : 13 h la nuit du vendredi, 11 h celle du dimanche, 12 h en général), le tarif et le « Montant à verser », puis le total. Le tarif d'un shift est celui en vigueur le jour du shift. Il n'y a pas de majoration de nuit, de week-end ni de jour férié. Si un médecin n'a pas de tarif pour un de ses shifts, « tarif manquant » remplace le montant, et le total n'est pas calculé.`,
+Quand vous exportez un mois publié, le PDF compte une 2e page réservée aux administrateurs : pour chaque médecin ayant au moins un shift (occasionnels et extérieurs compris), le nombre de shifts, les heures (durées réelles : 12 h pour un shift de jour, 9 h pour le X, et pour une nuit de 11 h à 13 h selon le jour : 13 h la nuit du vendredi, 11 h celle du dimanche, 12 h en général), le tarif et le « Montant à verser », puis le total. Le tarif d'un shift est celui en vigueur le jour du shift. Il n'y a pas de majoration de nuit, de week-end ni de jour férié. Si un médecin n'a pas de tarif pour un de ses shifts, « tarif manquant » remplace le montant, et le total n'est pas calculé.
+
+Les dons d'heures acceptés entre collègues y figurent aussi : la colonne « Dont dons » donne les heures reçues et données, et un tableau détaille chaque don sous la liste (voir la fiche sur les dons d'heures).`,
+  },
+  {
+    id: 'admin-dons-heures',
+    audience: 'admin',
+    q: 'Comment voir ou annuler un don d’heures ?',
+    a: `Les dons d'heures entre collègues ne demandent aucune validation d'admin. Vous voyez pourtant tous les dons : « Échanges » › « Historique » les liste (en attente, acceptés, refusés ou annulés), et le journal garde chaque étape.
+
+Pour corriger, touchez « Annuler » sur un don en attente ou accepté, puis « Annuler le don » : les heures ne sont plus retirées au donneur ni ajoutées au receveur. Les deux sont prévenus dans l'app. Sur un mois clôturé, le mois est alors marqué comme corrigé après clôture.
+
+Dans l'export PDF d'un mois, la page 2 (heures et montants) tient compte des dons acceptés : la colonne « Dont dons » indique les heures reçues et données de chacun, et un tableau en dessous détaille chaque don (date, shift, de qui à qui, heures) avec le total. Les heures reçues sont payées au tarif du receveur le jour du shift ; elles ne changent ni la pénibilité ni les statistiques.`,
   },
   {
     id: 'admin-depart',
@@ -315,7 +345,7 @@ Quand vous exportez un mois publié, le PDF compte une 2e page réservée aux ad
 
 - Médecin avec login : touchez « Supprimer le login », indiquez la « Date de départ », puis « Confirmer la suppression ». Son accès à l'app est retiré, il passe dans le groupe « Partis » et n'est plus proposé après cette date.
 - Médecin sans login (extérieur) : touchez « Marquer comme parti », indiquez la « Date de départ », puis « Confirmer le départ ».
-- « Supprimer définitivement » : possible seulement si le médecin n'a aucun historique (shifts, congés, échanges, alertes). L'action est irréversible. Sinon, utilisez l'une des deux options précédentes.`,
+- « Supprimer définitivement » : possible seulement si le médecin n'a aucun historique (shifts, congés, échanges, dons d'heures, alertes). L'action est irréversible. Sinon, utilisez l'une des deux options précédentes.`,
   },
   {
     id: 'admin-remplir',

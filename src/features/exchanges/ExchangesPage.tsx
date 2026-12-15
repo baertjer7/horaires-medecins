@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
-import type { Doctor } from '../../domain/types'
+import { fmtGiftHours } from '../../domain/format'
+import type { GiftStatus, HourGift } from '../../domain/gifts'
+import type { Doctor, IsoDate, PostCode } from '../../domain/types'
 import { listDoctors } from '../../lib/api/doctors'
+import { cancelHourGift, listGifts, respondHourGift } from '../../lib/api/gifts'
 import {
   adminCancelExchange,
   chooseOffer,
@@ -32,23 +35,35 @@ interface Lists {
   mine: ExchangeRequest[]
   broadcasts: ExchangeRequest[]
   history: ExchangeRequest[]
+  /** Dons d'heures visibles : les siens, tous pour un admin. */
+  gifts: HourGift[]
 }
 
-function Card({ text, status, children }: { text: string; status?: ExchangeStatus; children?: ReactNode }) {
+function Card({
+  text,
+  status,
+  giftStatus,
+  children,
+}: {
+  text: string
+  status?: ExchangeStatus
+  giftStatus?: GiftStatus
+  children?: ReactNode
+}) {
   const t = useT()
   return (
     <li className="flex flex-col gap-2.5 rounded-[var(--radius-lg)] bg-[var(--color-surface)] px-4 py-3">
       <div className="flex items-start justify-between gap-3">
         <p className="text-[15px] leading-snug">{text}</p>
-        {status && (
+        {(status || giftStatus) && (
           <span
             className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-              status === 'ouverte'
+              status === 'ouverte' || giftStatus === 'en_attente'
                 ? 'bg-[var(--color-accent)]/15 text-[var(--color-accent)]'
                 : 'bg-[var(--color-cell)] text-[var(--color-text-muted)]'
             }`}
           >
-            {t(`exchanges.status.${status}`)}
+            {giftStatus ? t(`gifts.status.${giftStatus}`) : status ? t(`exchanges.status.${status}`) : ''}
           </span>
         )}
       </div>
@@ -77,12 +92,14 @@ export default function ExchangesPage() {
   const reload = useCallback(async () => {
     if (!myId) return
     try {
-      const [mine, broadcasts, history] = await Promise.all([
+      const [mine, broadcasts, history, gifts] = await Promise.all([
         listMyExchanges(myId),
         listOpenBroadcasts(),
         isAdmin ? listConcludedExchanges() : Promise.resolve([]),
+        // Les dons s'ajoutent aux demandes : indisponibles, les échanges restent utilisables.
+        listGifts().catch((): HourGift[] => []),
       ])
-      setLists({ mine, broadcasts, history })
+      setLists({ mine, broadcasts, history, gifts })
     } catch {
       setError('exchanges.loadError')
     }
@@ -183,13 +200,14 @@ export default function ExchangesPage() {
 
   // ─────────────────────────────────────────── Onglets
 
-  function renderReceived(all: ExchangeRequest[]) {
+  function renderReceived(all: ExchangeRequest[], extra: ReactNode[] = []) {
     const list = all.filter(
       (r) => (r.mode === 'cible' && r.targetDoctorId === myId) || (r.takerId === myId && r.requesterId !== myId),
     )
-    if (list.length === 0) return <Empty>{t('exchanges.empty.received')}</Empty>
+    if (list.length === 0 && extra.length === 0) return <Empty>{t('exchanges.empty.received')}</Empty>
     return (
       <ul className="flex flex-col gap-2">
+        {extra}
         {list.map((r) => (
           <Card key={r.id} text={receivedText(r)} status={r.status}>
             {r.status === 'ouverte' && r.targetDoctorId === myId && (
@@ -218,11 +236,12 @@ export default function ExchangesPage() {
     )
   }
 
-  function renderSent(all: ExchangeRequest[]) {
+  function renderSent(all: ExchangeRequest[], extra: ReactNode[] = []) {
     const list = all.filter((r) => r.requesterId === myId)
-    if (list.length === 0) return <Empty>{t('exchanges.empty.sent')}</Empty>
+    if (list.length === 0 && extra.length === 0) return <Empty>{t('exchanges.empty.sent')}</Empty>
     return (
       <ul className="flex flex-col gap-2">
+        {extra}
         {list.map((r) => {
           const offers = r.status === 'ouverte' ? r.offers.filter((o) => o.status === 'proposee') : []
           return (
@@ -342,10 +361,11 @@ export default function ExchangesPage() {
     )
   }
 
-  function renderHistory(list: ExchangeRequest[]) {
-    if (list.length === 0) return <Empty>{t('exchanges.empty.history')}</Empty>
+  function renderHistory(list: ExchangeRequest[], extra: ReactNode[] = []) {
+    if (list.length === 0 && extra.length === 0) return <Empty>{t('exchanges.empty.history')}</Empty>
     return (
       <ul className="flex flex-col gap-2">
+        {extra}
         {list.map((r) => (
           <Card key={r.id} text={historyText(r)}>
             {confirmCancel === r.id ? (
@@ -383,11 +403,71 @@ export default function ExchangesPage() {
     )
   }
 
+  // ─────────────────────────────────────────── Dons d'heures
+
+  const giftPost = (g: HourGift) => describePost({ date: g.date as IsoDate, post: g.post as PostCode }, lang)
+  const giftHours = (g: HourGift) => fmtGiftHours(g.hours, lang)
+
+  function giftCard(g: HourGift, mode: 'received' | 'sent' | 'history') {
+    const text =
+      mode === 'received'
+        ? t('gifts.received', { from: name(g.giverId), hours: giftHours(g), post: giftPost(g) })
+        : mode === 'sent'
+          ? t('gifts.sent', { name: name(g.receiverId), hours: giftHours(g), post: giftPost(g) })
+          : t('gifts.history', { from: name(g.giverId), to: name(g.receiverId), hours: giftHours(g), post: giftPost(g) })
+    const active = g.status === 'en_attente' || g.status === 'acceptee'
+    return (
+      <Card key={`gift-${g.id}`} text={text} giftStatus={g.status}>
+        {mode === 'received' && g.status === 'en_attente' && (
+          <div className="flex gap-2">
+            <button type="button" disabled={busy} className={primaryPill} onClick={() => void run(() => respondHourGift(g.id, true))}>
+              {t('exchanges.accept')}
+            </button>
+            <button type="button" disabled={busy} className={secondaryPill} onClick={() => void run(() => respondHourGift(g.id, false))}>
+              {t('exchanges.refuse')}
+            </button>
+          </div>
+        )}
+        {mode === 'sent' && g.status === 'en_attente' && (
+          <div className="flex gap-2">
+            <button type="button" disabled={busy} className={secondaryPill} onClick={() => void run(() => cancelHourGift(g.id))}>
+              {t('gifts.withdraw')}
+            </button>
+          </div>
+        )}
+        {mode === 'history' && active &&
+          (confirmCancel === g.id ? (
+            <div role="alertdialog" aria-label={t('gifts.cancel.dialog')} className="flex flex-col gap-2">
+              <p className="text-[13px]">{t('gifts.cancel.explain')}</p>
+              <div className="flex gap-2">
+                <button type="button" disabled={busy} className={dangerPill} onClick={() => void run(() => cancelHourGift(g.id))}>
+                  {t('gifts.cancel.confirm')}
+                </button>
+                <button type="button" className={secondaryPill} onClick={() => setConfirmCancel(null)}>
+                  {t('common.keep')}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex gap-2">
+              <button type="button" disabled={busy} className={secondaryPill} onClick={() => setConfirmCancel(g.id)}>
+                {t('common.cancel')}
+              </button>
+            </div>
+          ))}
+      </Card>
+    )
+  }
+
   function renderTab(l: Lists) {
-    if (tab === 'recues') return renderReceived(l.mine)
-    if (tab === 'envoyees') return renderSent(l.mine)
+    if (tab === 'recues') {
+      return renderReceived(l.mine, l.gifts.filter((g) => g.receiverId === myId).map((g) => giftCard(g, 'received')))
+    }
+    if (tab === 'envoyees') {
+      return renderSent(l.mine, l.gifts.filter((g) => g.giverId === myId).map((g) => giftCard(g, 'sent')))
+    }
     if (tab === 'ouvertes') return renderBroadcasts(l.broadcasts)
-    return renderHistory(l.history)
+    return renderHistory(l.history, l.gifts.map((g) => giftCard(g, 'history')))
   }
 
   return (

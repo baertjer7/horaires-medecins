@@ -25,6 +25,8 @@ vi.mock('../../lib/api/leave', () => leaveApi)
 const alertsApi = vi.hoisted(() => ({ listDismissedSignatures: vi.fn(async () => new Set<string>()) }))
 vi.mock('../../lib/api/alerts', () => alertsApi)
 vi.mock('../../lib/api/settings', () => settingsApi)
+// Dons d'heures : aucun dans ces scénarios.
+vi.mock('../../lib/api/gifts', () => ({ listAcceptedGifts: vi.fn(async () => []), createHourGift: vi.fn() }))
 vi.mock('../../lib/api/doctors', () => doctorsApi)
 vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => auth.value }))
 const ratesApi = vi.hoisted(() => ({ listRates: vi.fn() }))

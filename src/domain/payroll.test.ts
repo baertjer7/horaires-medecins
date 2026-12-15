@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { HourGift } from './gifts'
 import { monthPayroll, rateAt } from './payroll'
 import { DEFAULT_SETTINGS } from './types'
 import type { Assignment, Doctor, DoctorRate, PostCode } from './types'
@@ -52,7 +53,7 @@ describe('monthPayroll', () => {
       rates: [rate('d1', '2027-01-01', 100)],
     })
     expect(p.rows).toEqual([
-      { doctorId: 'd1', name: 'Martin', shifts: 3, hours: 33, rates: [100], amount: 3300, missingRate: false },
+      { doctorId: 'd1', name: 'Martin', shifts: 3, hours: 33, given: 0, received: 0, rates: [100], amount: 3300, missingRate: false },
     ])
     expect(p.totals).toEqual({ shifts: 3, hours: 33, amount: 3300, missingRate: false })
   })
@@ -126,5 +127,69 @@ describe('monthPayroll', () => {
       rates: [rate('d1', '2027-01-01', 33.33)],
     })
     expect(p.rows[0].amount).toBe(399.96)
+  })
+})
+
+describe('monthPayroll : dons d\'heures', () => {
+  const gift = (date: string, post: PostCode, giverId: string, receiverId: string, hours: number, status: HourGift['status'] = 'acceptee'): HourGift => ({
+    id: `g${n++}`, assignmentId: 'a', date, post, giverId, receiverId, hours, status, createdAt: '', decidedAt: null,
+  })
+
+  it('donneur −h à son tarif, receveur +h à son propre tarif (celui du jour du shift)', () => {
+    const p = monthPayroll({
+      ...base,
+      assignments: [shift('2027-02-14', 'J1', 'd1'), shift('2027-02-16', 'J2', 'd2')],
+      rates: [rate('d1', '2027-01-01', 100), rate('d2', '2027-01-01', 50), rate('d2', '2027-02-15', 60)],
+      gifts: [gift('2027-02-16', 'J2', 'd2', 'd1', 2), gift('2027-02-14', 'J1', 'd1', 'd2', 1.5)],
+    })
+    const martin = p.rows.find((r) => r.doctorId === 'd1')!
+    const alvarez = p.rows.find((r) => r.doctorId === 'd2')!
+    // Martin : 12 h − 1,5 h donnée au tarif 100, + 2 h reçues (shift du 16) au tarif 100.
+    expect(martin).toMatchObject({ shifts: 1, hours: 12 - 1.5 + 2, given: 1.5, received: 2, amount: (12 - 1.5 + 2) * 100 })
+    // Alvarez : 12 h au tarif du 16 (60) − 2 h données à 60, + 1,5 h reçues le 14 au tarif 50 (tarif du jour du shift).
+    expect(alvarez).toMatchObject({ shifts: 1, hours: 12 - 2 + 1.5, given: 2, received: 1.5, amount: 12 * 60 - 2 * 60 + 1.5 * 50 })
+    expect(p.totals.hours).toBe(24)
+    expect(p.totals.shifts).toBe(2)
+    expect(p.giftHours).toBe(3.5)
+  })
+
+  it('un receveur sans shift ce mois-là a une ligne ; sans tarif, le montant est manquant', () => {
+    const p = monthPayroll({
+      ...base,
+      assignments: [shift('2027-02-14', 'J1', 'd1')],
+      rates: [rate('d1', '2027-01-01', 100), rate('d2', '2027-03-01', 80)],
+      gifts: [gift('2027-02-14', 'J1', 'd1', 'd2', 2)],
+    })
+    expect(p.rows.find((r) => r.doctorId === 'd1')).toMatchObject({ hours: 10, amount: 1000 })
+    expect(p.rows.find((r) => r.doctorId === 'd2')).toMatchObject({ shifts: 0, hours: 2, amount: null, missingRate: true })
+    expect(p.totals.amount).toBeNull()
+  })
+
+  it('ignore les dons non acceptés et ceux des autres mois ; détail trié par date', () => {
+    const p = monthPayroll({
+      ...base,
+      assignments: [shift('2027-02-14', 'J1', 'd1'), shift('2027-02-03', 'N1', 'd1')],
+      rates: [rate('d1', '2027-01-01', 100), rate('d2', '2027-01-01', 100)],
+      gifts: [
+        gift('2027-02-14', 'J1', 'd1', 'd2', 1, 'en_attente'),
+        gift('2027-02-14', 'J1', 'd1', 'd2', 1, 'refusee'),
+        gift('2027-02-14', 'J1', 'd1', 'd2', 1, 'annulee'),
+        gift('2027-01-31', 'N1', 'd1', 'd2', 1),
+        gift('2027-02-14', 'J1', 'd1', 'd2', 0.5),
+        gift('2027-02-03', 'N1', 'd1', 'd2', 3),
+      ],
+    })
+    expect(p.gifts).toEqual([
+      { date: '2027-02-03', post: 'N1', from: 'Martin', to: 'Alvarez', hours: 3 },
+      { date: '2027-02-14', post: 'J1', from: 'Martin', to: 'Alvarez', hours: 0.5 },
+    ])
+    expect(p.giftHours).toBe(3.5)
+    expect(p.rows.find((r) => r.doctorId === 'd1')!.hours).toBe(24 - 3.5)
+  })
+
+  it('sans don : comme avant', () => {
+    const p = monthPayroll({ ...base, assignments: [shift('2027-02-14', 'J1', 'd1')], rates: [rate('d1', '2027-01-01', 100)] })
+    expect(p.gifts).toEqual([])
+    expect(p.giftHours).toBe(0)
   })
 })

@@ -1,5 +1,5 @@
 import { postLabel, translate } from '../i18n'
-import { fmtRate } from './format'
+import { fmtGiftHours, fmtRate } from './format'
 import type { Lang, MessageKey, Params } from '../i18n'
 import type { Doctor, PostCode } from './types'
 
@@ -36,6 +36,7 @@ export const AUDIT_TABLES = [
   'school_holidays',
   'alert_dismissals',
   'doctor_rates',
+  'hour_gifts',
 ] as const
 
 const SETTING_KEYS = ['post_hours', 'coefficients', 'holiday_overrides', 'thresholds', 'stats_start'] as const
@@ -54,7 +55,7 @@ const DOCTOR_FIELDS = [
 ] as const
 const STATUSES = [
   'preparation', 'publie', 'cloture', 'ouverte', 'verrouillee', 'conclue', 'refusee', 'retiree', 'caduque',
-  'annulee', 'en_attente', 'valide', 'refuse', 'annule', 'proposee', 'retenue', 'ecartee',
+  'annulee', 'en_attente', 'valide', 'refuse', 'annule', 'proposee', 'retenue', 'ecartee', 'acceptee',
 ] as const
 const ROLES = ['utilisateur', 'admin1', 'admin2'] as const
 
@@ -211,6 +212,20 @@ export function describeAudit(e: AuditEntry, ctx: AuditContext, lang: Lang = 'fr
       const params = { who: name(row.doctor_id), amount: fmtRate(Number(row.rate), lang), date: shortDate(row.valid_from) }
       const key = e.action === 'INSERT' ? 'audit.rate.added' : e.action === 'DELETE' ? 'audit.rate.deleted' : 'audit.rate.modified'
       return t(key, params)
+    }
+    case 'hour_gifts': {
+      const params = {
+        hours: fmtGiftHours(Number(row.hours), lang),
+        from: name(row.giver_id),
+        to: name(row.receiver_id),
+        date: shortDate(row.date),
+        post: includes(['J1', 'J2', 'J3', 'N1', 'N2'] as const, row.post) ? postLabel(row.post as PostCode, lang) : String(row.post),
+      }
+      if (e.action === 'INSERT') return t('audit.gift.created', params)
+      if (before.status !== after.status) {
+        return t('audit.gift.status', { ...params, fromStatus: word(before.status, lang), toStatus: word(after.status, lang) })
+      }
+      return t('audit.gift.modified', params)
     }
     default:
       return t('audit.default', { table: tableLabel(e.tableName, lang), action: e.action })

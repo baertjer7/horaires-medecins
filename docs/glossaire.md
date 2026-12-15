@@ -37,6 +37,10 @@ Décisions de l'utilisateur :
 | Tarif par heure d'un médecin (admins) | Tarif horaire | Uurtarief |
 | Page 2 de l'export PDF (admins) | Heures prestées · Montant à verser | Gepresteerde uren · Te betalen bedrag |
 | Tarif absent pour un shift | tarif manquant | tarief ontbreekt |
+| Don d'heures entre collègues (choix de la bulle, v1.5) | Donner des heures | Uren schenken |
+| Bouton d'envoi · statuts d'un don | Envoyer le don · En attente · Acceptée · Refusée · Annulée | Schenking verzenden · In afwachting · Aanvaard · Geweigerd · Geannuleerd |
+| Mention sur la case du planning (donné / reçu) | −2 h · +2 h | −2 u · +2 u |
+| Export PDF page 2 : colonne et tableau des dons | Dont dons · Heures données entre collègues | Waarvan schenkingen · Tussen collega’s geschonken uren |
 
 Les autres termes reprennent la proposition initiale (Ruil, Overdracht, Open aanvraag, Aanbod, Verlof,
 Aanvraagronde, Logboek, Beheer…) sauf correction ultérieure.

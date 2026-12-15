@@ -41,7 +41,7 @@ Les comptes sont créés uniquement par les admins : personne ne doit pouvoir s'
 ## 3. Créer les tables (migrations et données de départ)
 
 1. Dans Supabase, ouvrez **SQL Editor** (icône `>_` à gauche) puis **New query**.
-2. Vous allez exécuter **douze fichiers, l'un après l'autre, dans cet ordre exact**. Ils se trouvent dans le dossier `supabase` du projet (sur GitHub : ouvrez le fichier, puis le bouton « Copy raw file »).
+2. Vous allez exécuter **treize fichiers, l'un après l'autre, dans cet ordre exact**. Ils se trouvent dans le dossier `supabase` du projet (sur GitHub : ouvrez le fichier, puis le bouton « Copy raw file »).
    Pour chacun : ouvrez le fichier, copiez tout son contenu, collez-le dans une nouvelle requête de l'éditeur SQL, cliquez sur **Run**. Attendez « Success. No rows returned » avant de passer au suivant.
 
    1. `supabase/migrations/0001_socle.sql`
@@ -56,6 +56,7 @@ Les comptes sont créés uniquement par les admins : personne ne doit pouvoir s'
    10. `supabase/migrations/0009_desiderata_retrait.sql`
    11. `supabase/migrations/0010_medecin_occasionnel.sql`
    12. `supabase/migrations/0011_tarifs.sql`
+   13. `supabase/migrations/0012_dons_heures.sql`
 
    Plus simple : le fichier unique `supabase/installation.sql` contient tout cela, dans le bon ordre (les vacances scolaires se placent entre 0006 et 0007).
 
@@ -68,6 +69,8 @@ Les comptes sont créés uniquement par les admins : personne ne doit pouvoir s'
    **Correctif v1.3** (médecins occasionnels) : exécutez seulement `supabase/migrations/0010_medecin_occasionnel.sql`, dans le **SQL Editor**, **avant** de publier la nouvelle version sur `main` (la nouvelle application lit la colonne `is_occasional`, qui doit déjà exister). Elle peut être rejouée sans dommage. Ne rejouez pas `installation.sql`. La fonction `admin-users` ne change pas : il n'y a rien à recoller.
 
    **Évolution v1.4** (export PDF et tarifs horaires) : exécutez seulement `supabase/migrations/0011_tarifs.sql`, dans le **SQL Editor**, **avant** de publier la nouvelle version sur `main` (la nouvelle application lit la table `doctor_rates`, qui doit déjà exister). Elle crée la table des tarifs horaires, réservée aux administrateurs (un médecin ordinaire ne peut pas la lire). Elle peut être rejouée sans dommage. Ne rejouez pas `installation.sql`. La fonction `admin-users` ne change pas : il n'y a rien à recoller.
+
+   **Évolution v1.5** (dons d'heures) : exécutez seulement `supabase/migrations/0012_dons_heures.sql`, dans le **SQL Editor**, **avant** de publier la nouvelle version sur `main` (la nouvelle application lit la table `hour_gifts`, qui doit déjà exister). Elle crée la table des dons d'heures entre collègues (lisible par le donneur, le receveur et les administrateurs) et les trois fonctions qui l'utilisent (elle met aussi à jour `delete_doctor`). Elle peut être rejouée sans dommage. Ne rejouez pas `installation.sql`. La fonction `admin-users` ne change pas : il n'y a rien à recoller.
 
    Ne les exécutez **qu'une fois chacun**. Si un message d'erreur rouge apparaît, arrêtez-vous et envoyez-le à la personne qui vous aide.
 
