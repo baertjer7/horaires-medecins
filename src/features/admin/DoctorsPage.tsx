@@ -524,11 +524,14 @@ function DoctorEditor({
           </select>
         </label>
       )}
-      <label className="flex items-center gap-3">
-        <input type="checkbox" checked={isOccasional} onChange={(e) => setIsOccasional(e.target.checked)} />
-        {t('doctors.occasional')}
-      </label>
-      {isOccasional && <p className="-mt-2 text-sm text-[var(--color-text-muted)]">{t('doctors.outOfStats')}</p>}
+      {/* Un médecin extérieur (sans login) est déjà hors statistiques : la case n'a pas de sens pour lui. */}
+      {!doctor.isExternal && (
+        <label className="flex items-center gap-3">
+          <input type="checkbox" checked={isOccasional} onChange={(e) => setIsOccasional(e.target.checked)} />
+          {t('doctors.occasional')}
+        </label>
+      )}
+      {!doctor.isExternal && isOccasional && <p className="-mt-2 text-sm text-[var(--color-text-muted)]">{t('doctors.outOfStats')}</p>}
       <ColorPicker value={color} onChange={setColor} />
       <label className="flex items-center gap-3">
         <input type="checkbox" checked={fixedDays} onChange={(e) => setFixedDays(e.target.checked)} />
