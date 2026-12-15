@@ -135,6 +135,17 @@ function screens(L) {
       },
     },
     {
+      name: 'planning › Modifier › Excès (nuits)',
+      hash: '#/planning',
+      has: ['button.planning-post[data-excess]'],
+      setup: async (page) => {
+        await page.getByRole('button', { name: L['planning.edit'], exact: true }).click()
+        await settle(page)
+        await page.getByRole('radio', { name: L['stats.col.nuits'], exact: true }).click()
+        await settle(page)
+      },
+    },
+    {
       name: 'planning › Modifier › bulle',
       hash: '#/planning',
       has: ['[role=dialog] button'],

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import type { CSSProperties } from 'react'
 import type { Alert } from '../../domain/alerts'
-import type { BalanceIndicator } from '../../domain/balance'
+import type { BalanceIndicator, ExcessLevel } from '../../domain/balance'
 import { belgianHolidays, datesOfMonth, weekday } from '../../domain/calendar'
 import { colorVar, todayIso } from '../../domain/doctors'
 import { DEFAULT_SETTINGS } from '../../domain/types'
@@ -28,10 +28,9 @@ export interface MonthGridProps {
   dense?: boolean
   holidayOverrides?: Settings['holidayOverrides']
   /** Mode « Excès » : les cases retenues prennent la teinte de leur palier, les autres sont estompées. */
-  excess?: { indicator: BalanceIndicator; cells: Map<string, 1 | 2 | 3> }
+  excess?: { indicator: BalanceIndicator; cells: Map<string, Exclude<ExcessLevel, 0>> }
 }
 
-const EXCESS_KIND: Record<BalanceIndicator, string> = { pctWeekend: 'weekend', pctNight: 'night', penibilite: 'penib' }
 
 /** Les 3 colonnes de la grille et leurs sous-cases. */
 const COLUMNS: { title: MessageKey; subtitle: MessageKey; posts: PostCode[] }[] = [
@@ -97,8 +96,8 @@ interface PostButtonProps {
   alert: boolean
   dense: boolean
   selected: boolean
-  /** Mode « Excès » actif : `kind` et `level` pour une case retenue, sinon la case est estompée. */
-  excess?: { kind: string; level: 1 | 2 | 3 | undefined }
+  /** Mode « Excès » actif : niveau signé (positif = trop, négatif = pas assez) d'une case retenue, sinon la case est estompée. */
+  excess?: { level: Exclude<ExcessLevel, 0> | undefined }
   onPostClick?(a: Assignment | EmptyPost, anchor: HTMLElement): void
 }
 
@@ -112,12 +111,12 @@ function PostButton({ date, post, assignment, doctor, highlighted, alert, dense,
     <button
       type="button"
       aria-label={`${t('grid.post', { post: postName(post, lang), name: name || t('grid.empty') })}${
-        excess?.level ? t('grid.excessLevel', { level: excess.level }) : ''
+        excess?.level ? t(excess.level > 0 ? 'grid.excessOver' : 'grid.excessUnder', { level: Math.abs(excess.level) }) : ''
       }`}
       data-highlighted={highlighted ? 'true' : 'false'}
       data-selected={selected ? 'true' : undefined}
-      data-excess={excess?.level ? excess.kind : undefined}
-      data-level={excess?.level}
+      data-excess={excess?.level ? (excess.level > 0 ? 'over' : 'under') : undefined}
+      data-level={excess?.level ? Math.abs(excess.level) : undefined}
       data-dimmed={excess && !excess.level ? 'true' : undefined}
       style={style}
       onClick={(e) => onPostClick?.(assignment ?? { date, post }, e.currentTarget)}
@@ -252,7 +251,7 @@ export default function MonthGrid({
                         dense={dense}
                         selected={selected?.date === date && selected.post === post}
                         excess={
-                          excess && { kind: EXCESS_KIND[excess.indicator], level: excess.cells.get(`${date}|${post}`) }
+                          excess && { level: excess.cells.get(`${date}|${post}`) }
                         }
                         onPostClick={onPostClick}
                       />

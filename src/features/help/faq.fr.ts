@@ -327,7 +327,9 @@ Les seuils de couleur (« Seuils de couleur » dans « Réglages ») fixent l'é
     id: 'admin-exces',
     audience: 'admin',
     q: 'À quoi sert l’interrupteur « Excès » ?',
-    a: `Au-dessus de la grille, en mode « Modifier », « Excès » colore les cases en dégradé. Seules les cases concernées sont colorées : celles des médecins dont l'écart à la cible atteint au moins le seuil orange (« Seuils de couleur » dans « Réglages »). Choisissez un indicateur : « Aucun », « Week-ends », « Nuits » ou « Pénibilité ». Plus la teinte est foncée, plus l'excès est fort ; une légende s'affiche sous l'interrupteur.
+    a: `Au-dessus de la grille, en mode « Modifier », « Excès » colore les cases en dégradé. Choisissez un indicateur : « Aucun », « Week-ends », « Nuits » ou « Pénibilité ». Les couleurs sont les mêmes pour les trois : du mauve / bordeaux quand un médecin en a trop (plus c'est foncé, plus il en a trop), du bleu quand il lui en manque (plus c'est foncé, plus il en manque). Un médecin dans la cible n'a aucune couleur. Pour les week-ends et les nuits, le niveau suit l'écart en shifts, le même que dans « Vers où on va » : 2 d'écart = pâle, 3 ou 4 = moyen, 5 ou plus = foncé ; pour la pénibilité, il suit les seuils de pénibilité (« Seuils de couleur » dans « Réglages »).
+
+Sont colorées les cases qu'on pourrait échanger : en mauve, les shifts du mois concernés par l'indicateur (week-end, nuit, shift lourd) d'un médecin qui en a trop ; en bleu, les autres shifts du mois (semaine, jour, shift léger) d'un médecin à qui il en manque. Les médecins occasionnels et extérieurs ne sont jamais colorés. Quand un indicateur est choisi, dans « Vers où on va », les trois médecins les plus en trop passent en tête, et un petit rond de la couleur du médecin s'affiche à côté de son nom. Une légende s'affiche sous l'interrupteur.
 
 Il reste grisé (« Disponible quand le mois est complet ») tant que toutes les cases du mois ne sont pas remplies, et il est absent pour un mois antérieur à la date de début des statistiques. Quand il est actif, la mise en avant des médecins est suspendue.`,
   },

@@ -5,6 +5,7 @@ import { fmtPct, fmtScore } from '../../domain/format'
 import type { Assignment, Doctor, IsoDate, Settings } from '../../domain/types'
 import { monthNames, useLang, useT } from '../../i18n'
 import type { Lang, MessageKey } from '../../i18n'
+import type { ExcessChoice } from './ExcessSwitch'
 
 export interface BalancePanelProps {
   year: number
@@ -13,6 +14,8 @@ export interface BalancePanelProps {
   assignments: Assignment[]
   doctors: Doctor[]
   settings: Settings
+  /** Indicateur d'excès choisi dans la grille : les médecins les plus en trop passent en tête, avec un rond coloré. */
+  excessIndicator?: ExcessChoice
 }
 
 const LABEL: Record<BalanceIndicator, MessageKey> = {
@@ -91,7 +94,28 @@ function MonthLine({ row }: { row: DoctorBalance }) {
   )
 }
 
-function DoctorCard({ row, name, thresholds }: { row: DoctorBalance; name: string; thresholds: Settings['thresholds'] }) {
+/** Rond de la couleur de l'excès (même palette que la grille) ; le sens est aussi dit en texte caché. */
+function ExcessDot({ level }: { level: number }) {
+  const t = useT()
+  const kind = level > 0 ? 'over' : 'under'
+  const n = Math.abs(level)
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        data-excess-dot={kind}
+        data-level={n}
+        className="mr-1.5 inline-block size-2.5 rounded-full align-baseline"
+        style={{ background: `var(--excess-${kind}-${n})` }}
+      />
+      <span className="sr-only">{t(level > 0 ? 'excess.dot.over' : 'excess.dot.under')}</span>
+    </>
+  )
+}
+
+function DoctorCard({
+  row, name, thresholds, excessIndicator,
+}: { row: DoctorBalance; name: string; thresholds: Settings['thresholds']; excessIndicator: ExcessChoice }) {
   const t = useT()
   const verdict = useVerdict()
   const noHistory =
@@ -100,7 +124,12 @@ function DoctorCard({ row, name, thresholds }: { row: DoctorBalance; name: strin
     row.indicators.penibilite.gap === null
   return (
     <li className="rounded-[var(--radius-md)] bg-[var(--color-surface)] px-4 py-3">
-      <h4 className="mb-1 text-[15px] font-semibold">{name}</h4>
+      <div className="mb-1 flex items-center">
+        {excessIndicator !== 'none' && row.indicators[excessIndicator].level !== 0 && (
+          <ExcessDot level={row.indicators[excessIndicator].level} />
+        )}
+        <h4 className="text-[15px] font-semibold">{name}</h4>
+      </div>
       {noHistory ? (
         <p className="py-1.5 text-[14px] text-[var(--color-text-muted)]">{t('balance.noHistory')}</p>
       ) : (
@@ -132,8 +161,24 @@ function DoctorCard({ row, name, thresholds }: { row: DoctorBalance; name: strin
   )
 }
 
+/** Écart qui classe les médecins « en trop » : en shifts (nuits, week-ends) ou en pénibilité. */
+const overGap = (r: DoctorBalance, k: BalanceIndicator): number =>
+  (k === 'penibilite' ? r.indicators[k].gap : r.indicators[k].shiftGap) ?? 0
+
+/** Avec un indicateur d'excès : les 3 médecins les plus en trop d'abord (du plus au moins), puis les autres, ordre inchangé. */
+function mostOverFirst(list: DoctorBalance[], indicator: ExcessChoice): DoctorBalance[] {
+  if (indicator === 'none') return list
+  const top = list
+    .filter((r) => r.indicators[indicator].level > 0)
+    .sort((a, b) => overGap(b, indicator) - overGap(a, indicator))
+    .slice(0, 3)
+  return [...top, ...list.filter((r) => !top.includes(r))]
+}
+
 /** Tableau « Vers où on va » : où chaque médecin se situe par rapport aux cibles, avant et avec ce mois. */
-export default function BalancePanel({ year, month, assignments, doctors, settings }: BalancePanelProps) {
+export default function BalancePanel({
+  year, month, assignments, doctors, settings, excessIndicator = 'none',
+}: BalancePanelProps) {
   const t = useT()
   const { lang } = useLang()
   const { targets, rows } = useMemo(
@@ -150,10 +195,10 @@ export default function BalancePanel({ year, month, assignments, doctors, settin
     )
   }
 
-  const outside = rows.filter((r) => !isInTarget(r, settings.thresholds))
+  const outside = mostOverFirst(rows.filter((r) => !isInTarget(r, settings.thresholds)), excessIndicator)
   const inside = rows.filter((r) => isInTarget(r, settings.thresholds))
   const cards = (list: DoctorBalance[]) =>
-    list.map((r) => <DoctorCard key={r.doctorId} row={r} name={names.get(r.doctorId) ?? '?'} thresholds={settings.thresholds} />)
+    list.map((r) => <DoctorCard key={r.doctorId} row={r} name={names.get(r.doctorId) ?? '?'} thresholds={settings.thresholds} excessIndicator={excessIndicator} />)
 
   return (
     <section className="flex flex-col gap-3 px-4 py-4 lg:px-0">

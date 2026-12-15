@@ -41,14 +41,21 @@ describe('ExcessSwitch', () => {
 
   it('la légende suit la position choisie ; aucune légende avec « Aucun »', () => {
     renderSwitch({ complete: true, value: 'pctWeekend' })
-    expect(screen.getByText('Rouge foncé = beaucoup de week-ends en trop')).toBeInTheDocument()
+    expect(screen.getByText('Mauve foncé = beaucoup de week-ends en trop · Bleu foncé = il en manque beaucoup')).toBeInTheDocument()
+  })
+
+  it('légende de la pénibilité', () => {
+    renderSwitch({ complete: true, value: 'penibilite' })
+    expect(
+      screen.getByText('Mauve foncé = beaucoup trop de shifts lourds · Bleu foncé = il en manque beaucoup'),
+    ).toBeInTheDocument()
   })
 
   it('en NL', () => {
     renderSwitch({ complete: true, value: 'pctNight' }, 'nl')
     expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Geen', 'Weekends', 'Nachten', 'Zwaarte'])
     expect(screen.getByText('Teveel')).toBeInTheDocument()
-    expect(screen.getByText('Donkerpaars = veel te veel nachten')).toBeInTheDocument()
+    expect(screen.getByText('Donkerpaars = veel te veel nachten · Donkerblauw = er ontbreken er veel')).toBeInTheDocument()
   })
 
   it('tabindex itinérant : seul le choix courant est dans l’ordre de tabulation', () => {

@@ -7,6 +7,9 @@ import type { Assignment, Doctor, IsoDate, PostCode, Settings, Thresholds } from
 export type BalanceIndicator = 'pctNight' | 'pctWeekend' | 'penibilite'
 export const BALANCE_INDICATORS: BalanceIndicator[] = ['pctWeekend', 'pctNight', 'penibilite']
 
+/** Excès signé : 1 à 3 = trop (de peu à beaucoup), −1 à −3 = pas assez, 0 = juste. */
+export type ExcessLevel = -3 | -2 | -1 | 0 | 1 | 2 | 3
+
 export interface Targets { pctNight: number; pctWeekend: number; pctHoliday: number; penibilite: number }
 
 /**
@@ -22,7 +25,8 @@ export interface IndicatorBalance {
   /** Écart en shifts (nuits / week-ends) : faits − arrondi(cible × shifts faits). `null` : pénibilité ou pas de données. */
   shiftGap: number | null
   status: BalanceStatus
-  level: 0 | 1 | 2 | 3
+  /** Niveau d'excès signé : positif = trop, négatif = pas assez, 0 = juste (ou pas de données). */
+  level: ExcessLevel
 }
 export interface DoctorBalance {
   doctorId: string
@@ -81,18 +85,23 @@ export function structuralTargets(period: Period, settings: Settings): Targets {
   }
 }
 
-function thresholdsFor(indicator: BalanceIndicator, t: Thresholds): [number, number] {
-  return indicator === 'penibilite' ? [t.pen_orange, t.pen_rouge] : [t.pct_orange, t.pct_rouge]
+function signed(level: 0 | 1 | 2 | 3, negative: boolean): ExcessLevel {
+  return (negative && level !== 0 ? -level : level) as ExcessLevel
 }
 
-/** Niveau d'excès : ne regarde que les écarts au-dessus de la cible. */
-export function excessLevel(gap: number | null, indicator: BalanceIndicator, t: Thresholds): 0 | 1 | 2 | 3 {
+/** Nuits / week-ends : d'après l'écart en shifts ; |écart| ≤ 1 : juste, 2 : 1, 3–4 : 2, ≥ 5 : 3. */
+export function shiftExcessLevel(shiftGap: number | null): ExcessLevel {
+  if (shiftGap === null) return 0
+  const a = Math.abs(shiftGap)
+  return signed(a >= 5 ? 3 : a >= 3 ? 2 : a >= 2 ? 1 : 0, shiftGap < 0)
+}
+
+/** Pénibilité : d'après l'écart « avec ce mois » − cible ; pen_orange : 1, pen_rouge : 2, 2 × pen_rouge : 3. */
+export function penibiliteExcessLevel(gap: number | null, t: Thresholds): ExcessLevel {
   if (gap === null) return 0
-  const [orange, rouge] = thresholdsFor(indicator, t)
-  if (gap >= 2 * rouge) return 3
-  if (gap >= rouge) return 2
-  if (gap >= orange) return 1
-  return 0
+  const a = Math.abs(gap)
+  const { pen_orange: orange, pen_rouge: rouge } = t
+  return signed(a >= 2 * rouge ? 3 : a >= rouge ? 2 : a >= orange ? 1 : 0, gap < 0)
 }
 
 function indicatorBalance(
@@ -106,14 +115,14 @@ function indicatorBalance(
   const gap = after !== null && target !== null ? after - target : null
   let status: BalanceStatus = 'unknown'
   if (before !== null && after !== null && target !== null) {
-    const [orange] = thresholdsFor(indicator, t)
+    const orange = indicator === 'penibilite' ? t.pen_orange : t.pct_orange
     const distAfter = Math.abs(after - target)
     const distBefore = Math.abs(before - target)
     if (distAfter < orange) status = 'ok'
     else if (Math.abs(distAfter - distBefore) < 1e-9) status = 'same'
     else status = distAfter < distBefore ? 'closer' : 'further'
   }
-  return { before, after, target, gap, shiftGap, status, level: excessLevel(gap, indicator, t) }
+  return { before, after, target, gap, shiftGap, status, level: indicator === 'penibilite' ? penibiliteExcessLevel(gap, t) : shiftExcessLevel(shiftGap) }
 }
 
 export type PenibiliteWord = 'ok' | 'aLittleTooHeavy' | 'muchTooHeavy' | 'tooLight' | 'unknown'
@@ -162,7 +171,7 @@ export function doctorBalances(input: {
     const indicators = {} as Record<BalanceIndicator, IndicatorBalance>
     let score = 0
     for (const k of BALANCE_INDICATORS) {
-      const orange = thresholdsFor(k, settings.thresholds)[0]
+      const orange = k === 'penibilite' ? settings.thresholds.pen_orange : settings.thresholds.pct_orange
       const m = after.get(d.id)
       const shiftGap =
         k === 'pctNight' ? gapInShifts(m?.nightPosts, m?.posts, targets?.pctNight)
@@ -189,8 +198,10 @@ export function isMonthComplete(assignments: Assignment[], year: number, month: 
 }
 
 /**
- * Cases du mois à colorer pour un indicateur : celles que tient un médecin en excès (niveau ≥ 1) et qui relèvent de
- * l'indicateur (week-end, nuit, ou coefficient au-dessus de la cible de pénibilité). Valeur = niveau du titulaire.
+ * Cases du mois à colorer pour un indicateur, au niveau signé du titulaire (jamais 0) :
+ * - médecin en trop : ses cases concernées par l'indicateur (week-end, nuit, coefficient > cible), niveau positif ;
+ * - médecin à qui il en manque : ses cases non concernées (semaine, jour, coefficient ≤ cible), niveau négatif.
+ * Ce sont les cases qu'on pourrait échanger. Les médecins hors statistiques (occasionnels, externes) n'ont pas de niveau.
  */
 export function excessCells(input: {
   assignments: Assignment[]
@@ -200,9 +211,9 @@ export function excessCells(input: {
   year: number
   month: number
   indicator: BalanceIndicator
-}): Map<string, 1 | 2 | 3> {
+}): Map<string, Exclude<ExcessLevel, 0>> {
   const { assignments, balances, targets, settings, year, month, indicator } = input
-  const levels = new Map<string, 1 | 2 | 3>()
+  const levels = new Map<string, Exclude<ExcessLevel, 0>>()
   for (const b of balances) {
     const level = b.indicators[indicator].level
     if (level !== 0) levels.set(b.doctorId, level)
@@ -210,7 +221,7 @@ export function excessCells(input: {
   const first = `${year}-${pad(month)}-01`
   const last = monthEnd(year, month)
   const holidays = belgianHolidays(year, settings.holidayOverrides)
-  const out = new Map<string, 1 | 2 | 3>()
+  const out = new Map<string, Exclude<ExcessLevel, 0>>()
   for (const a of assignments) {
     if (a.doctorId === null || a.date < first || a.date > last) continue
     const level = levels.get(a.doctorId)
@@ -221,7 +232,7 @@ export function excessCells(input: {
         : indicator === 'pctNight'
           ? partOf(a.post) === 'nuit'
           : coefficientFor(a.date, a.post, holidays, settings.coefficients) > targets.penibilite
-    if (concerned) out.set(`${a.date}|${a.post}`, level)
+    if (concerned === level > 0) out.set(`${a.date}|${a.post}`, level)
   }
   return out
 }

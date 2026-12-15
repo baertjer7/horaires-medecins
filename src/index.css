@@ -54,54 +54,39 @@ body {
   font-weight: 600;
 }
 
-/* Mode « Excès » : teinte du palier pour les cases retenues, les autres sont estompées mais lisibles. */
+/* Mode « Excès » : trop (over) ou pas assez (under), teinte du palier pour les cases retenues, les autres sont estompées mais lisibles. */
 .planning-post[data-dimmed='true'] {
   background: transparent;
   color: var(--excess-dimmed-ink);
 }
-.planning-post[data-excess='weekend'][data-level='1'] {
-  background: var(--excess-weekend-1);
-  color: var(--excess-weekend-1-ink);
+.planning-post[data-excess='over'][data-level='1'] {
+  background: var(--excess-over-1);
+  color: var(--excess-over-1-ink);
   font-weight: 600;
 }
-.planning-post[data-excess='weekend'][data-level='2'] {
-  background: var(--excess-weekend-2);
-  color: var(--excess-weekend-2-ink);
+.planning-post[data-excess='over'][data-level='2'] {
+  background: var(--excess-over-2);
+  color: var(--excess-over-2-ink);
   font-weight: 600;
 }
-.planning-post[data-excess='weekend'][data-level='3'] {
-  background: var(--excess-weekend-3);
-  color: var(--excess-weekend-3-ink);
+.planning-post[data-excess='over'][data-level='3'] {
+  background: var(--excess-over-3);
+  color: var(--excess-over-3-ink);
   font-weight: 600;
 }
-.planning-post[data-excess='night'][data-level='1'] {
-  background: var(--excess-night-1);
-  color: var(--excess-night-1-ink);
+.planning-post[data-excess='under'][data-level='1'] {
+  background: var(--excess-under-1);
+  color: var(--excess-under-1-ink);
   font-weight: 600;
 }
-.planning-post[data-excess='night'][data-level='2'] {
-  background: var(--excess-night-2);
-  color: var(--excess-night-2-ink);
+.planning-post[data-excess='under'][data-level='2'] {
+  background: var(--excess-under-2);
+  color: var(--excess-under-2-ink);
   font-weight: 600;
 }
-.planning-post[data-excess='night'][data-level='3'] {
-  background: var(--excess-night-3);
-  color: var(--excess-night-3-ink);
-  font-weight: 600;
-}
-.planning-post[data-excess='penib'][data-level='1'] {
-  background: var(--excess-penib-1);
-  color: var(--excess-penib-1-ink);
-  font-weight: 600;
-}
-.planning-post[data-excess='penib'][data-level='2'] {
-  background: var(--excess-penib-2);
-  color: var(--excess-penib-2-ink);
-  font-weight: 600;
-}
-.planning-post[data-excess='penib'][data-level='3'] {
-  background: var(--excess-penib-3);
-  color: var(--excess-penib-3-ink);
+.planning-post[data-excess='under'][data-level='3'] {
+  background: var(--excess-under-3);
+  color: var(--excess-under-3-ink);
   font-weight: 600;
 }
 

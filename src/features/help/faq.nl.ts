@@ -322,7 +322,9 @@ De kleurdrempels ("Kleurdrempels" in "Instellingen") bepalen vanaf welk verschil
     id: 'admin-exces',
     audience: 'admin',
     q: 'Waarvoor dient de schakelaar "Teveel"?',
-    a: `Boven het rooster, in de modus "Bewerken", kleurt "Teveel" de vakjes in een verloop. Alleen de betrokken vakjes worden gekleurd: die van artsen wier verschil met het doel minstens de oranje drempel bereikt ("Kleurdrempels" in "Instellingen"). Kies een indicator: "Geen", "Weekends", "Nachten" of "Zwaarte". Hoe donkerder de tint, hoe groter het teveel; onder de schakelaar staat een legende.
+    a: `Boven het rooster, in de modus "Bewerken", kleurt "Teveel" de vakjes in een verloop. Kies een indicator: "Geen", "Weekends", "Nachten" of "Zwaarte". De kleuren zijn voor alle drie dezelfde: paars / bordeaux als een arts er te veel heeft (hoe donkerder, hoe meer te veel), blauw als hij er te weinig heeft (hoe donkerder, hoe meer er ontbreken). Een arts binnen het doel krijgt geen kleur. Voor weekends en nachten volgt het niveau het verschil in shifts, hetzelfde als in "Waar gaan we naartoe": 2 verschil = bleek, 3 of 4 = middel, 5 of meer = donker; voor de zwaarte volgt het de drempels voor zwaarte ("Kleurdrempels" in "Instellingen").
+
+Gekleurd zijn de vakjes die je zou kunnen ruilen: in paars de shifts van de maand die onder de indicator vallen (weekend, nacht, zware shift) van een arts die er te veel heeft; in blauw de andere shifts van de maand (weekdag, dag, lichte shift) van een arts die er te weinig heeft. Occasionele en externe artsen worden nooit gekleurd. Zodra een indicator gekozen is, komen in "Waar gaan we naartoe" de drie artsen met het meeste teveel bovenaan, met een rondje in hun kleur naast de naam. Onder de schakelaar staat een legende.
 
 Hij blijft grijs ("Beschikbaar zodra de maand volledig is") zolang niet alle vakjes van de maand ingevuld zijn, en hij ontbreekt voor een maand vóór de startdatum van de statistieken. Zolang hij actief is, wordt het markeren van artsen onderbroken.`,
   },

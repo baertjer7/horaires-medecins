@@ -386,7 +386,7 @@ export default function FillMode({
         />
 
         {yearAssignments && (
-          <BalancePanel year={year} month={month} assignments={yearAssignments} doctors={doctors} settings={settings} />
+          <BalancePanel year={year} month={month} assignments={yearAssignments} doctors={doctors} settings={settings} excessIndicator={excessActive} />
         )}
       </div>
 

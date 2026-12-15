@@ -225,6 +225,81 @@ describe('BalancePanel', () => {
     })
   })
 
+  describe('indicateur d’excès actif', () => {
+    const lvl = (shiftGap: number, level: balance.ExcessLevel) => ind({ shiftGap, level })
+    const names = () => screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)
+    const rows = (): DoctorBalance[] => [
+      // ordre « actuel » : d0, d1, d2, d3, d4 (scores décroissants)
+      { ...make('d0', lvl(2, 1), lvl(0, 0), pen({ gap: 0, level: 0 })), score: 5 },
+      { ...make('d1', lvl(-3, -2), lvl(0, 0), pen({ gap: 0, level: 0 })), score: 4 },
+      { ...make('d2', lvl(6, 3), lvl(0, 0), pen({ gap: 0, level: 0 })), score: 3 },
+      { ...make('d3', lvl(3, 2), lvl(0, 0), pen({ gap: 0, level: 0 })), score: 2 },
+      { ...make('d4', lvl(5, 3), lvl(0, 0), pen({ gap: 0, level: 0 })), score: 1 },
+    ]
+
+    it('« Aucun » ou pas d’indicateur : ordre inchangé, aucun rond', () => {
+      forced.rows = rows()
+      renderPanel({ excessIndicator: 'none' })
+      expect(names()).toEqual(['Martin', 'Bernard', 'Leroy', 'Petit', 'Dupont'])
+      expect(document.querySelector('[data-excess-dot]')).toBeNull()
+    })
+
+    it('Nuits : les 3 plus en trop (écart en shifts) passent en tête, puis le reste dans l’ordre actuel', () => {
+      forced.rows = rows()
+      renderPanel({ excessIndicator: 'pctNight' })
+      expect(names()).toEqual(['Leroy', 'Dupont', 'Petit', 'Martin', 'Bernard'])
+    })
+
+    it('seuls ceux en trop (niveau ≥ 1) montent : pas de médecin « pas assez » en tête', () => {
+      forced.rows = rows().slice(0, 2)
+      renderPanel({ excessIndicator: 'pctNight' })
+      expect(names()).toEqual(['Martin', 'Bernard'])
+    })
+
+    it('Pénibilité : classés sur l’écart de pénibilité', () => {
+      forced.rows = [
+        make('d0', ind(), ind(), pen({ gap: 0.06, level: 1 })),
+        make('d1', ind(), ind(), pen({ gap: 0.3, level: 3 })),
+        make('d2', ind(), ind(), pen({ gap: -0.3, level: -3 })),
+      ] satisfies DoctorBalance[]
+      renderPanel({ excessIndicator: 'penibilite' })
+      expect(names()).toEqual(['Bernard', 'Martin', 'Leroy'])
+    })
+
+    it('un rond coloré avec un texte caché « trop » / « pas assez » à côté du nom', () => {
+      forced.rows = rows()
+      renderPanel({ excessIndicator: 'pctNight' })
+      const over = card('Leroy').querySelector('[data-excess-dot]')!
+      expect(over).toHaveAttribute('data-excess-dot', 'over')
+      expect(over).toHaveAttribute('data-level', '3')
+      expect(over).toHaveAttribute('aria-hidden', 'true')
+      expect(within(card('Leroy')).getByText('trop')).toHaveClass('sr-only')
+      const under = card('Bernard').querySelector('[data-excess-dot]')!
+      expect(under).toHaveAttribute('data-excess-dot', 'under')
+      expect(under).toHaveAttribute('data-level', '2')
+      expect(within(card('Bernard')).getByText('pas assez')).toHaveClass('sr-only')
+    })
+
+    it('pas de rond pour un médecin juste ; les médecins dans la cible restent repliés', () => {
+      forced.rows = [
+        { ...make('d0', lvl(2, 1), lvl(0, 0), pen({ gap: 0, level: 0 })), score: 2 },
+        { ...make('d1', lvl(0, 0), lvl(0, 0), pen({ gap: 0, level: 0 })), score: 0 },
+      ] satisfies DoctorBalance[]
+      renderPanel({ excessIndicator: 'pctNight' })
+      const details = screen.getByText('✓ 1 médecin est dans la cible').closest('details')!
+      expect(within(details).getByRole('heading', { name: 'Bernard' })).toBeInTheDocument()
+      expect(details.querySelector('[data-excess-dot]')).toBeNull()
+      expect(card('Martin').querySelector('[data-excess-dot]')).not.toBeNull()
+    })
+
+    it('en NL', () => {
+      forced.rows = rows()
+      renderPanel({ excessIndicator: 'pctNight' }, 'nl')
+      expect(within(card('Leroy')).getByText('te veel')).toBeInTheDocument()
+      expect(within(card('Bernard')).getByText('te weinig')).toBeInTheDocument()
+    })
+  })
+
   it('reste cohérent avec le domaine (même nombre de médecins que rows)', () => {
     renderPanel()
     const { rows } = balance.doctorBalances({

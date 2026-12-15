@@ -40,7 +40,7 @@ describe('rouge d’erreur en mode sombre', () => {
 })
 
 describe('paliers d’excès', () => {
-  const kinds = ['weekend', 'night', 'penib']
+  const kinds = ['over', 'under']
   const modes = { clair: lightCss, sombre: darkCss }
   for (const [mode, block] of Object.entries(modes)) {
     for (const kind of kinds) {
