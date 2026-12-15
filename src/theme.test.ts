@@ -56,6 +56,11 @@ describe('paliers d’excès', () => {
 })
 
 describe('cases estompées du mode Excès', () => {
+  it.each(['over', 'under'].flatMap((k) => [1, 2, 3].map((n) => `--excess-${k}-${n}`)))('%s : même couleur en clair et en sombre', (name) => {
+    expect(varIn(darkCss, name)).toBe(varIn(lightCss, name))
+    expect(varIn(darkCss, `${name}-ink`)).toBe(varIn(lightCss, `${name}-ink`))
+  })
+
   it.each([['clair', lightCss], ['sombre', darkCss]])('--excess-dimmed-ink (%s) : contraste >= 3:1 sur fond et surface', (_mode, block) => {
     const ink = varIn(block, '--excess-dimmed-ink')
     expect(contrast(ink, varIn(block, '--color-surface'))).toBeGreaterThanOrEqual(3)

@@ -108,14 +108,14 @@
     --color-accent: #7ea6e0;
     --color-success: #30d158;
     --color-danger: #ff6961;
-    /* En sombre, le palier le plus marqué est le plus clair. */
     --excess-dimmed-ink: #7c7c82;
-    --excess-over-1: #5a2a48; --excess-over-1-ink: #ffffff;
-    --excess-over-2: #c06aa0; --excess-over-2-ink: #1d1d1f;
-    --excess-over-3: #f0b4d6; --excess-over-3-ink: #1d1d1f;
-    --excess-under-1: #234a7a; --excess-under-1-ink: #ffffff;
-    --excess-under-2: #5b9be0; --excess-under-2-ink: #1d1d1f;
-    --excess-under-3: #b3d3fa; --excess-under-3-ink: #1d1d1f;
+    /* Excès : même dégradé qu'en clair (choix de l'utilisateur : foncé = beaucoup, partout). */
+    --excess-over-1: #efc8e0; --excess-over-1-ink: #1d1d1f;
+    --excess-over-2: #a8508a; --excess-over-2-ink: #ffffff;
+    --excess-over-3: #5c1238; --excess-over-3-ink: #ffffff;
+    --excess-under-1: #c9ddf6; --excess-under-1-ink: #1d1d1f;
+    --excess-under-2: #3470bd; --excess-under-2-ink: #ffffff;
+    --excess-under-3: #12356b; --excess-under-3-ink: #ffffff;
     --color-separator: rgba(255, 255, 255, 0.12);
     --shadow-soft: 0 1px 3px rgba(0, 0, 0, 0.5);
     --color-cell: rgba(120, 120, 128, 0.2);
