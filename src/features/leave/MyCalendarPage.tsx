@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
+import LateBadge from '../../components/LateBadge'
 import { datesOfMonth, weekday } from '../../domain/calendar'
 import { todayIso } from '../../domain/doctors'
 import type { Desideratum, IsoDate, LeaveRequest, Part } from '../../domain/types'
@@ -110,16 +111,6 @@ function DayCell({ date, status, parts, selected, onTap }: DayCellProps) {
         {Number(date.slice(8))}
       </span>
     </button>
-  )
-}
-
-/** Pastille ambre « Dernière minute » : un signal, jamais une priorité. */
-function LateBadge() {
-  const t = useT()
-  return (
-    <span className="ml-2 rounded-full bg-[color-mix(in_srgb,var(--color-late)_28%,transparent)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-late-ink)]">
-      {t('leave.lastMinute')}
-    </span>
   )
 }
 
@@ -451,7 +442,11 @@ export default function MyCalendarPage() {
                 <span className="flex min-w-0 flex-col">
                   <span className="text-[15px]">
                     {capitalize(rangeLabel(l.startDate, l.endDate, lang))}
-                    {l.lastMinute && <LateBadge />}
+                    {l.lastMinute && (
+                      <span className="ml-2">
+                        <LateBadge>{t('leave.lastMinute')}</LateBadge>
+                      </span>
+                    )}
                   </span>
                   {l.adminComment && <span className="text-[13px] text-[var(--color-text-muted)]">{l.adminComment}</span>}
                 </span>

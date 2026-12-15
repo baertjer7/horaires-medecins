@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import LateBadge from '../../components/LateBadge'
 import type { Candidate } from '../../domain/suggest'
 import type { Doctor, IsoDate, PostCode } from '../../domain/types'
 import { LOCALES, useLang, useT } from '../../i18n'
@@ -201,9 +202,7 @@ export default function ShiftPopover({
         {e.lateTag && (
           <>
             {' · '}
-            <span className="rounded-full bg-[color-mix(in_srgb,var(--color-late)_28%,transparent)] px-1.5 text-[12px] font-medium text-[var(--color-late-ink)]">
-              {e.lateTag}
-            </span>
+            <LateBadge>{e.lateTag}</LateBadge>
           </>
         )}
         {e.id === currentDoctorId && <span aria-hidden="true"> ✓</span>}

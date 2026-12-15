@@ -36,6 +36,22 @@ $$;
 create trigger desiderata_last_minute before insert on public.desiderata
   for each row execute function public.desideratum_set_last_minute();
 
+-- Le drapeau ne se modifie pas après coup (un médecin ne peut pas se l'attribuer par UPDATE).
+create function public.keep_last_minute() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then
+    new.last_minute := old.last_minute;
+  end if;
+  return new;
+end
+$$;
+
+create trigger leave_requests_keep_last_minute before update on public.leave_requests
+  for each row execute function public.keep_last_minute();
+create trigger desiderata_keep_last_minute before update on public.desiderata
+  for each row execute function public.keep_last_minute();
+
 -- ─────────────────────────────────────────────────────────────── Congés : insertion
 
 drop policy leave_requests_own_insert on public.leave_requests;
@@ -94,6 +110,6 @@ create policy desiderata_own_delete on public.desiderata for delete to authentic
     doctor_id = (select public.current_doctor_id())
     and (
       public.desiderata_campaign_open(campaign_id, date)
-      or (last_minute and date >= public.today_local())
+      or (campaign_id is null and last_minute and date >= public.today_local())
     )
   );

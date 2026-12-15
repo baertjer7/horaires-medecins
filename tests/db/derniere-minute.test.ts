@@ -183,3 +183,61 @@ test('pas de suppression d’un desiderata de dernière minute dont la date est 
   const r = await asUser(A.userId, (c) => c.query('delete from desiderata where id = $1', [id]))
   expect(r.rowCount).toBe(0)
 })
+
+// ─────────────────────────────────────────────────────────────── Régressions
+
+test('un médecin ne s’attribue pas last_minute par UPDATE pour supprimer après verrouillage', async () => {
+  const date = await day(4)
+  const first = date.slice(0, 7) + '-01'
+  const campaignId = await openCampaign('desiderata', first, first)
+  const id = (await insertDesideratum(A, date, 'jour', campaignId)).rows[0].id as string
+  await asUser(A.userId, (c) => c.query('update desiderata set last_minute = true where id = $1', [id]))
+  const flag = await asService((c) => c.query('select last_minute from desiderata where id = $1', [id]))
+  expect(flag.rows[0].last_minute).toBe(false)
+
+  await asUser(admin.userId, (c) =>
+    c.query(`update campaigns set status = 'verrouillee' where id = $1`, [campaignId]),
+  )
+  const r = await asUser(A.userId, (c) => c.query('delete from desiderata where id = $1', [id]))
+  expect(r.rowCount).toBe(0)
+})
+
+test('une suppression de dernière minute exige campaign_id vide', async () => {
+  const date = await day(4)
+  const first = date.slice(0, 7) + '-01'
+  const campaignId = await openCampaign('desiderata', first, first)
+  const id = (await insertDesideratum(A, date, 'jour', campaignId)).rows[0].id as string
+  // Même forcé par le service, un desiderata de campagne verrouillée ne se supprime pas.
+  await asService((c) => c.query('update desiderata set last_minute = true where id = $1', [id]))
+  await asUser(admin.userId, (c) =>
+    c.query(`update campaigns set status = 'verrouillee' where id = $1`, [campaignId]),
+  )
+  const r = await asUser(A.userId, (c) => c.query('delete from desiderata where id = $1', [id]))
+  expect(r.rowCount).toBe(0)
+})
+
+test('un UPDATE par un non-admin ne change pas last_minute d’un congé', async () => {
+  const id = (await insertLeave(A, await day(5), await day(6))).rows[0].id as string
+  await asUser(A.userId, (c) => c.query('update leave_requests set last_minute = false where id = $1', [id]))
+  const flag = await asService((c) => c.query('select last_minute from leave_requests where id = $1', [id]))
+  expect(flag.rows[0].last_minute).toBe(true)
+})
+
+test('pas de congé ni de desiderata hors campagne pour un autre médecin', async () => {
+  await expect(
+    asUser(A.userId, async (c) =>
+      c.query(
+        `insert into leave_requests (doctor_id, start_date, end_date) values ($1, $2, $3)`,
+        [B.doctorId, await day(5), await day(6)],
+      ),
+    ),
+  ).rejects.toThrow(/row-level security/)
+  await expect(
+    asUser(A.userId, async (c) =>
+      c.query(`insert into desiderata (doctor_id, campaign_id, date, part) values ($1, null, $2, 'jour')`, [
+        B.doctorId,
+        await day(4),
+      ]),
+    ),
+  ).rejects.toThrow(/row-level security/)
+})

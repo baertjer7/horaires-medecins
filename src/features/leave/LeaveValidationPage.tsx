@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, FormEvent } from 'react'
+import LateBadge from '../../components/LateBadge'
 import { fieldClass } from '../../components/ui'
 import { datesOfMonth } from '../../domain/calendar'
 import { computeLeaveStats } from '../../domain/leaveStats'
@@ -114,8 +115,8 @@ function PendingRequest({
           <span className="font-semibold">{name}</span> · {range}{' '}
           <span className="text-[var(--color-text-muted)]">{t('validation.days', { n: days })}</span>
           {leave.lastMinute && (
-            <span className="ml-2 rounded-full bg-[color-mix(in_srgb,var(--color-late)_28%,transparent)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-late-ink)]">
-              {t('leave.lastMinute')}
+            <span className="ml-2">
+              <LateBadge>{t('leave.lastMinute')}</LateBadge>
             </span>
           )}
         </p>
