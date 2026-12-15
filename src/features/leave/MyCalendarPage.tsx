@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import LateBadge from '../../components/LateBadge'
+import MyHolidaysCard from './MyHolidaysCard'
 import { datesOfMonth, weekday } from '../../domain/calendar'
 import { todayIso } from '../../domain/doctors'
 import type { Desideratum, IsoDate, LeaveRequest, Part } from '../../domain/types'
@@ -342,6 +343,8 @@ export default function MyCalendarPage() {
       <header className="pb-3 pt-11">
         <h1 className="text-[28px] font-bold leading-tight tracking-tight">{t('leave.title')}</h1>
       </header>
+
+      <MyHolidaysCard />
 
       {openCampaigns.length > 0 && (
         <section aria-label={t('leave.openCampaigns')} className="mb-4 flex flex-col gap-2">
