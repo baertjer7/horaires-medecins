@@ -58,6 +58,7 @@ export const fr = {
   'grid.dayNight': 'jour · nuit',
   'grid.day': 'jour',
   'grid.post': '{post} : {name}',
+  'grid.excessLevel': ' · excès niveau {level}',
   'grid.empty': 'vide',
   'grid.alert': 'Alerte à contrôler',
   'grid.onLeave': 'En congé : {names}',

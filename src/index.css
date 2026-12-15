@@ -22,8 +22,7 @@ body {
 /* Mode « Excès » : teinte du palier pour les cases retenues, les autres sont estompées mais lisibles. */
 .planning-post[data-dimmed='true'] {
   background: transparent;
-  color: var(--color-text-muted);
-  opacity: 0.55;
+  color: var(--excess-dimmed-ink);
 }
 .planning-post[data-excess='weekend'][data-level='1'] {
   background: var(--excess-weekend-1);

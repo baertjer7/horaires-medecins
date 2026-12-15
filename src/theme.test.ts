@@ -54,3 +54,12 @@ describe('paliers d’excès', () => {
     }
   }
 })
+
+describe('cases estompées du mode Excès', () => {
+  it.each([['clair', lightCss], ['sombre', darkCss]])('--excess-dimmed-ink (%s) : contraste >= 3:1 sur fond et surface', (_mode, block) => {
+    const ink = varIn(block, '--excess-dimmed-ink')
+    expect(contrast(ink, varIn(block, '--color-surface'))).toBeGreaterThanOrEqual(3)
+    // En clair, --color-bg est défini avant les paliers ; en sombre aussi.
+    expect(contrast(ink, varIn(block, '--color-bg'))).toBeGreaterThanOrEqual(3)
+  })
+})

@@ -111,7 +111,9 @@ function PostButton({ date, post, assignment, doctor, highlighted, alert, dense,
   return (
     <button
       type="button"
-      aria-label={t('grid.post', { post: postName(post, lang), name: name || t('grid.empty') })}
+      aria-label={`${t('grid.post', { post: postName(post, lang), name: name || t('grid.empty') })}${
+        excess?.level ? t('grid.excessLevel', { level: excess.level }) : ''
+      }`}
       data-highlighted={highlighted ? 'true' : 'false'}
       data-selected={selected ? 'true' : undefined}
       data-excess={excess?.level ? excess.kind : undefined}

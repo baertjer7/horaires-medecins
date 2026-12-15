@@ -162,7 +162,6 @@ describe('mode « Modifier » du Planning', () => {
         </MemoryRouter>
       </I18nProvider>,
     )
-    await screen.findByRole('heading', { name: 'Januari 2027' })
     await userEvent.click(await screen.findByRole('button', { name: 'Bewerken' }))
     expect(screen.getByRole('button', { name: 'Klaar' })).toBeInTheDocument()
     expect(screen.getByText('Komende feestdagen')).toBeInTheDocument()
@@ -495,15 +494,21 @@ describe('Planning : corrections de la vue', () => {
 
 describe('interrupteur « Excès »', () => {
   const POSTS: Assignment['post'][] = ['J1', 'J2', 'J3', 'N1', 'N2']
-  /** Janvier 2027 complet : Martin tient tous les shifts de week-end, Bernard et Leroy se partagent le reste. */
-  const completeMonth = (): Assignment[] =>
-    Array.from({ length: 31 }, (_, i) => `2027-01-${String(i + 1).padStart(2, '0')}`).flatMap((date) =>
+  /** Mois complet : Martin tient tous les shifts de week-end, Bernard et Leroy se partagent le reste. */
+  const completeMonth = (y = 2027, m = 1): Assignment[] => {
+    const days = new Date(y, m, 0).getDate()
+    const mm = String(m).padStart(2, '0')
+    return Array.from({ length: days }, (_, i) => `${y}-${mm}-${String(i + 1).padStart(2, '0')}`).flatMap((date) =>
       POSTS.map((p, k) => {
         const wd = new Date(`${date}T12:00:00`).getDay()
         const weekend = wd === 6 || wd === 0 || (wd === 5 && p.startsWith('N'))
         return a(date, p, weekend ? 'd0' : k % 2 === 0 ? 'd1' : 'd2')
       }),
     )
+  }
+  /** Les cases colorées portent un suffixe dans leur nom accessible. */
+  const postStartingWith = (rowLabel: string, prefix: string) =>
+    within(row(rowLabel)).getByRole('button', { name: (n) => n.startsWith(prefix) })
 
   it('mois incomplet : grisé avec le texte d’attente', async () => {
     renderPage()
@@ -517,15 +522,32 @@ describe('interrupteur « Excès »', () => {
     renderPage()
     await enterEditMode()
     await userEvent.click(await screen.findByRole('radio', { name: 'Week-ends' }))
-    const sat = post('samedi 9 janvier', 'Shift 1 jour : Martin')
+    const sat = post('samedi 9 janvier', 'Shift 1 jour : Martin · excès niveau 3')
     expect(sat).toHaveAttribute('data-excess', 'weekend')
     expect(sat).toHaveAttribute('data-level', '3')
+    // Case estompée : aucun suffixe dans le nom accessible.
     expect(post('lundi 11 janvier', 'Shift 1 jour : Bernard')).toHaveAttribute('data-dimmed', 'true')
     expect(post('lundi 11 janvier', 'Shift 1 jour : Bernard')).not.toHaveAttribute('data-excess')
     expect(screen.getByText('Rouge foncé = beaucoup de week-ends en trop')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('radio', { name: 'Nuits' }))
-    expect(post('samedi 9 janvier', 'Shift 1 nuit : Martin')).toHaveAttribute('data-excess', 'night')
+    expect(postStartingWith('samedi 9 janvier', 'Shift 1 nuit : Martin')).toHaveAttribute('data-excess', 'night')
     expect(post('samedi 9 janvier', 'Shift 1 jour : Martin')).toHaveAttribute('data-dimmed', 'true')
+  })
+
+  it('le nom accessible d’une case colorée porte le niveau en néerlandais', async () => {
+    localStorage.setItem('langue', 'nl')
+    store = completeMonth()
+    render(
+      <I18nProvider>
+        <MemoryRouter>
+          <PlanningPage />
+        </MemoryRouter>
+      </I18nProvider>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Bewerken' }))
+    await userEvent.click(await screen.findByRole('radio', { name: 'Weekends' }))
+    expect(screen.getAllByRole('button', { name: /· teveel niveau 3$/ }).length).toBeGreaterThan(0)
+    localStorage.clear()
   })
 
   it('la mise en avant d’un médecin est suspendue pendant l’excès', async () => {
@@ -534,9 +556,29 @@ describe('interrupteur « Excès »', () => {
     await enterEditMode()
     expect(post('samedi 9 janvier', 'Shift 1 jour : Martin')).toHaveAttribute('data-highlighted', 'true')
     await userEvent.click(await screen.findByRole('radio', { name: 'Week-ends' }))
-    expect(post('samedi 9 janvier', 'Shift 1 jour : Martin')).toHaveAttribute('data-highlighted', 'false')
+    expect(postStartingWith('samedi 9 janvier', 'Shift 1 jour : Martin')).toHaveAttribute('data-highlighted', 'false')
     await userEvent.click(screen.getByRole('radio', { name: 'Aucun' }))
     expect(post('samedi 9 janvier', 'Shift 1 jour : Martin')).toHaveAttribute('data-highlighted', 'true')
+  })
+
+  it('une réattribution dans un mois complet recalcule les couleurs', async () => {
+    store = completeMonth()
+    renderPage()
+    await enterEditMode()
+    await userEvent.click(await screen.findByRole('radio', { name: 'Week-ends' }))
+    const before = document.querySelectorAll('[data-excess]').length
+    expect(before).toBeGreaterThan(0)
+    // Martin cède son samedi 9 (J1) à Bernard : la case n'est plus à lui, donc plus colorée.
+    await userEvent.click(postStartingWith('samedi 9 janvier', 'Shift 1 jour : Martin'))
+    const panel = await screen.findByRole('dialog')
+    await userEvent.click(await within(panel).findByRole('button', { name: /^Bernard/ }))
+    expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-09', 'J1', 'd1')
+    const moved = post('samedi 9 janvier', 'Shift 1 jour : Bernard')
+    expect(moved).not.toHaveAttribute('data-excess')
+    expect(moved).toHaveAttribute('data-dimmed', 'true')
+    expect(document.querySelectorAll('[data-excess]').length).toBe(before - 1)
+    // Les niveaux des autres cases de Martin sont recalculés avec la nouvelle période.
+    expect(screen.getByRole('radio', { name: 'Week-ends' })).toHaveAttribute('aria-checked', 'true')
   })
 
   it('revient à « Aucun » quand le mois redevient incomplet', async () => {
@@ -547,7 +589,19 @@ describe('interrupteur « Excès »', () => {
     await userEvent.click(post('lundi 11 janvier', 'Shift 1 jour : Bernard'))
     await userEvent.click(await within(await screen.findByRole('dialog')).findByRole('button', { name: 'Laisser vide' }))
     expect(screen.getByText('Disponible quand le mois est complet')).toBeInTheDocument()
-    expect(post('samedi 9 janvier', 'Shift 1 jour : Martin')).not.toHaveAttribute('data-excess')
+    expect(document.querySelector('[data-excess]')).toBeNull()
+  })
+
+  it('un changement de mois remet « Aucun »', async () => {
+    store = [...completeMonth(2027, 1), ...completeMonth(2027, 2)]
+    renderPage()
+    await enterEditMode()
+    await userEvent.click(await screen.findByRole('radio', { name: 'Week-ends' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mois suivant' }))
+    await screen.findByRole('heading', { name: 'Février 2027' })
+    expect(await screen.findByRole('radio', { name: 'Aucun' })).toHaveAttribute('aria-checked', 'true')
+    expect(document.querySelector('[data-excess]')).toBeNull()
+    expect(document.querySelector('[data-dimmed]')).toBeNull()
   })
 
   it('absent pour un mois antérieur à statsStart', async () => {

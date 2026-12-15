@@ -57,6 +57,7 @@ export const nl: Dictionary = {
   'grid.dayNight': 'dag · nacht',
   'grid.day': 'dag',
   'grid.post': '{post}: {name}',
+  'grid.excessLevel': ' · teveel niveau {level}',
   'grid.empty': 'leeg',
   'grid.alert': 'Te controleren melding',
   'grid.onLeave': 'Met verlof: {names}',

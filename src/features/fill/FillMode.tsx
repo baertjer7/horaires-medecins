@@ -87,7 +87,10 @@ export default function FillMode({
   const [selected, setSelected] = useState<(EmptyPost & { anchor: HTMLElement }) | null>(null)
   const [confirmClose, setConfirmClose] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [excessChoice, setExcessChoice] = useState<ExcessChoice>('none')
+  const [excessState, setExcessState] = useState<{ monthKey: string; choice: ExcessChoice }>({
+    monthKey: `${year}-${month}`,
+    choice: 'none',
+  })
   const [error, setError] = useState<MessageKey | null>(null)
   const { lang } = useLang()
   const t = useT()
@@ -137,11 +140,13 @@ export default function FillMode({
     [year, month, settings.statsStart],
   )
   const monthComplete = useMemo(() => isMonthComplete(assignments, year, month), [assignments, year, month])
-  // Le choix ne survit ni à un mois redevenu incomplet ni à un changement de mois.
-  useEffect(() => setExcessChoice('none'), [year, month])
-  useEffect(() => {
-    if (!monthComplete) setExcessChoice('none')
-  }, [monthComplete])
+  // Le choix ne survit ni à un changement de mois ni à un mois redevenu incomplet : remise à zéro pendant le rendu,
+  // pour ne jamais afficher un choix périmé.
+  const monthKey = `${year}-${month}`
+  if (excessState.monthKey !== monthKey || (!monthComplete && excessState.choice !== 'none')) {
+    setExcessState({ monthKey, choice: 'none' })
+  }
+  const excessChoice = excessState.monthKey === monthKey && monthComplete ? excessState.choice : 'none'
   const excessActive: ExcessChoice = monthComplete && cumulative !== null ? excessChoice : 'none'
   const excess = useMemo(() => {
     if (excessActive === 'none' || !yearAssignments) return undefined
@@ -356,7 +361,7 @@ export default function FillMode({
 
         {cumulative !== null && (
           <div className="px-4 pb-3 lg:px-0">
-            <ExcessSwitch complete={monthComplete} value={excessActive} onChange={setExcessChoice} />
+            <ExcessSwitch complete={monthComplete} value={excessActive} onChange={(choice) => setExcessState({ monthKey, choice })} />
           </div>
         )}
 

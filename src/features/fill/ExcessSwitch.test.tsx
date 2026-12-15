@@ -50,4 +50,32 @@ describe('ExcessSwitch', () => {
     expect(screen.getByText('Teveel')).toBeInTheDocument()
     expect(screen.getByText('Donkerpaars = veel te veel nachten')).toBeInTheDocument()
   })
+
+  it('tabindex itinérant : seul le choix courant est dans l’ordre de tabulation', () => {
+    renderSwitch({ complete: true, value: 'pctNight' })
+    expect(screen.getAllByRole('radio').map((r) => r.getAttribute('tabindex'))).toEqual(['-1', '-1', '0', '-1'])
+  })
+
+  it('clavier : flèches, Haut/Bas, Début et Fin déplacent le focus et choisissent', async () => {
+    const onChange = renderSwitch({ complete: true, value: 'pctWeekend' })
+    const [none, weekend, night, penib] = screen.getAllByRole('radio')
+    weekend.focus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(onChange).toHaveBeenLastCalledWith('pctNight')
+    expect(night).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(onChange).toHaveBeenLastCalledWith('penibilite')
+    expect(penib).toHaveFocus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(onChange).toHaveBeenLastCalledWith('none') // boucle
+    expect(none).toHaveFocus()
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(onChange).toHaveBeenLastCalledWith('penibilite')
+    await userEvent.keyboard('{ArrowUp}')
+    expect(onChange).toHaveBeenLastCalledWith('pctNight')
+    await userEvent.keyboard('{Home}')
+    expect(onChange).toHaveBeenLastCalledWith('none')
+    await userEvent.keyboard('{End}')
+    expect(onChange).toHaveBeenLastCalledWith('penibilite')
+  })
 })

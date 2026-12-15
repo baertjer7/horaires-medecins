@@ -236,14 +236,41 @@ describe('excessCells', () => {
     expect(rowOf({ targets, rows }, 'B').indicators.pctWeekend.level).toBe(0)
   })
 
-  it('nuits : seulement les nuits du médecin au-dessus du seuil nuits', () => {
-    const nightHeavy = [...month.filter((a) => a.date >= '2027-01-02'), ...january.map((d) => asg(d, 'N1', 'C'))]
-    const b = doctorBalances({ assignments: nightHeavy, doctors, settings: S, year: 2027, month: 1 })
+  it('nuits : seulement les nuits de C (seul au-dessus du seuil), avec son niveau', () => {
+    const nightMonth = january.flatMap((d) =>
+      POSTS.map((p) => asg(d, p, p.startsWith('N') ? 'C' : p === 'J1' ? 'A' : 'B')),
+    )
+    const b = doctorBalances({ assignments: nightMonth, doctors, settings: S, year: 2027, month: 1 })
+    const levelC = rowOf(b, 'C').indicators.pctNight.level
+    expect(levelC).toBeGreaterThan(0)
+    expect(rowOf(b, 'A').indicators.pctNight.level).toBe(0)
     const got = excessCells({
-      assignments: nightHeavy, balances: b.rows, targets: b.targets!, settings: S, year: 2027, month: 1, indicator: 'pctNight',
+      assignments: nightMonth, balances: b.rows, targets: b.targets!, settings: S, year: 2027, month: 1, indicator: 'pctNight',
     })
-    expect(got.size).toBeGreaterThan(0)
-    for (const key of got.keys()) expect(key.endsWith('|N1') || key.endsWith('|N2')).toBe(true)
+    expect(got.size).toBe(january.length * 2)
+    for (const [key, level] of got) {
+      const [date, post] = key.split('|')
+      expect(['N1', 'N2']).toContain(post)
+      expect(nightMonth.find((a) => a.date === date && a.post === post)!.doctorId).toBe('C')
+      expect(level).toBe(levelC)
+    }
+  })
+
+  it('seuil exact : un écart égal au seuil orange est retenu (niveau 1), juste en dessous non', () => {
+    const base = rowOf({ targets, rows }, 'A')
+    const withGap = (gap: number) => [{
+      ...base,
+      indicators: {
+        ...base.indicators,
+        pctWeekend: { ...base.indicators.pctWeekend, gap, level: excessLevel(gap, 'pctWeekend', T) },
+      },
+    }]
+    const atOrange = cells('pctWeekend', withGap(T.pct_orange))
+    expect(atOrange.size).toBeGreaterThan(0)
+    for (const level of atOrange.values()) expect(level).toBe(1)
+    expect(cells('pctWeekend', withGap(T.pct_orange - 0.01)).size).toBe(0)
+    for (const level of cells('pctWeekend', withGap(T.pct_rouge)).values()) expect(level).toBe(2)
+    for (const level of cells('pctWeekend', withGap(2 * T.pct_rouge)).values()) expect(level).toBe(3)
   })
 
   it('pénibilité : un mardi de jour (coef 1,0) n’est pas retenu, un samedi (1,5) l’est', () => {

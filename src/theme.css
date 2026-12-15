@@ -85,6 +85,7 @@
 
   /* Excès (grille de remplissage) : 3 paliers par indicateur, du plus léger au plus marqué.
      Rouge = week-ends, mauve = nuits, violet = pénibilité. --excess-*-ink : encre lisible (>= 4,5:1) sur le palier. */
+  --excess-dimmed-ink: #86868b; /* nom d'une case hors excès : estompé, contraste >= 3:1 */
   --excess-weekend-1: #ffb3ad; --excess-weekend-1-ink: #1d1d1f;
   --excess-weekend-2: #d92d20; --excess-weekend-2-ink: #ffffff;
   --excess-weekend-3: #8f1410; --excess-weekend-3-ink: #ffffff;
@@ -106,6 +107,7 @@
     --color-success: #30d158;
     --color-danger: #ff6961;
     /* En sombre, le palier le plus marqué est le plus clair. */
+    --excess-dimmed-ink: #7c7c82;
     --excess-weekend-1: #6e2a2a; --excess-weekend-1-ink: #ffffff;
     --excess-weekend-2: #e8645c; --excess-weekend-2-ink: #1d1d1f;
     --excess-weekend-3: #ff9a92; --excess-weekend-3-ink: #1d1d1f;
