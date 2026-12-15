@@ -3,6 +3,7 @@ import { deviationLevel } from '../../domain/stats'
 import type { DoctorMetrics, GroupMetrics } from '../../domain/stats'
 import type { Doctor, Thresholds } from '../../domain/types'
 import { LOCALES, useLang, useT } from '../../i18n'
+import { useNarrowScreen } from '../../lib/useNarrowScreen'
 import type { Lang, MessageKey, TFunction } from '../../i18n'
 
 export type EquityView = 'annee' | 'moyenne' | 'comparaison'
@@ -109,7 +110,24 @@ function CellView({ cell }: { cell: Cell }) {
   )
 }
 
-/** Tableau d'équité : un médecin par ligne, le groupe en dernier (en % seulement). */
+/** Une ligne « libellé · valeur » d'une carte ; l'écart au groupe teinte la valeur comme dans le tableau. */
+function CardRow({ label, cell }: { label: string; cell: Cell }) {
+  const t = useT()
+  return (
+    <div className={`flex items-baseline justify-between gap-3 rounded-[var(--radius-sm)] px-2 py-1.5 ${levelStyle[cell.level]}`}>
+      <dt className="text-[14px] text-[var(--color-text-muted)]">{label}</dt>
+      <dd className="min-w-0 text-right">
+        <span className="block text-[17px] font-semibold tabular-nums">{cell.main}</span>
+        {cell.small && <span className="block text-[12px] tabular-nums text-[var(--color-text-muted)]">{cell.small}</span>}
+        {cell.last !== undefined && (
+          <span className="block text-[12px] tabular-nums text-[var(--color-text-muted)]">{t('stats.lastYear', { value: cell.last })}</span>
+        )}
+      </dd>
+    </div>
+  )
+}
+
+/** Tableau d'équité : un médecin par ligne, le groupe en dernier (en % seulement). Cartes empilées sur téléphone. */
 export default function EquityTable({ doctors, data, previous, view, thresholds, onSelectDoctor }: EquityTableProps) {
   const t = useT()
   const { lang } = useLang()
@@ -119,6 +137,51 @@ export default function EquityTable({ doctors, data, previous, view, thresholds,
     .filter((r) => byId.has(r.doctorId) && !byId.get(r.doctorId)!.isExternal)
     .sort((a, b) => byId.get(a.doctorId)!.shortName.localeCompare(byId.get(b.doctorId)!.shortName, LOCALES[lang]))
   const prevRows = new Map(previous.rows.map((r) => [r.doctorId, r]))
+  const narrow = useNarrowScreen()
+
+  if (narrow) {
+    return (
+      <ul className="flex flex-col gap-3">
+        {rows.map((r) => {
+          const doctor = byId.get(r.doctorId)!
+          return (
+            <li key={r.doctorId} className="rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-3">
+              <button
+                type="button"
+                onClick={() => onSelectDoctor(r.doctorId)}
+                className="px-2 pb-1 text-left text-[17px] font-semibold text-[var(--color-accent)] active:opacity-60"
+              >
+                {doctor.shortName}
+              </button>
+              <dl className="flex flex-col">
+                {COLUMNS.map((c) => (
+                  <CardRow
+                    key={c.key}
+                    label={t(c.label)}
+                    cell={buildCell(c, r, data.group, { row: prevRows.get(r.doctorId), group: previous.group }, view, thresholds, t, lang)}
+                  />
+                ))}
+              </dl>
+            </li>
+          )
+        })}
+        <li className="rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-3 text-[var(--color-text-muted)]">
+          <p className="px-2 pb-1 text-[17px] font-semibold">{t('stats.group')}</p>
+          <dl className="flex flex-col">
+            {COLUMNS.map((c) => {
+              const g = c.groupValue(data.group)
+              const pg = c.groupValue(previous.group)
+              const last =
+                view === 'comparaison'
+                  ? `${c.format(pg)}${g !== null && pg !== null ? ` (${fmtDelta(g - pg, c.deltaDigits)})` : ''}`
+                  : undefined
+              return <CardRow key={c.key} label={t(c.label)} cell={{ main: c.format(g), small: null, last, level: 'neutre' }} />
+            })}
+          </dl>
+        </li>
+      </ul>
+    )
+  }
 
   return (
     <div className="overflow-x-auto rounded-[var(--radius-lg)] bg-[var(--color-surface)]">

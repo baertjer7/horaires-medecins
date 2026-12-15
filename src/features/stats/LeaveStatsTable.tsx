@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import { fmtPct, fmtScore } from '../../domain/format'
 import { computeLeaveStats } from '../../domain/leaveStats'
 import type { Doctor, LeaveRequest, SchoolHoliday } from '../../domain/types'
 import { LOCALES, useLang, useT } from '../../i18n'
+import { useNarrowScreen } from '../../lib/useNarrowScreen'
 import { getAllLeaves, getSchoolHolidays } from '../../lib/api/leave'
 
 const thClass = 'px-3 py-2 text-right font-medium'
@@ -16,6 +18,7 @@ export default function LeaveStatsTable({ year, doctors }: { year: number; docto
   const [leaves, setLeaves] = useState<LeaveRequest[] | null>(null)
   const [holidays, setHolidays] = useState<SchoolHoliday[]>([])
   const [error, setError] = useState(false)
+  const narrow = useNarrowScreen()
 
   useEffect(() => {
     let active = true
@@ -45,6 +48,42 @@ export default function LeaveStatsTable({ year, doctors }: { year: number; docto
   const rows = stats.rows
     .filter((r) => byId.has(r.doctorId))
     .sort((a, b) => byId.get(a.doctorId)!.shortName.localeCompare(byId.get(b.doctorId)!.shortName, LOCALES[lang]))
+
+  if (narrow) {
+    const line = (label: string, value: ReactNode, sub?: ReactNode) => (
+      <div className="flex items-baseline justify-between gap-3 px-2 py-1.5">
+        <dt className="text-[14px] text-[var(--color-text-muted)]">{label}</dt>
+        <dd className="min-w-0 text-right tabular-nums">
+          <span className="block font-semibold">{value}</span>
+          {sub && <span className="block text-[12px] text-[var(--color-text-muted)]">{sub}</span>}
+        </dd>
+      </div>
+    )
+    return (
+      <ul className="flex flex-col gap-3">
+        {rows.map((r) => (
+          <li key={r.doctorId} className="rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-3">
+            <p className="px-2 pb-1 text-[17px] font-semibold">{byId.get(r.doctorId)!.shortName}</p>
+            <dl className="flex flex-col">
+              {line(t('stats.leave.validated'), days(r.validatedDays))}
+              {line(t('stats.leave.schoolHolidays'), fmtPct(r.pctSchoolHoliday), days(r.schoolHolidayDays))}
+              {line(t('stats.leave.refused'), r.refusedRequests, t('stats.leave.refusedInHoliday', { n: r.refusedInSchoolHoliday }))}
+              {line(t('stats.leave.ratio'), r.ratioToGroup === null ? '—' : fmtPct(r.ratioToGroup * 100))}
+            </dl>
+          </li>
+        ))}
+        <li className="rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-3 text-[var(--color-text-muted)]">
+          <p className="px-2 pb-1 text-[17px] font-semibold">{t('stats.group')}</p>
+          <dl className="flex flex-col">
+            {line(t('stats.leave.validated'), avgDays(stats.group.validatedDays))}
+            {line(t('stats.leave.schoolHolidays'), fmtPct(stats.group.pctSchoolHoliday))}
+            {line(t('stats.leave.refused'), stats.group.refusedRequests === null ? '—' : fmtScore(stats.group.refusedRequests))}
+            {line(t('stats.leave.ratio'), stats.group.validatedDays ? '100 %' : '—')}
+          </dl>
+        </li>
+      </ul>
+    )
+  }
 
   return (
     <div className="overflow-x-auto rounded-[var(--radius-lg)] bg-[var(--color-surface)]">

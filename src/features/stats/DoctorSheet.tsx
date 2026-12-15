@@ -5,6 +5,7 @@ import type { DoctorMetrics, Period } from '../../domain/stats'
 import type { Assignment, Doctor, Settings } from '../../domain/types'
 import { monthNames, useLang, useT, weekdayNames } from '../../i18n'
 import type { Lang, TFunction } from '../../i18n'
+import { useNarrowScreen } from '../../lib/useNarrowScreen'
 
 export interface DoctorSheetProps {
   doctor: Doctor
@@ -57,11 +58,35 @@ function monthlyRows(doctor: Doctor, year: number, period: Period | null, assign
 }
 
 function Evolution({ title, rows, t, lang }: { title: string; rows: MonthRow[]; t: TFunction; lang: Lang }) {
+  const narrow = useNarrowScreen()
+  const values = (m: DoctorMetrics | undefined): [string, string][] => [
+    [t('stats.sheet.hours'), fmtHours(m ? m.totalHours : null, lang)],
+    [t('stats.col.nuits'), fmtPct(m?.pctNight ?? null)],
+    [t('stats.col.weekends'), fmtPct(m?.pctWeekend ?? null)],
+    [t('stats.col.feries'), fmtPct(m?.pctHoliday ?? null)],
+    [t('stats.col.penibilite'), fmtScore(m?.penibilite ?? null)],
+  ]
   return (
     <section aria-label={title}>
       <h3 className={sectionTitle}>{title}</h3>
       {rows.length === 0 ? (
         <p className="rounded-[var(--radius-lg)] bg-[var(--color-surface)] px-4 py-3 text-[15px] text-[var(--color-text-muted)]">—</p>
+      ) : narrow ? (
+        <ul className="flex flex-col gap-2">
+          {rows.map(({ month, m }) => (
+            <li key={month} className="rounded-[var(--radius-lg)] bg-[var(--color-surface)] px-3 py-2">
+              <p className="pb-1 text-[15px] font-semibold">{capitalize(monthNames(lang)[month - 1])}</p>
+              <dl className="flex flex-col text-[14px]">
+                {values(m).map(([label, value]) => (
+                  <div key={label} className="flex items-baseline justify-between gap-3 py-0.5">
+                    <dt className="text-[var(--color-text-muted)]">{label}</dt>
+                    <dd className="tabular-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </li>
+          ))}
+        </ul>
       ) : (
         <div className={card}>
           <table className="w-full min-w-[26rem] border-collapse text-[14px]">

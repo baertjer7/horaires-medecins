@@ -399,7 +399,7 @@ export default function ExchangesPage() {
       <div
         role="tablist"
         aria-label={t('exchanges.tabs')}
-        className="mb-4 flex gap-0.5 overflow-x-auto rounded-[var(--radius-md)] bg-[var(--color-surface)] p-[3px] [scrollbar-width:none]"
+        className="mb-4 flex flex-wrap gap-0.5 rounded-[var(--radius-md)] bg-[var(--color-surface)] p-[3px]"
       >
         {tabs.map(([key, label]) => (
           <button
@@ -412,7 +412,7 @@ export default function ExchangesPage() {
               setOffering(null)
               setConfirmCancel(null)
             }}
-            className="flex-1 whitespace-nowrap rounded-[calc(var(--radius-md)-3px)] px-3 py-1.5 text-[13px] font-medium text-[var(--color-text-muted)] aria-selected:bg-[var(--color-bg)] aria-selected:text-[var(--color-text)] aria-selected:shadow-[var(--shadow-soft)]"
+            className="min-w-[40%] flex-1 rounded-[calc(var(--radius-md)-3px)] px-3 py-1.5 text-[13px] sm:min-w-0 sm:whitespace-nowrap font-medium text-[var(--color-text-muted)] aria-selected:bg-[var(--color-bg)] aria-selected:text-[var(--color-text)] aria-selected:shadow-[var(--shadow-soft)]"
           >
             {label}
           </button>

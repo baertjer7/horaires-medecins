@@ -251,3 +251,67 @@ describe('StatsPage (néerlandais)', () => {
     expect(screen.getAllByText(/^Vorig jaar: /).length).toBeGreaterThan(0)
   })
 })
+
+describe('Statistiques › cartes sous 640 px', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined,
+    }))
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('équité : une carte par médecin, mêmes valeurs que le tableau, groupe en dernier', async () => {
+    render(<StatsPage />)
+    const card = (await screen.findByRole('button', { name: 'alice' })).closest('li')!
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    for (const label of ['Nuits', 'Week-ends', 'Fériés', 'Pénibilité', 'Total']) {
+      expect(within(card).getByText(label)).toBeInTheDocument()
+    }
+    expect(within(card).getAllByText('50 %').length).toBeGreaterThan(0)
+    expect(within(card).getByText('60 h')).toBeInTheDocument()
+    expect(within(card).getByText('120 h')).toBeInTheDocument()
+    const groupCard = screen.getByText('Groupe').closest('li')!
+    expect(within(groupCard).getByText('50 %')).toBeInTheDocument()
+    expect(groupCard.textContent).not.toMatch(/\d\s*h\b/)
+    expect(screen.queryByText('ext')).not.toBeInTheDocument()
+  })
+
+  it('équité : un médecin sans heure affiche « — » et la comparaison montre l’an dernier', async () => {
+    const u = user()
+    render(<StatsPage />)
+    const bobCard = (await screen.findByRole('button', { name: 'bob' })).closest('li')!
+    expect(bobCard.textContent).not.toMatch(/NaN/)
+    expect(within(bobCard).getAllByText('—').length).toBeGreaterThanOrEqual(4)
+    await u.selectOptions(screen.getByLabelText('Vue'), 'comparaison')
+    expect(within(bobCard).getAllByText(/l’an dernier/).length).toBeGreaterThan(0)
+  })
+
+  it('équité : toucher le nom ouvre la fiche, dont l’évolution est en cartes', async () => {
+    const u = user()
+    render(<StatsPage />)
+    await u.click(await screen.findByRole('button', { name: 'alice' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Fiche de alice' })
+    const january = within(dialog).getByText('Janvier').closest('li')!
+    // 5 nuits de 12 h en janvier : 60 h, 100 % de nuits.
+    expect(within(january).getByText('60 h')).toBeInTheDocument()
+    expect(within(january).getByText('100 %')).toBeInTheDocument()
+    expect(within(january).getByText('Pénibilité')).toBeInTheDocument()
+  })
+
+  it('congés : une carte par médecin avec les mêmes valeurs que le tableau', async () => {
+    const u = user()
+    leaveApi.getAllLeaves.mockResolvedValue([
+      { id: 'l1', doctorId: 'alice', startDate: '2026-02-16', endDate: '2026-02-20', status: 'valide' },
+      { id: 'l2', doctorId: 'alice', startDate: '2026-07-01', endDate: '2026-07-03', status: 'refuse' },
+    ] satisfies LeaveRequest[])
+    leaveApi.getSchoolHolidays.mockResolvedValue([{ label: 'Carnaval', startDate: '2026-02-16', endDate: '2026-02-22' }])
+    render(<StatsPage />)
+    await u.click(await screen.findByRole('tab', { name: 'Congés' }))
+    const card = (await screen.findByText('alice')).closest('li')!
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(within(card).getAllByText('5 j')).toHaveLength(2)
+    expect(within(card).getByText('200 %')).toBeInTheDocument()
+    expect(within(card).getByText('dont 0 en vacances')).toBeInTheDocument()
+    expect(within(card).getByText('Ratio au groupe')).toBeInTheDocument()
+  })
+})

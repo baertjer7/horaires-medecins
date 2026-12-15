@@ -112,11 +112,11 @@ function HighlightBar({
   return (
     <section
       aria-label={t('planning.highlighted')}
-      className="fixed inset-x-3 bottom-[calc(var(--nav-height)+var(--space-2))] z-20 flex items-center gap-2 rounded-full bg-[var(--color-bar)] py-1.5 pl-2 pr-1.5 shadow-[var(--shadow-soft)] [backdrop-filter:var(--blur-bar)] lg:bottom-[var(--space-4)] lg:left-[calc(var(--sidebar-width)+var(--space-4))] lg:right-[var(--space-4)] lg:mx-auto lg:max-w-2xl"
+      className="fixed inset-x-3 bottom-[calc(var(--nav-height)+var(--space-2))] z-20 flex items-center gap-2 rounded-[22px] bg-[var(--color-bar)] py-1.5 pl-2 pr-1.5 shadow-[var(--shadow-soft)] [backdrop-filter:var(--blur-bar)] lg:bottom-[var(--space-4)] lg:left-[calc(var(--sidebar-width)+var(--space-4))] lg:right-[var(--space-4)] lg:mx-auto lg:max-w-2xl"
     >
-      <ul className="flex min-w-0 flex-1 gap-1 overflow-x-auto pr-3 [mask-image:linear-gradient(to_right,#000_calc(100%-16px),transparent)] [scrollbar-width:none]">
+      <ul className="flex min-w-0 flex-1 flex-wrap gap-1">
         {doctors.map((d) => (
-          <li key={d.id} className="shrink-0">
+          <li key={d.id} className="min-w-0">
             <button
               type="button"
               title={t('planning.removeHighlight', { name: d.shortName })}
@@ -298,7 +298,7 @@ export default function PlanningPage() {
 
   return (
     <div
-      className={`mx-auto ${isEditing ? 'max-w-6xl' : 'max-w-3xl'} ${highlightedDoctors.length > 0 ? 'pb-16 lg:pb-20' : ''}`}
+      className={`mx-auto ${isEditing ? 'max-w-6xl' : 'max-w-3xl'} ${highlightedDoctors.length > 0 ? 'pb-32 lg:pb-20' : ''}`}
     >
       <div className="flex h-11 items-center justify-end gap-1 px-2">
         {canEdit && (

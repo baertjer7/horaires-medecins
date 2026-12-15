@@ -1,0 +1,267 @@
+// Vérification de largeur : aucun écran ne doit demander de glisser horizontalement sur téléphone.
+// Sert dist-e2e/ (construit par `npm run test:largeur`), simule Supabase et parcourt chaque écran
+// à 320 et 390 px, en français et en néerlandais. Code de sortie 1 au moindre débordement.
+import { spawn } from 'node:child_process'
+import net from 'node:net'
+import { chromium } from 'playwright'
+import { fr } from '../src/i18n/fr.ts'
+import { nl } from '../src/i18n/nl.ts'
+import { SUPABASE_URL, TODAY, interceptSupabase, session, storageKey } from './fixtures.mjs'
+
+const WIDTHS = [
+  { width: 320, height: 640 },
+  { width: 390, height: 844 },
+]
+const LANGS = { fr, nl }
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer()
+    srv.listen(0, '127.0.0.1', () => {
+      const { port } = srv.address()
+      srv.close(() => resolve(port))
+    })
+    srv.on('error', reject)
+  })
+}
+
+async function startPreview() {
+  const port = await freePort()
+  const child = spawn('npx', ['vite', 'preview', '--outDir', 'dist-e2e', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+    detached: true, // groupe de processus propre : npx lance vite en sous-processus, qu'il faut aussi arrêter
+  })
+  await new Promise((resolve, reject) => {
+    child.on('exit', (code) => reject(new Error(`vite preview s'est arrêté (code ${code})`)))
+    child.stdout.on('data', (chunk) => {
+      if (String(chunk).includes(String(port))) resolve()
+    })
+  })
+  return { origin: `http://127.0.0.1:${port}`, stop: () => process.kill(-child.pid) }
+}
+
+/** Mesure, dans la page : débordement du document et des zones qui défilent horizontalement. */
+function measure() {
+  const problems = []
+  const de = document.documentElement
+  if (de.scrollWidth > window.innerWidth) {
+    problems.push(`page : scrollWidth ${de.scrollWidth} > largeur ${window.innerWidth}`)
+  }
+  const describe = (el) => {
+    const label = el.getAttribute('aria-label') ?? ''
+    const cls = String(el.className ?? '').slice(0, 70)
+    return `<${el.tagName.toLowerCase()}${label ? ` aria-label="${label}"` : ''} class="${cls}">`
+  }
+  for (const el of document.querySelectorAll('body *')) {
+    const cs = getComputedStyle(el)
+    if (cs.overflowX !== 'auto' && cs.overflowX !== 'scroll') continue
+    if (cs.visibility === 'hidden' || el.getClientRects().length === 0) continue
+    if (el.scrollWidth > el.clientWidth + 1) {
+      problems.push(`${describe(el)} défile : scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`)
+    }
+  }
+  return problems
+}
+
+const settle = async (page) => {
+  // Une page qui rappelle le serveur en boucle n'est jamais « au repos » : on ne bloque pas dessus.
+  await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => undefined)
+  await page.waitForTimeout(250)
+}
+
+/** Les écrans à parcourir ; `setup` prépare l'état (onglet, mode, fenêtre ouverte) avant la mesure. */
+function screens(L) {
+  const tabs = async (page) => {
+    const tabList = page.getByRole('tab')
+    const n = await tabList.count()
+    return { tabList, n }
+  }
+  return [
+    { name: 'planning', hash: '#/planning' },
+    {
+      name: 'planning › mis en avant',
+      hash: '#/planning',
+      setup: async (page) => {
+        // Met plusieurs médecins en avant : la barre doit passer à la ligne.
+        const cells = page.locator('button.planning-post')
+        for (const i of [0, 1, 2, 3, 6, 7, 8, 11, 12, 13]) await cells.nth(i).click()
+        await settle(page)
+      },
+    },
+    {
+      name: 'planning › Modifier',
+      hash: '#/planning',
+      setup: async (page) => {
+        await page.getByRole('button', { name: L['planning.edit'], exact: true }).click()
+        await settle(page)
+      },
+    },
+    {
+      name: 'planning › Modifier › bulle',
+      hash: '#/planning',
+      setup: async (page) => {
+        await page.getByRole('button', { name: L['planning.edit'], exact: true }).click()
+        await settle(page)
+        await page.locator('button.planning-post').nth(9).click()
+        await page.getByRole('dialog').waitFor()
+      },
+    },
+    { name: 'échanges', hash: '#/echanges', each: 'tab' },
+    { name: 'mes congés', hash: '#/mes-conges' },
+    { name: 'impression', hash: '#/imprimer/2026/12' },
+    { name: 'gestion', hash: '#/gestion' },
+    { name: 'gestion › statistiques', hash: '#/gestion/statistiques', each: 'tab' },
+    {
+      name: 'gestion › statistiques › vue moyenne',
+      hash: '#/gestion/statistiques',
+      setup: async (page) => page.getByLabel(L['stats.view'], { exact: true }).selectOption('moyenne'),
+    },
+    {
+      name: 'gestion › statistiques › vue comparaison',
+      hash: '#/gestion/statistiques',
+      setup: async (page) => page.getByLabel(L['stats.view'], { exact: true }).selectOption('comparaison'),
+    },
+    {
+      name: 'gestion › statistiques › fiche médecin',
+      hash: '#/gestion/statistiques',
+      setup: async (page) => {
+        await page.locator('button:visible', { hasText: 'Vandermeersch-Longuet' }).first().click()
+        await page.getByRole('dialog').waitFor()
+      },
+    },
+    { name: 'gestion › alertes', hash: '#/gestion/alertes' },
+    { name: 'gestion › médecins', hash: '#/gestion/medecins' },
+    { name: 'gestion › réglages', hash: '#/gestion/reglages' },
+    { name: 'gestion › congés', hash: '#/gestion/conges' },
+    { name: 'gestion › journal', hash: '#/gestion/journal' },
+  ].map((s) => ({ ...s, tabs }))
+}
+
+async function runScreen(page, origin, screen, label, failures) {
+  const measureNow = async (suffix = '') => {
+    await settle(page)
+    const problems = await page.evaluate(measure)
+    for (const p of problems) failures.push(`${label} ${screen.name}${suffix} : ${p}`)
+  }
+  await page.goto(`${origin}/${screen.hash}`)
+  await page.reload() // repart d'un chargement propre sur la route demandée
+  await settle(page)
+  if (screen.setup) await screen.setup(page)
+  await measureNow()
+  if (screen.each === 'tab') {
+    const tabList = page.getByRole('tab')
+    const n = await tabList.count()
+    for (let i = 0; i < n; i++) {
+      const tab = tabList.nth(i)
+      await tab.click()
+      await measureNow(` › onglet « ${(await tab.innerText()).trim()} »`)
+    }
+  }
+}
+
+/** Ouvrir la bulle sur une case près du bas reste au-dessus de la vraie barre d'onglets. */
+async function checkBubbleAboveTabBar(page, origin, L, label, failures) {
+  const { width } = page.viewportSize()
+  // 844 px : iPhone courant ; 600 px : écran court, où la bulle est plus haute que la place disponible.
+  for (const height of [844, 600]) {
+    await page.setViewportSize({ width, height })
+    await checkBubbleAt(page, origin, L, `${label} ${width}×${height}`, failures)
+  }
+}
+
+async function checkBubbleAt(page, origin, L, label, failures) {
+  await page.goto(`${origin}/#/planning`)
+  await page.reload()
+  await settle(page)
+  await page.getByRole('button', { name: L['planning.edit'], exact: true }).click()
+  await settle(page)
+  const cell = page.locator('button.planning-post').last()
+  // La barre des médecins mis en avant (le chef connecté l'est d'office) cacherait la case : on la ferme.
+  await page.getByRole('button', { name: L['planning.clearHighlights'], exact: true }).click()
+  // La case la plus basse du mois, remontée juste au-dessus de la barre d'onglets : c'est là que la
+  // bulle risque de passer dessous.
+  await cell.scrollIntoViewIfNeeded()
+  const floor = await page.getByRole('navigation', { name: L['nav.label'] }).evaluate((el) => el.getBoundingClientRect().top)
+  const bottom = await cell.evaluate((el) => el.getBoundingClientRect().bottom)
+  await page.evaluate((dy) => window.scrollBy(0, dy), bottom - (floor - 4))
+  await cell.click()
+  const dialog = page.getByRole('dialog')
+  await dialog.waitFor()
+  await page.waitForTimeout(200)
+  const r = await dialog.evaluate((el) => {
+    const b = el.getBoundingClientRect()
+    return { top: b.top, bottom: b.bottom, left: b.left, right: b.right }
+  })
+  const nav = await page.getByRole('navigation', { name: L['nav.label'] }).evaluate((el) => el.getBoundingClientRect().top)
+  const clientWidth = await page.evaluate(() => document.documentElement.clientWidth)
+  if (r.bottom > nav + 0.5) failures.push(`${label} bulle : bas ${r.bottom.toFixed(1)} sous le haut de la barre d'onglets ${nav.toFixed(1)}`)
+  if (r.top < -0.5) failures.push(`${label} bulle : haut ${r.top.toFixed(1)} hors de l'écran`)
+  if (r.left < -0.5 || r.right > clientWidth + 0.5) failures.push(`${label} bulle : bord horizontal ${r.left.toFixed(1)}–${r.right.toFixed(1)} hors de ${clientWidth}`)
+  console.log(`  ${label} bulle près du bas : ${r.top.toFixed(0)}–${r.bottom.toFixed(0)} px, barre d'onglets à ${nav.toFixed(0)} px`)
+}
+
+/** Les sous-onglets d'Échanges, « Historique » compris, sont tous visibles sans défiler. */
+async function checkExchangeTabsVisible(page, origin, label, failures) {
+  await page.goto(`${origin}/#/echanges`)
+  await page.reload()
+  await settle(page)
+  const width = await page.evaluate(() => document.documentElement.clientWidth)
+  const boxes = await page.getByRole('tab').evaluateAll((els) =>
+    els.map((el) => {
+      const b = el.getBoundingClientRect()
+      return { text: el.textContent.trim(), left: b.left, right: b.right }
+    }),
+  )
+  if (boxes.length < 4) failures.push(`${label} échanges : ${boxes.length} sous-onglets seulement (Historique manquant ?)`)
+  for (const b of boxes) {
+    if (b.left < -0.5 || b.right > width + 0.5) failures.push(`${label} échanges : sous-onglet « ${b.text} » hors écran (${b.left.toFixed(0)}–${b.right.toFixed(0)} sur ${width})`)
+  }
+}
+
+const preview = await startPreview()
+const browser = await chromium.launch()
+const failures = []
+try {
+  for (const [lang, L] of Object.entries(LANGS)) {
+    for (const size of WIDTHS) {
+      const label = `[${lang} ${size.width}px]`
+      const context = await browser.newContext({ viewport: size, deviceScaleFactor: 1, serviceWorkers: 'block' })
+      await context.clock.setFixedTime(new Date(TODAY))
+      await context.addInitScript(
+        ([key, value, langue]) => {
+          localStorage.setItem(key, value)
+          localStorage.setItem('langue', langue)
+        },
+        [storageKey, JSON.stringify(session), lang],
+      )
+      await interceptSupabase(context)
+      const page = await context.newPage()
+      page.on('pageerror', (e) => failures.push(`${label} erreur de page : ${e.message}`))
+      console.log(`${label}`)
+      for (const screen of screens(L)) {
+        try {
+          await runScreen(page, preview.origin, screen, label, failures)
+        } catch (e) {
+          failures.push(`${label} ${screen.name} : ${String(e.message).split('\n')[0]}`)
+        }
+      }
+      try {
+        await checkExchangeTabsVisible(page, preview.origin, label, failures)
+        if (size.width === 390) await checkBubbleAboveTabBar(page, preview.origin, L, label, failures)
+      } catch (e) {
+        failures.push(`${label} contrôles ciblés : ${String(e.message).split('\n')[0]}`)
+      }
+      await context.close()
+    }
+  }
+} finally {
+  await browser.close()
+  preview.stop()
+}
+
+if (failures.length > 0) {
+  console.error(`\n${failures.length} problème(s) de largeur :`)
+  for (const f of failures) console.error(`  - ${f}`)
+  process.exit(1)
+}
+console.log('\nAucun débordement.')
