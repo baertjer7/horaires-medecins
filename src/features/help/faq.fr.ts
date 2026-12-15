@@ -100,24 +100,26 @@ Le statut du mois s'affiche sous le titre : « En préparation », « Publié »
     audience: 'all',
     q: 'Comment échanger ou céder un de mes shifts ?',
     a: `1. Dans « Planning », ouvrez le mois concerné et touchez votre shift (une case à votre nom).
-2. Touchez le bouton « Échanger / Céder » qui apparaît en bas de l'écran.
+2. Une bulle « Échanger / Céder » s'ouvre aussitôt, collée à votre shift. Elle se place sous la case, ou au-dessus si la place manque (en fin de mois, par exemple) ; le planning défile au besoin pour que tout reste visible.
 3. Choisissez le « Type de demande » : « Échanger » (vous donnez votre shift et en recevez un autre) ou « Céder » (vous donnez votre shift sans contrepartie).
 4. Choisissez le « Destinataire » : « À un collègue » ou « À tous ».
 5. Pour un échange avec un collègue, choisissez le « Collègue », puis « Son shift en retour ».
-6. Touchez « Envoyer la demande ». Le message « Demande envoyée » confirme l'envoi.
+6. Touchez « Envoyer la demande ». La bulle affiche « Demande envoyée » puis se ferme toute seule.
+
+Pour fermer la bulle sans envoyer, touchez ✕, touchez à côté ou appuyez sur Échap.
 
 Votre demande se suit ensuite dans l'onglet « Échanges », sous « Envoyées ».`,
   },
   {
     id: 'echange-bouton-absent',
     audience: 'all',
-    q: 'Pourquoi le bouton « Échanger / Céder » n’apparaît-il pas ?',
-    a: `Il apparaît seulement si toutes ces conditions sont réunies :
+    q: 'Pourquoi la bulle « Échanger / Céder » ne s’ouvre-t-elle pas ?',
+    a: `Elle s'ouvre seulement si toutes ces conditions sont réunies :
 - vous avez touché un de vos propres shifts (pas celui d'un collègue, ni une case vide) ;
 - le mois est « Publié » : pas « En préparation », ni « Clôturé » ;
 - la date du shift est aujourd'hui ou plus tard : un shift passé ne s'échange plus.
 
-Un admin ne voit pas le bouton tant que le mode « Modifier » est actif : touchez d'abord « Terminé ». Les médecins sans login ne participent pas aux échanges ; un médecin occasionnel, qui a un login, y participe comme les autres.`,
+Un admin ne voit pas la bulle tant que le mode « Modifier » est actif : touchez d'abord « Terminé ». Les médecins sans login ne participent pas aux échanges ; un médecin occasionnel, qui a un login, y participe comme les autres.`,
   },
   {
     id: 'echange-reponse',
