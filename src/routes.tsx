@@ -12,6 +12,7 @@ import ExchangesPage from './features/exchanges/ExchangesPage'
 import CampaignsPage from './features/leave/CampaignsPage'
 import LeaveValidationPage from './features/leave/LeaveValidationPage'
 import MyCalendarPage from './features/leave/MyCalendarPage'
+import HelpPage from './features/help/HelpPage'
 import PlanningPage from './features/planning/PlanningPage'
 import PrintPage from './features/planning/PrintPage'
 import StatsPage from './features/stats/StatsPage'
@@ -42,6 +43,7 @@ export default function AppRoutes() {
           <Route path="/planning" element={<PlanningPage />} />
           <Route path="/echanges" element={<ExchangesPage />} />
           <Route path="/mes-conges" element={<MyCalendarPage />} />
+          <Route path="/aide" element={<HelpPage />} />
           <Route element={<RequireRole admin />}>
             <Route path="/gestion" element={<ManagePage />} />
             <Route path="/gestion/statistiques" element={<StatsPage />} />

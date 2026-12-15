@@ -1,0 +1,450 @@
+/**
+ * Aide en français. Décrit l'app telle qu'elle est (v1.2) : chaque libellé d'écran cité entre « … »
+ * est vérifié par `HelpPage.test.tsx` contre `src/i18n/fr.ts`. Mêmes `id`, dans le même ordre, que `faq.nl.ts`.
+ * `a` : paragraphes séparés par une ligne vide ; « - » pour une liste, « 1. » pour des étapes.
+ */
+export interface FaqEntry {
+  id: string
+  audience: 'all' | 'admin'
+  q: string
+  a: string
+}
+
+export const FAQ: FaqEntry[] = [
+  // ───────────────────────────────────────── Pour tous
+  {
+    id: 'connexion',
+    audience: 'all',
+    q: 'Comment me connecter ?',
+    a: `1. Ouvrez l'app, puis saisissez votre « E-mail » et votre « Mot de passe ».
+2. Touchez « Se connecter ».
+3. À la première connexion, l'app vous demande de choisir un mot de passe personnel (au moins 8 caractères) : saisissez-le deux fois.
+
+Votre identifiant et votre mot de passe provisoire vous sont remis par un admin. Les médecins extérieurs n'ont pas de connexion : ils apparaissent dans le planning, mais n'utilisent pas l'app.`,
+  },
+  {
+    id: 'mot-de-passe-oublie',
+    audience: 'all',
+    q: "J'ai oublié mon mot de passe, que faire ?",
+    a: `Demandez à un admin : l'app ne peut pas vous envoyer de lien par e-mail. L'admin vous remet un nouveau mot de passe provisoire.
+
+Connectez-vous avec ce mot de passe provisoire : l'app vous demande tout de suite d'en choisir un nouveau, personnel.`,
+  },
+  {
+    id: 'mot-de-passe-changer',
+    audience: 'all',
+    q: 'Puis-je changer mon mot de passe ?',
+    a: `Vous le choisissez vous-même à la première connexion, ou juste après une réinitialisation. L'app n'a pas d'écran pour le modifier ensuite : si vous voulez en changer, demandez à un admin de le réinitialiser, puis choisissez-en un nouveau à la connexion suivante.`,
+  },
+  {
+    id: 'langue',
+    audience: 'all',
+    q: 'Comment changer de langue (français / néerlandais) ?',
+    a: `- Sur téléphone : touchez FR ou NL, en haut de l'écran, à côté du point d'interrogation.
+- Sur ordinateur : FR | NL se trouve en bas de la colonne de gauche.
+
+Le changement est immédiat et l'app s'en souvient sur cet appareil. Au premier lancement, elle prend la langue de votre téléphone (néerlandais si c'est le cas, sinon français).`,
+  },
+  {
+    id: 'installer-iphone',
+    audience: 'all',
+    q: "Comment mettre l'app sur l'écran d'accueil de mon iPhone ?",
+    a: `1. Ouvrez l'adresse de l'app dans Safari.
+2. Touchez « Partager » (le carré avec une flèche vers le haut).
+3. Faites défiler, puis touchez « Sur l'écran d'accueil ».
+4. Touchez « Ajouter ».
+
+Une icône « Wacht » apparaît avec vos autres apps. Elle s'ouvre en plein écran, comme une app ordinaire, et vous y restez connecté.`,
+  },
+  {
+    id: 'installer-android',
+    audience: 'all',
+    q: "Comment installer l'app sur un téléphone Android ?",
+    a: `1. Ouvrez l'adresse de l'app dans Chrome.
+2. Ouvrez le menu de Chrome (les trois points).
+3. Touchez « Installer l'application » ou « Ajouter à l'écran d'accueil ».
+
+L'icône « Wacht » apparaît avec vos autres apps.`,
+  },
+  {
+    id: 'planning-lire',
+    audience: 'all',
+    q: 'Comment lire le planning ?',
+    a: `L'onglet « Planning » montre un mois, un jour par ligne. Chaque jour a cinq cases :
+- « Shift 1 » et « Shift 2 », chacun avec un shift de jour et un shift de nuit (« jour · nuit ») : J1 et N1, J2 et N2 ;
+- « X-shift » : le shift X, un seul par jour.
+
+Chaque case porte le nom du médecin, dans sa couleur. Les week-ends et les jours fériés sont marqués dans la grille. Si un médecin est en congé validé ce jour-là, la grille l'indique (« En congé »). Une case sans nom est vide.
+
+Un petit ! signale une « Alerte à contrôler » : par exemple deux shifts le même jour pour une personne, ou un shift pendant un congé. Seuls les admins les traitent ; vous n'avez rien à faire.`,
+  },
+  {
+    id: 'planning-mes-shifts',
+    audience: 'all',
+    q: 'Comment retrouver mes shifts, ou ceux d’un collègue ?',
+    a: `À l'ouverture, vos propres shifts sont mis en avant : ils ressortent, les autres s'estompent.
+
+- Touchez un nom dans la grille pour mettre ce médecin en avant lui aussi. Une barre en bas de l'écran (« Médecins colorés ») liste les médecins mis en avant.
+- Touchez un nom dans cette barre pour le retirer, ou « Tout effacer » pour tout retirer.`,
+  },
+  {
+    id: 'planning-mois',
+    audience: 'all',
+    q: 'Comment changer de mois ? Pourquoi un mois est-il vide ?',
+    a: `Utilisez les flèches à côté du titre (« Mois précédent », « Mois suivant »), ou glissez le doigt vers la gauche ou la droite sur la grille. « Aujourd'hui » vous ramène au mois en cours.
+
+Le statut du mois s'affiche sous le titre : « En préparation », « Publié », « Clôturé » ou « Corrigé après clôture ». Tant qu'un mois est en préparation, seuls les admins le voient : vous lisez « Ce mois n'est pas encore publié ». Il apparaît dès sa publication.`,
+  },
+  {
+    id: 'echanger-pas-a-pas',
+    audience: 'all',
+    q: 'Comment échanger ou céder un de mes shifts ?',
+    a: `1. Dans « Planning », ouvrez le mois concerné et touchez votre shift (une case à votre nom).
+2. Touchez le bouton « Échanger / Céder » qui apparaît en bas de l'écran.
+3. Choisissez le « Type de demande » : « Échanger » (vous donnez votre shift et en recevez un autre) ou « Céder » (vous donnez votre shift sans contrepartie).
+4. Choisissez le « Destinataire » : « À un collègue » ou « À tous ».
+5. Pour un échange avec un collègue, choisissez le « Collègue », puis « Son shift en retour ».
+6. Touchez « Envoyer la demande ». Le message « Demande envoyée » confirme l'envoi.
+
+Votre demande se suit ensuite dans l'onglet « Échanges », sous « Envoyées ».`,
+  },
+  {
+    id: 'echange-bouton-absent',
+    audience: 'all',
+    q: 'Pourquoi le bouton « Échanger / Céder » n’apparaît-il pas ?',
+    a: `Il apparaît seulement si toutes ces conditions sont réunies :
+- vous avez touché un de vos propres shifts (pas celui d'un collègue, ni une case vide) ;
+- le mois est « Publié » : pas « En préparation », ni « Clôturé » ;
+- la date du shift est aujourd'hui ou plus tard : un shift passé ne s'échange plus.
+
+Les médecins extérieurs ne participent pas aux échanges.`,
+  },
+  {
+    id: 'echange-reponse',
+    audience: 'all',
+    q: 'Comment répondre à une demande, ou retirer la mienne ?',
+    a: `Ouvrez l'onglet « Échanges ».
+
+- « Reçues » : les demandes qu'un collègue vous adresse. Touchez « Accepter » ou « Refuser ».
+- « Envoyées » : vos propres demandes. Tant qu'une demande est « En attente », touchez « Retirer » pour l'annuler.
+
+Une pastille sur l'onglet « Échanges » indique le nombre de demandes à traiter.`,
+  },
+  {
+    id: 'echange-ouvert',
+    audience: 'all',
+    q: 'Que veut dire « À tous » ? Comment répondre à une demande ouverte à tous ?',
+    a: `Avec « À tous », la demande est visible par tous les collègues, dans l'onglet « Ouvertes à tous ».
+
+- Si c'est une cession (« Céder ») : touchez « Reprendre ». Le premier collègue qui reprend le shift l'obtient.
+- Si c'est un échange (« Échanger ») : touchez « Proposer un de mes shifts » et choisissez le shift que vous offrez en retour. Le demandeur voit alors vos offres dans « Envoyées » (« Offres reçues ») et touche « Accepter » sur celle qu'il préfère.
+
+Vos propres demandes ne figurent pas dans cet onglet.`,
+  },
+  {
+    id: 'echange-validation',
+    audience: 'all',
+    q: 'Qui valide un échange ? Un admin doit-il intervenir ?',
+    a: `Non : un admin n'a rien à valider. Les deux personnes concernées doivent être d'accord, chacune de son côté :
+- le demandeur propose ;
+- l'autre accepte (« Accepter », ou « Reprendre » pour une cession).
+
+Dès que les deux ont dit oui, l'échange est « Conclu » et le planning change aussitôt : chaque shift passe à son nouveau titulaire.
+
+Un admin peut seulement annuler un échange déjà conclu (onglet « Historique », réservé aux admins) ; les shifts reviennent alors à leurs titulaires d'avant.`,
+  },
+  {
+    id: 'echange-statuts',
+    audience: 'all',
+    q: 'Que veulent dire les statuts des demandes ?',
+    a: `- « En attente » : la demande attend une réponse.
+- « Conclu » : les deux côtés sont d'accord, le planning est modifié.
+- « Refusée » : le collègue a refusé.
+- « Retirée » : le demandeur l'a retirée.
+- « Caduque » : le shift a changé entre-temps, la demande n'est plus valable.
+- « Annulée par un admin » : un admin a annulé un échange conclu.`,
+  },
+  {
+    id: 'conges-campagne',
+    audience: 'all',
+    q: 'Comment demander un congé pendant une campagne ?',
+    a: `Quand les admins ouvrent une campagne de congés, un bandeau en haut de l'onglet « Mes congés » l'annonce, avec sa date limite.
+
+1. Ouvrez « Mes congés » et choisissez le mois dans le calendrier.
+2. Touchez la date de début, puis la date de fin.
+3. Touchez « Demander ce congé », sous le calendrier.
+
+Votre demande est « En attente » jusqu'à la décision d'un admin : « Validé » ou « Refusé » (avec son commentaire éventuel). Elle apparaît dans la liste « Mes demandes ». Pour la retirer tant qu'elle est en attente, touchez-la dans le calendrier, puis « Retirer la demande ».`,
+  },
+  {
+    id: 'conges-derniere-minute',
+    audience: 'all',
+    q: 'Puis-je demander un congé hors campagne (dernière minute) ?',
+    a: `Oui, pour des dates à venir (la date de début est aujourd'hui ou plus tard). Une date passée est refusée : « Cette date est passée. Choisissez une date à venir. »
+
+La démarche est la même que pendant une campagne : touchez la date de début puis la date de fin, et confirmez. L'écran indique alors « Demande de dernière minute », et la demande porte l'étiquette « Dernière minute ». Un admin la valide ou la refuse.
+
+Vous pouvez la retirer (« Retirer la demande ») tant qu'elle est en attente et que le congé n'a pas commencé.`,
+  },
+  {
+    id: 'desiderata-campagne',
+    audience: 'all',
+    q: 'Comment indiquer des desiderata ?',
+    a: `Les desiderata sont des souhaits : un jour ou une nuit où vous préférez ne pas travailler. Ce ne sont pas des congés.
+
+1. Ouvrez « Mes congés ». Si deux modes sont proposés, choisissez « Desiderata » plutôt que « Congés ».
+2. Touchez une date du calendrier.
+3. Choisissez « Jour », « Nuit » ou « Les deux ».
+4. Pour annuler, touchez la date puis « Retirer ».
+
+Pendant une campagne de desiderata, les admins en tiennent compte en priorité : un médecin qui a un desiderata passe après les autres dans les suggestions pour cette case. Ce n'est pas une garantie : l'admin décide.`,
+  },
+  {
+    id: 'desiderata-derniere-minute',
+    audience: 'all',
+    q: 'Et les desiderata hors campagne (dernière minute) ?',
+    a: `Vous pouvez aussi marquer un desiderata pour une date à venir quand aucune campagne n'est ouverte. Il est alors marqué « Desiderata de dernière minute ».
+
+C'est un simple signal pour l'admin : il le voit au moment de remplir le planning (« desiderata · dernière minute »), mais cela ne vous place pas plus bas dans les suggestions. Vous pouvez le retirer tant que la date n'est pas passée.`,
+  },
+  {
+    id: 'notifications',
+    audience: 'all',
+    q: 'Comment suis-je prévenu(e) ? Y a-t-il des e-mails ou des alertes sur le téléphone ?',
+    a: `Non : les notifications sont uniquement dans l'app. Aucun e-mail, aucun SMS, aucune alerte sur l'écran verrouillé.
+
+Une pastille s'affiche sur un onglet (« Planning », « Échanges », « Mes congés », « Gestion ») quand quelque chose vous attend : mois publié, demande d'échange reçue, décision sur un congé, nouvelle campagne… Ouvrez l'onglet : la pastille disparaît. L'app se met à jour toutes les minutes et quand vous revenez dessus ; ouvrez-la de temps en temps.`,
+  },
+  {
+    id: 'imprimer',
+    audience: 'all',
+    q: 'Comment imprimer ou partager le planning d’un mois ?',
+    a: `1. Dans « Planning », affichez le mois voulu (il doit être publié).
+2. Touchez l'icône de partage en haut à droite (« Imprimer ou partager ce mois »).
+3. Touchez « Imprimer / PDF ».
+
+La page est mise en forme pour le papier ; vous pouvez aussi l'enregistrer en PDF. Un mois « En préparation » ne s'imprime pas. Pour revenir, touchez « ‹ Planning ».`,
+  },
+
+  // ───────────────────────────────────────── Pour les admins
+  {
+    id: 'admin-medecins',
+    audience: 'admin',
+    q: 'Comment ajouter un médecin ?',
+    a: `1. « Gestion » › « Médecins », puis « Nouveau médecin ».
+2. Renseignez « Prénom », « Nom », « Nom dans la grille » (court, tel qu'il s'affichera dans le planning), « E-mail », « Rôle » et « Date d'arrivée ».
+3. Touchez « Créer ».
+
+L'app génère un mot de passe provisoire et ne l'affiche qu'une seule fois : touchez « Copier » et transmettez-le au médecin. Il choisira le sien à sa première connexion.
+
+Vous pouvez ensuite modifier sa fiche (couleur, jours fixes, rôle…) et enregistrer.`,
+  },
+  {
+    id: 'admin-mdp',
+    audience: 'admin',
+    q: 'Un médecin a oublié son mot de passe : que faire ?',
+    a: `« Gestion » › « Médecins », ouvrez sa fiche, puis touchez « Réinitialiser le mot de passe ». Un nouveau mot de passe provisoire s'affiche une seule fois : copiez-le et transmettez-le. Le médecin en choisit un nouveau dès sa connexion.
+
+Votre propre rôle et votre propre login ne se modifient pas depuis cet écran.`,
+  },
+  {
+    id: 'admin-externes',
+    audience: 'admin',
+    q: 'Comment gérer un médecin extérieur ?',
+    a: `À la création, cochez « Médecin extérieur (sans login) » : le médecin n'a ni e-mail ni mot de passe, et n'utilise pas l'app.
+
+Il est rangé dans le groupe « Extérieurs » de la liste. Dans la bulle de choix, il apparaît dans « Médecins extérieurs », hors des « Suggestions » : vous pouvez l'attribuer à une case, mais l'app ne le propose pas d'elle-même. Il ne participe pas aux échanges.`,
+  },
+  {
+    id: 'admin-depart',
+    audience: 'admin',
+    q: 'Comment gérer le départ d’un médecin, et peut-on le supprimer ?',
+    a: `Ouvrez sa fiche dans « Gestion » › « Médecins ». Sa fiche et son historique sont toujours conservés.
+
+- Médecin avec login : touchez « Supprimer le login », indiquez la « Date de départ », puis « Confirmer la suppression ». Son accès à l'app est retiré, il passe dans le groupe « Partis » et n'est plus proposé après cette date.
+- Médecin extérieur : touchez « Marquer comme parti », indiquez la « Date de départ », puis « Confirmer le départ ».
+- « Supprimer définitivement » : possible seulement si le médecin n'a aucun historique (shifts, congés, échanges, alertes). L'action est irréversible. Sinon, utilisez l'une des deux options précédentes.`,
+  },
+  {
+    id: 'admin-remplir',
+    audience: 'admin',
+    q: 'Comment remplir un mois ?',
+    a: `1. Ouvrez « Planning », choisissez le mois, puis touchez « Modifier » en haut à droite.
+2. Touchez une case : une bulle de choix s'ouvre juste à côté.
+3. Choisissez un médecin dans la bulle. « Laisser vide » vide la case.
+4. Continuez case par case. Chaque choix est enregistré tout de suite.
+5. Touchez « Terminé » pour quitter ce mode.
+
+Au-dessus de la grille, la section « Fériés à venir » aide à répartir les fériés des trois prochains mois : elle rappelle qui les a faits l'an dernier et suggère un médecin.`,
+  },
+  {
+    id: 'admin-suggestions',
+    audience: 'admin',
+    q: 'Comment lire les suggestions de la bulle ?',
+    a: `La bulle classe les médecins en trois groupes : « Suggestions », « Autres médecins » et « Médecins extérieurs ». Les médecins en tête sont les plus utiles pour rapprocher chacun de ses cibles.
+
+Chaque suggestion est expliquée en quelques mots, par exemple :
+- 5 % de nuits sous la cible, ou 3 % de week-ends au-dessus de la cible ;
+- pénibilité sous la cible (1,22 pour 1,29) ;
+- a fait ce férié l'an dernier, ou pas encore d'historique ;
+- dans la cible.
+
+Des étiquettes préviennent d'un obstacle : « congé » (congé validé), « desiderata », « déjà ce jour » (un autre shift le même jour). Un médecin libre passe avant un desiderata, puis « déjà ce jour », puis un congé. L'étiquette « desiderata · dernière minute » est un simple signal : elle ne repousse pas le médecin.
+
+Les mentions (hors période), pas encore arrivé et parti concernent les dates hors de la présence du médecin. Ce ne sont que des conseils : vous pouvez toujours choisir qui vous voulez.`,
+  },
+  {
+    id: 'admin-vers-ou-on-va',
+    audience: 'admin',
+    q: 'Que montre le tableau « Vers où on va » ?',
+    a: `Sous la grille, en mode « Modifier », il compare chaque médecin à des cibles. Pour chaque médecin et chaque indicateur (« Week-ends », « Nuits », « Pénibilité »), une ligne indique la valeur avant ce mois, puis avec ce mois (avant ce mois → avec ce mois), et un statut :
+- « ✓ dans la cible » ;
+- « ↗ se rapproche » : ce mois rapproche le médecin de la cible ;
+- « ↘ s'éloigne » : ce mois l'en éloigne (avec la mention au-dessus ou en dessous de la cible) ;
+- « = inchangé » ;
+- « — » : pas assez de données (par exemple le premier mois de la période, ou un médecin sans aucune heure).
+
+Les médecins déjà dans la cible sont regroupés dans une ligne repliée (par exemple : 3 médecins dans la cible).
+
+Le tableau compte du début de l'année (ou de la date de début des statistiques) jusqu'à la fin du mois affiché. Pour un mois antérieur à cette date, il affiche « Statistiques à partir du » suivi de la date, au lieu des chiffres.`,
+  },
+  {
+    id: 'admin-cibles',
+    audience: 'admin',
+    q: 'D’où viennent les cibles (42 %, 35 %, 1,29) ?',
+    a: `Une cible est la valeur qu'aurait chaque médecin si tous les shifts de la période étaient répartis à parts égales. Elle se calcule sur toutes les heures théoriques (cinq shifts chaque jour, week-ends et fériés compris), avec les durées et les coefficients de « Réglages ».
+
+Avec les réglages actuels, sur une année :
+- « Nuits » : environ 42 % des heures sont des heures de nuit ;
+- « Week-ends » : environ 35 % des heures tombent un week-end ;
+- « Pénibilité » : environ 1,29 en moyenne (coefficient moyen d'une heure prestée).
+
+Un médecin à temps plein qui reçoit sa part équitable se retrouve donc près de ces trois chiffres. Les chiffres exacts changent avec les durées des shifts, les coefficients et le calendrier de l'année ; ils sont affichés dans le titre du tableau.
+
+Les seuils de couleur (« Seuils de couleur » dans « Réglages ») fixent l'écart à partir duquel un médecin n'est plus « dans la cible » : seulement des indicateurs, rien ne se bloque.`,
+  },
+  {
+    id: 'admin-exces',
+    audience: 'admin',
+    q: 'À quoi sert l’interrupteur « Excès » ?',
+    a: `Au-dessus de la grille, en mode « Modifier », « Excès » colore les cases en dégradé là où un médecin dépasse sa cible. Choisissez un indicateur : « Aucun », « Week-ends », « Nuits » ou « Pénibilité ». Plus la teinte est foncée, plus l'excès est fort ; une légende s'affiche sous l'interrupteur.
+
+Il reste grisé (« Disponible quand le mois est complet ») tant que toutes les cases du mois ne sont pas remplies, et il est absent pour un mois antérieur à la date de début des statistiques. Quand il est actif, la mise en avant des médecins est suspendue.`,
+  },
+  {
+    id: 'admin-publier',
+    audience: 'admin',
+    q: 'Comment publier, clôturer ou rouvrir un mois ?',
+    a: `En mode « Modifier », les boutons dépendent du statut du mois :
+- « En préparation » : « Publier le mois ». Le mois devient visible pour tous et les échanges s'ouvrent.
+- « Publié » : « Clôturer le mois » (après confirmation : le mois est figé, en lecture seule pour tous, plus d'échanges) ou « Repasser en préparation ».
+- « Clôturé » : plus aucun bouton de statut.
+
+« Repasser en préparation » est bloqué tant que des échanges ont été conclus sur ce mois : annulez-les d'abord (« Échanges » › « Historique »). Un mois clôturé peut encore être corrigé par un admin : il passe alors à « Corrigé après clôture ».`,
+  },
+  {
+    id: 'admin-campagnes',
+    audience: 'admin',
+    q: 'Comment ouvrir une campagne de congés ou de desiderata ?',
+    a: `1. « Gestion » › « Congés et campagnes », section « Campagnes ».
+2. Touchez « Nouvelle campagne ».
+3. Choisissez le « Type » (congés ou desiderata), la « Date limite », le « Premier mois » et le « Dernier mois ».
+4. Touchez « Ouvrir la campagne ».
+
+Les médecins voient la campagne dans « Mes congés ». Quand la période de saisie est finie, touchez « Verrouiller » ; « Rouvrir » remet la campagne en route.`,
+  },
+  {
+    id: 'admin-conges-valider',
+    audience: 'admin',
+    q: 'Comment valider ou refuser des congés ?',
+    a: `« Gestion » › « Congés et campagnes », plus bas : la section « Validation des congés ». Choisissez le mois ; la liste « Demandes en attente » en donne le détail, avec les jours déjà validés et les absents par jour.
+
+Pour chaque demande, ajoutez si vous voulez un « Commentaire (facultatif) », puis touchez « Valider » ou « Refuser ». Le médecin voit la décision dans « Mes congés ». Les demandes de dernière minute portent l'étiquette « Dernière minute ».
+
+Un congé validé ne vide pas le planning : si le médecin a déjà un shift ce jour-là, une alerte vous le signale (« Shift pendant un congé validé »). Pour annuler un congé validé, utilisez « Annuler » dans la liste « Congés validés » : il reste dans l'historique, marqué annulé.`,
+  },
+  {
+    id: 'admin-conge-encoder',
+    audience: 'admin',
+    q: 'Comment encoder un congé déjà accordé ?',
+    a: `En bas de « Gestion » › « Congés et campagnes », section « Encoder un congé validé » :
+1. Choisissez le « Médecin ».
+2. Indiquez les dates « Du » et « Au ».
+3. Touchez « Encoder le congé ».
+
+Le congé est validé tout de suite, sans passer par une demande.`,
+  },
+  {
+    id: 'admin-derniere-minute',
+    audience: 'admin',
+    q: 'Comment traiter les demandes de dernière minute ?',
+    a: `- Les congés hors campagne arrivent dans « Demandes en attente » (« Gestion » › « Congés et campagnes »), avec l'étiquette « Dernière minute ». Validez ou refusez comme les autres.
+- Les desiderata hors campagne n'ont rien à valider : ils s'affichent dans la bulle de choix sous la forme « desiderata · dernière minute », en couleur ambre. C'est un signal pour vous ; il ne change pas le classement des suggestions.`,
+  },
+  {
+    id: 'admin-alertes',
+    audience: 'admin',
+    q: 'Que faire des alertes ?',
+    a: `« Gestion » › « Alertes » (une pastille indique le nombre à traiter) liste les points à contrôler :
+- « Deux shifts de jour le même jour » ;
+- « Deux shifts de nuit la même nuit » ;
+- « Nuit suivie d'un shift de jour le lendemain » ;
+- « Shift pendant un congé validé » ;
+- « Shift sur un desiderata ».
+
+Touchez « Voir dans le planning » pour corriger la case, ou « Retirer » (avec un commentaire facultatif) si l'alerte est acceptée : elle disparaît de la grille. Une alerte ne bloque jamais rien.`,
+  },
+  {
+    id: 'admin-stats',
+    audience: 'admin',
+    q: 'Que montrent les statistiques ?',
+    a: `« Gestion » › « Statistiques » compte les mois publiés et clôturés, en heures prestées. Trois onglets :
+- « Équité » : pour chaque médecin, « Nuits », « Week-ends », « Fériés » et « Pénibilité » comparés au « Groupe », avec le choix de l'« Année » et de la « Vue » (« Année en cours », « Moyenne par mois », « Comparaison année précédente ») ; touchez un médecin pour sa fiche ;
+- « Congés » : congés validés, vacances scolaires et demandes refusées ;
+- « Fériés à venir ».
+
+Les couleurs sont des indicateurs : elles ne bloquent rien.`,
+  },
+  {
+    id: 'admin-stats-debut',
+    audience: 'admin',
+    q: 'À quoi sert la date de début des statistiques ?',
+    a: `Dans « Gestion » › « Réglages », « Début des statistiques » fixe la date à partir de laquelle les shifts comptent. Les shifts plus anciens restent visibles dans le planning, mais ne comptent dans aucune statistique, moyenne ni suggestion.
+
+Pour un mois antérieur à cette date, le tableau « Vers où on va » n'a pas de cibles, l'interrupteur « Excès » est absent et les suggestions n'ont pas de raison chiffrée.`,
+  },
+  {
+    id: 'admin-reglages',
+    audience: 'admin',
+    q: 'Que contiennent les réglages ?',
+    a: `« Gestion » › « Réglages » :
+- « Durées des shifts » : les heures de chaque shift, utilisées par toutes les statistiques ;
+- « Coefficients de pénibilité » : le plus élevé des coefficients applicables à un shift est retenu ;
+- « Jours fériés » : retirer ou ajouter une date ;
+- « Vacances scolaires » : pour les statistiques de congés ;
+- « Seuils de couleur » : à partir de quel écart une valeur est colorée en orange ou en rouge ;
+- « Début des statistiques ».
+
+Chaque modification est enregistrée (« Enregistré »).`,
+  },
+  {
+    id: 'admin-journal',
+    audience: 'admin',
+    q: 'Où voir qui a modifié quoi (journal) ?',
+    a: `« Gestion » › « Journal et export » liste les modifications, de la plus récente à la plus ancienne : shifts, médecins, mois, échanges, congés, réglages… Filtrez par « Mois », par « Médecin » et par « Type », et naviguez avec « Plus ancien » et « Plus récent ».`,
+  },
+  {
+    id: 'admin-export',
+    audience: 'admin',
+    q: 'Comment exporter les données vers Excel ?',
+    a: `« Gestion » › « Journal et export », puis touchez « Tout exporter ». L'app prépare un classeur Excel avec l'ensemble des données (médecins, planning, congés, échanges…) et le télécharge sur votre appareil.`,
+  },
+  {
+    id: 'admin-sauvegarde',
+    audience: 'admin',
+    q: 'Les données sont-elles sauvegardées ?',
+    a: `Oui : chaque nuit, une copie complète des données (Excel, CSV et JSON) est enregistrée automatiquement dans un dépôt privé, sans rien à faire dans l'app. Si vous constatez un jour qu'aucune nouvelle copie n'a été enregistrée, prévenez la personne qui gère la mise en ligne.
+
+L'export « Tout exporter » reste utile pour garder une copie à un moment précis.`,
+  },
+]

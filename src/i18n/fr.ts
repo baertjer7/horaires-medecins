@@ -635,6 +635,14 @@ export const fr = {
   'stats.sheet.evolution': 'Évolution mensuelle {year}',
   'stats.sheet.month': 'Mois',
   'stats.sheet.hours': 'Heures',
+  'help.title': 'Aide',
+  'help.open': '? — Aide',
+  'help.intro': 'Touchez une question pour voir la réponse.',
+  'help.search': 'Rechercher dans l’aide',
+  'help.searchPlaceholder': 'Rechercher une question…',
+  'help.section.all': 'Pour tous',
+  'help.section.admin': 'Pour les admins',
+  'help.empty': 'Aucune question ne correspond.',
 } satisfies Record<string, string>
 
 export type MessageKey = keyof typeof fr

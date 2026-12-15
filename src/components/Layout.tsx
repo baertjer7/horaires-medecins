@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { useBadges } from '../features/notifications/useBadges'
 import { useT } from '../i18n'
@@ -63,7 +63,14 @@ export default function Layout({ badges = {} }: { badges?: Badges }) {
     <div className="min-h-screen lg:pl-[var(--sidebar-width)]">
       <main className="pb-[calc(var(--nav-height)+var(--space-4))] lg:pb-0">
         {/* Mobile : FR | NL dans un bandeau discret en haut du contenu (la barre d'onglets n'a pas la place). */}
-        <div className="flex justify-end px-4 pt-2 lg:hidden">
+        <div className="flex items-center justify-end gap-1 px-4 pt-2 lg:hidden">
+          <Link
+            to="/aide"
+            aria-label={t('help.open')}
+            className="flex min-h-8 min-w-8 items-center justify-center rounded-full text-sm font-semibold text-[var(--color-accent)] active:opacity-60"
+          >
+            ?
+          </Link>
           <LanguageSwitch />
         </div>
         <Outlet />
@@ -75,7 +82,18 @@ export default function Layout({ badges = {} }: { badges?: Badges }) {
         {tabs.map((tab) => (
           <TabLink key={tab.to} tab={tab} />
         ))}
-        <LanguageSwitch className="hidden lg:mt-auto lg:flex lg:px-3" />
+        {/* Sur mobile, l'aide est le « ? » du bandeau du haut. */}
+        <NavLink
+          to="/aide"
+          className={({ isActive }) =>
+            `mt-auto hidden items-center rounded-[var(--radius-md)] px-3 py-2 text-base lg:flex ${
+              isActive ? 'font-semibold text-[var(--color-accent)] lg:bg-[var(--color-surface)]' : 'text-[var(--color-text-muted)]'
+            }`
+          }
+        >
+          {t('help.title')}
+        </NavLink>
+        <LanguageSwitch className="hidden lg:flex lg:px-3" />
       </nav>
     </div>
   )

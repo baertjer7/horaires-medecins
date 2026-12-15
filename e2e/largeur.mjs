@@ -136,6 +136,16 @@ function screens(L) {
     },
     { name: 'échanges', hash: '#/echanges', each: 'tab', has: ['[role=tab]', '[role=tabpanel]'] },
     { name: 'mes congés', hash: '#/mes-conges', has: ['main button'] },
+    {
+      name: 'aide',
+      hash: '#/aide',
+      has: ['main input[type=search]', 'main details'],
+      setup: async (page) => {
+        // Toutes les réponses ouvertes : les plus longues (NL, listes) doivent aussi tenir dans la largeur.
+        await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)))
+        await settle(page)
+      },
+    },
     { name: 'mot de passe', hash: '#/mot-de-passe', has: ['form input'] },
     { name: 'impression', hash: '#/imprimer/2026/12', has: ['table, [role=table]'] },
     { name: 'gestion', hash: '#/gestion', has: ['main ul li'] },

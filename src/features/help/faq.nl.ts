@@ -1,0 +1,445 @@
+/**
+ * Hulp in het Nederlands (Vlaams, aanspreekvorm « u » zoals in `src/i18n/nl.ts`). Elk schermlabel tussen "…"
+ * wordt in `HelpPage.test.tsx` getoetst aan `src/i18n/nl.ts`. Zelfde `id`'s, in dezelfde volgorde, als `faq.fr.ts`.
+ * `a`: alinea's gescheiden door een lege regel; "- " voor een lijst, "1. " voor stappen.
+ */
+import type { FaqEntry } from './faq.fr'
+
+export const FAQ: FaqEntry[] = [
+  // ───────────────────────────────────────── Voor iedereen
+  {
+    id: 'connexion',
+    audience: 'all',
+    q: 'Hoe meld ik me aan?',
+    a: `1. Open de app en vul uw "E-mailadres" en uw "Wachtwoord" in.
+2. Tik op "Aanmelden".
+3. Bij de eerste aanmelding vraagt de app u een persoonlijk wachtwoord te kiezen (minstens 8 tekens): voer het twee keer in.
+
+Uw login en uw tijdelijk wachtwoord krijgt u van een admin. Toegelaten artsen hebben geen login: ze staan wel in de planning, maar gebruiken de app niet.`,
+  },
+  {
+    id: 'mot-de-passe-oublie',
+    audience: 'all',
+    q: 'Ik ben mijn wachtwoord vergeten, wat nu?',
+    a: `Vraag het aan een admin: de app kan u geen link per e-mail sturen. De admin geeft u een nieuw tijdelijk wachtwoord.
+
+Meld u aan met dat tijdelijk wachtwoord: de app vraagt meteen om een nieuw, persoonlijk wachtwoord te kiezen.`,
+  },
+  {
+    id: 'mot-de-passe-changer',
+    audience: 'all',
+    q: 'Kan ik mijn wachtwoord wijzigen?',
+    a: `U kiest het zelf bij de eerste aanmelding, of net na een reset. De app heeft geen scherm om het daarna nog te wijzigen: wilt u een ander wachtwoord, vraag dan aan een admin om het opnieuw in te stellen en kies bij de volgende aanmelding een nieuw.`,
+  },
+  {
+    id: 'langue',
+    audience: 'all',
+    q: 'Hoe wijzig ik de taal (Frans / Nederlands)?',
+    a: `- Op de gsm: tik op FR of NL, bovenaan het scherm, naast het vraagteken.
+- Op de computer: FR | NL staat onderaan in de linkerkolom.
+
+De taal verandert meteen en de app onthoudt uw keuze op dit toestel. Bij de eerste start neemt de app de taal van uw gsm (Nederlands of anders Frans).`,
+  },
+  {
+    id: 'installer-iphone',
+    audience: 'all',
+    q: 'Hoe zet ik de app op het beginscherm van mijn iPhone?',
+    a: `1. Open het adres van de app in Safari.
+2. Tik op "Deel" (het vierkantje met een pijl naar boven).
+3. Scrol naar beneden en tik op "Zet op beginscherm".
+4. Tik op "Voeg toe".
+
+Er verschijnt een icoon "Wacht" tussen uw andere apps. De app opent op volledig scherm, zoals een gewone app, en u blijft aangemeld.`,
+  },
+  {
+    id: 'installer-android',
+    audience: 'all',
+    q: 'Hoe installeer ik de app op een Android-gsm?',
+    a: `1. Open het adres van de app in Chrome.
+2. Open het menu van Chrome (de drie puntjes).
+3. Tik op "App installeren" of "Toevoegen aan startscherm".
+
+Het icoon "Wacht" verschijnt tussen uw andere apps.`,
+  },
+  {
+    id: 'planning-lire',
+    audience: 'all',
+    q: 'Hoe lees ik de planning?',
+    a: `Het tabblad "Planning" toont één maand, met één dag per lijn. Elke dag heeft vijf vakjes:
+- "Shift 1" en "Shift 2", elk met een dagshift en een nachtshift ("dag · nacht"): D1 en N1, D2 en N2;
+- "X-shift": de X-shift, één per dag.
+
+Elk vakje toont de naam van de arts, in zijn of haar kleur. Weekends en feestdagen zijn aangeduid in het rooster. Heeft een arts die dag goedgekeurd verlof, dan staat dat in het rooster ("Met verlof"). Een vakje zonder naam is leeg.
+
+Een klein uitroepteken ! wijst op een "Te controleren melding": bijvoorbeeld twee shifts op dezelfde dag voor één persoon, of een shift tijdens verlof. Alleen admins behandelen die; u hoeft niets te doen.`,
+  },
+  {
+    id: 'planning-mes-shifts',
+    audience: 'all',
+    q: 'Hoe vind ik mijn shifts terug, of die van een collega?',
+    a: `Bij het openen worden uw eigen shifts benadrukt: ze vallen op, de andere vervagen.
+
+- Tik op een naam in het rooster om ook die arts te markeren. Een balk onderaan het scherm ("Gemarkeerde artsen") toont wie gemarkeerd is.
+- Tik op een naam in die balk om hem weg te nemen, of op "Alles wissen" om alles weg te nemen.`,
+  },
+  {
+    id: 'planning-mois',
+    audience: 'all',
+    q: 'Hoe ga ik naar een andere maand? Waarom is een maand leeg?',
+    a: `Gebruik de pijltjes naast de titel ("Vorige maand", "Volgende maand"), of veeg met uw vinger naar links of rechts over het rooster. "Vandaag" brengt u terug naar de huidige maand.
+
+De status van de maand staat onder de titel: "In voorbereiding", "Gepubliceerd", "Afgesloten" of "Gecorrigeerd na afsluiting". Zolang een maand in voorbereiding is, zien alleen admins ze: u leest dan "Deze maand is nog niet gepubliceerd". Ze verschijnt zodra ze gepubliceerd is.`,
+  },
+  {
+    id: 'echanger-pas-a-pas',
+    audience: 'all',
+    q: 'Hoe ruil ik een van mijn shifts, of draag ik hem over?',
+    a: `1. Open in "Planning" de maand in kwestie en tik op uw shift (een vakje met uw naam).
+2. Tik op de knop "Ruilen / Overdragen" die onderaan het scherm verschijnt.
+3. Kies de "Soort aanvraag": "Ruil" (u geeft uw shift en krijgt een andere) of "Overdracht" (u geeft uw shift zonder tegenprestatie).
+4. Kies de "Ontvanger": "Gerichte aanvraag" (aan één collega) of "Open aanvraag" (aan iedereen).
+5. Voor een ruil met een collega kiest u de "Collega" en daarna "Shift in ruil".
+6. Tik op "Aanvraag verzenden". De melding "Aanvraag verzonden" bevestigt het.
+
+Daarna volgt u uw aanvraag op in het tabblad "Ruilen", onder "Verzonden".`,
+  },
+  {
+    id: 'echange-bouton-absent',
+    audience: 'all',
+    q: 'Waarom verschijnt de knop "Ruilen / Overdragen" niet?',
+    a: `Hij verschijnt alleen als aan al deze voorwaarden voldaan is:
+- u hebt op een van uw eigen shifts getikt (niet op die van een collega, en niet op een leeg vakje);
+- de maand is "Gepubliceerd": niet "In voorbereiding" en niet "Afgesloten";
+- de datum van de shift is vandaag of later: een shift uit het verleden kan niet meer geruild worden.
+
+Toegelaten artsen nemen niet deel aan ruilen.`,
+  },
+  {
+    id: 'echange-reponse',
+    audience: 'all',
+    q: 'Hoe antwoord ik op een aanvraag, of trek ik de mijne in?',
+    a: `Open het tabblad "Ruilen".
+
+- "Ontvangen": de aanvragen die een collega aan u richt. Tik op "Aanvaarden" of "Weigeren".
+- "Verzonden": uw eigen aanvragen. Zolang een aanvraag "Wacht op antwoord", tikt u op "Intrekken" om ze te annuleren.
+
+Een bolletje op het tabblad "Ruilen" toont het aantal aanvragen dat u nog moet behandelen.`,
+  },
+  {
+    id: 'echange-ouvert',
+    audience: 'all',
+    q: 'Wat betekent "Open aanvraag"? Hoe antwoord ik op een aanvraag aan iedereen?',
+    a: `Bij een "Open aanvraag" kunnen alle collega's de aanvraag zien, in het tabblad "Open aanvragen".
+
+- Is het een overdracht ("Overdracht"): tik op "Overnemen". De eerste collega die de shift overneemt, krijgt hem.
+- Is het een ruil ("Ruil"): tik op "Een van mijn shifts aanbieden" en kies de shift die u in ruil geeft. De aanvrager ziet uw aanbod dan bij "Verzonden" ("Ontvangen aanbod") en tikt op "Aanvaarden" bij het aanbod dat hem past.
+
+Uw eigen aanvragen staan niet in dit tabblad.`,
+  },
+  {
+    id: 'echange-validation',
+    audience: 'all',
+    q: 'Wie keurt een ruil goed? Moet een admin tussenkomen?',
+    a: `Nee: een admin hoeft niets goed te keuren. De twee betrokken personen moeten akkoord gaan, elk langs zijn kant:
+- de aanvrager stelt voor;
+- de andere aanvaardt ("Aanvaarden", of "Overnemen" bij een overdracht).
+
+Zodra beiden ja gezegd hebben, is de ruil "Afgerond" en wijzigt de planning meteen: elke shift gaat naar zijn nieuwe titularis.
+
+Een admin kan enkel een reeds afgeronde ruil annuleren (tabblad "Geschiedenis", alleen voor admins); de shifts gaan dan terug naar wie ze vóór de ruil had.`,
+  },
+  {
+    id: 'echange-statuts',
+    audience: 'all',
+    q: 'Wat betekenen de statussen van de aanvragen?',
+    a: `- "Wacht op antwoord": de aanvraag wacht op een antwoord.
+- "Afgerond": beide kanten zijn akkoord, de planning is aangepast.
+- "Geweigerd": de collega heeft geweigerd.
+- "Ingetrokken": de aanvrager heeft ze ingetrokken.
+- "Vervallen": de shift is intussen gewijzigd, de aanvraag is niet meer geldig.
+- "Geannuleerd door een admin": een admin heeft een afgeronde ruil geannuleerd.`,
+  },
+  {
+    id: 'conges-campagne',
+    audience: 'all',
+    q: 'Hoe vraag ik verlof aan tijdens een aanvraagronde?',
+    a: `Wanneer de admins een aanvraagronde voor verlof openen, kondigt een balk bovenaan het tabblad "Mijn verlof" ze aan, met de uiterste datum.
+
+1. Open "Mijn verlof" en kies de maand in de kalender.
+2. Tik op de begindatum en daarna op de einddatum.
+3. Tik op "Dit verlof aanvragen", onder de kalender.
+
+Uw aanvraag is "In behandeling" tot een admin beslist: "Goedgekeurd" of "Geweigerd" (eventueel met opmerking). Ze staat in de lijst "Mijn aanvragen". Wilt u ze intrekken zolang ze in behandeling is, tik dan in de kalender op de aanvraag en daarna op "Aanvraag intrekken".`,
+  },
+  {
+    id: 'conges-derniere-minute',
+    audience: 'all',
+    q: 'Kan ik verlof aanvragen buiten een aanvraagronde (last-minute)?',
+    a: `Ja, voor data in de toekomst (de begindatum is vandaag of later). Een datum uit het verleden wordt geweigerd: "Deze datum is voorbij. Kies een datum in de toekomst."
+
+U gaat te werk zoals tijdens een aanvraagronde: tik op de begindatum en daarna op de einddatum, en bevestig. Het scherm toont dan "Last-minute aanvraag" en de aanvraag krijgt het label "Last-minute". Een admin keurt ze goed of af.
+
+U kunt ze intrekken ("Aanvraag intrekken") zolang ze in behandeling is en het verlof nog niet begonnen is.`,
+  },
+  {
+    id: 'desiderata-campagne',
+    audience: 'all',
+    q: 'Hoe geef ik desiderata door?',
+    a: `Desiderata zijn wensen: een dag of nacht waarop u liever niet werkt. Het is geen verlof.
+
+1. Open "Mijn verlof". Worden twee modi aangeboden, kies dan "Desiderata" in plaats van "Verlof".
+2. Tik op een datum in de kalender.
+3. Kies "Dag", "Nacht" of "Beide".
+4. Om te annuleren tikt u op de datum en daarna op "Wegnemen".
+
+Tijdens een aanvraagronde voor desiderata houden de admins er eerst rekening mee: een arts met een desiderata komt bij de suggesties voor dat vakje achteraan. Het is geen garantie: de admin beslist.`,
+  },
+  {
+    id: 'desiderata-derniere-minute',
+    audience: 'all',
+    q: 'En desiderata buiten een aanvraagronde (last-minute)?',
+    a: `U kunt ook een desiderata doorgeven voor een datum in de toekomst als er geen aanvraagronde open is. Ze wordt dan gemarkeerd als "Last-minute desiderata".
+
+Het is enkel een signaal voor de admin: die ziet het bij het invullen van de planning ("desiderata · last-minute"), maar u komt er niet lager door in de suggesties. U kunt ze weghalen zolang de datum niet voorbij is.`,
+  },
+  {
+    id: 'notifications',
+    audience: 'all',
+    q: 'Hoe word ik verwittigd? Zijn er e-mails of meldingen op de gsm?',
+    a: `Nee: de meldingen zitten alleen in de app. Geen e-mail, geen sms, geen melding op het vergrendelde scherm.
+
+Op een tabblad ("Planning", "Ruilen", "Mijn verlof", "Beheer") verschijnt een bolletje als er iets op u wacht: een gepubliceerde maand, een ontvangen ruilaanvraag, een beslissing over verlof, een nieuwe aanvraagronde… Open het tabblad en het bolletje verdwijnt. De app ververst elke minuut en wanneer u ernaar terugkeert; open ze dus af en toe.`,
+  },
+  {
+    id: 'imprimer',
+    audience: 'all',
+    q: 'Hoe druk ik de planning van een maand af of deel ik ze?',
+    a: `1. Toon in "Planning" de gewenste maand (ze moet gepubliceerd zijn).
+2. Tik op het deelicoon rechtsboven ("Deze maand afdrukken of delen").
+3. Tik op "Afdrukken / PDF".
+
+De pagina is opgemaakt voor papier; u kunt ze ook als PDF bewaren. Een maand "In voorbereiding" kan niet afgedrukt worden. Om terug te keren tikt u op "‹ Planning".`,
+  },
+
+  // ───────────────────────────────────────── Voor admins
+  {
+    id: 'admin-medecins',
+    audience: 'admin',
+    q: 'Hoe voeg ik een arts toe?',
+    a: `1. "Beheer" › "Artsen", en dan "Nieuwe arts".
+2. Vul "Voornaam", "Achternaam", "Naam in de planning" (kort, zoals hij in de planning verschijnt), "E-mailadres", "Rol" en "Aankomstdatum" in.
+3. Tik op "Aanmaken".
+
+De app maakt een tijdelijk wachtwoord aan en toont het slechts één keer: tik op "Kopiëren" en bezorg het aan de arts. Die kiest zijn eigen wachtwoord bij de eerste aanmelding.
+
+Daarna kunt u het dossier nog aanpassen (kleur, vaste dagen, rol…) en opslaan.`,
+  },
+  {
+    id: 'admin-mdp',
+    audience: 'admin',
+    q: 'Een arts is zijn wachtwoord vergeten: wat doe ik?',
+    a: `"Beheer" › "Artsen", open zijn dossier en tik op "Wachtwoord opnieuw instellen". Er verschijnt eenmalig een nieuw tijdelijk wachtwoord: kopieer het en bezorg het door. De arts kiest meteen bij de aanmelding een nieuw wachtwoord.
+
+Uw eigen rol en uw eigen login kunt u niet vanuit dit scherm wijzigen.`,
+  },
+  {
+    id: 'admin-externes',
+    audience: 'admin',
+    q: 'Hoe beheer ik een toegelaten arts?',
+    a: `Vink bij het aanmaken "Toegelaten arts (zonder login)" aan: de arts heeft geen e-mailadres of wachtwoord en gebruikt de app niet.
+
+Hij staat in de groep "Toegelaten artsen" van de lijst. In de keuzebel staat hij onder "Toegelaten artsen", buiten de "Suggesties": u kunt hem aan een vakje toewijzen, maar de app stelt hem zelf niet voor. Hij neemt niet deel aan ruilen.`,
+  },
+  {
+    id: 'admin-depart',
+    audience: 'admin',
+    q: 'Hoe regel ik het vertrek van een arts, en kan ik hem verwijderen?',
+    a: `Open zijn dossier in "Beheer" › "Artsen". Zijn dossier en geschiedenis blijven altijd bewaard.
+
+- Arts met login: tik op "Login verwijderen", vul de "Vertrekdatum" in en tik op "Verwijdering bevestigen". Zijn toegang tot de app wordt ingetrokken, hij komt in de groep "Vertrokken" en wordt na die datum niet meer voorgesteld.
+- Toegelaten arts: tik op "Als vertrokken markeren", vul de "Vertrekdatum" in en tik op "Vertrek bevestigen".
+- "Definitief verwijderen": enkel mogelijk als de arts geen geschiedenis heeft (shifts, verlof, ruilen, meldingen). Dit kan niet ongedaan worden gemaakt. Gebruik anders een van de twee vorige opties.`,
+  },
+  {
+    id: 'admin-remplir',
+    audience: 'admin',
+    q: 'Hoe vul ik een maand in?',
+    a: `1. Open "Planning", kies de maand en tik rechtsboven op "Bewerken".
+2. Tik op een vakje: er opent een keuzebel vlak ernaast.
+3. Kies een arts in de bel. "Leeg laten" maakt het vakje leeg.
+4. Ga zo verder, vakje per vakje. Elke keuze wordt meteen opgeslagen.
+5. Tik op "Klaar" om deze modus te verlaten.
+
+Boven het rooster helpt de sectie "Komende feestdagen" om de feestdagen van de komende drie maanden te verdelen: ze toont wie ze vorig jaar deed en stelt een arts voor.`,
+  },
+  {
+    id: 'admin-suggestions',
+    audience: 'admin',
+    q: 'Hoe lees ik de suggesties in de bel?',
+    a: `De bel verdeelt de artsen in drie groepen: "Suggesties", "Andere artsen" en "Toegelaten artsen". De artsen bovenaan zijn het nuttigst om iedereen dichter bij zijn doelen te brengen.
+
+Elke suggestie wordt in een paar woorden uitgelegd, bijvoorbeeld:
+- 5 % nachten onder het doel, of 3 % weekends boven het doel;
+- zwaarte onder het doel (1,22 voor 1,29);
+- deed deze feestdag vorig jaar, of nog geen historiek;
+- binnen het doel.
+
+Labels waarschuwen voor een hindernis: "verlof" (goedgekeurd verlof), "desiderata", "al die dag" (al een andere shift op dezelfde dag). Een vrije arts komt vóór een desiderata, dan "al die dag", dan verlof. Het label "desiderata · last-minute" is enkel een signaal: het schuift de arts niet achteruit.
+
+De vermeldingen (buiten periode), nog niet in dienst en vertrokken gaan over data buiten de periode dat de arts er is. Het zijn maar raadgevingen: u kunt altijd kiezen wie u wilt.`,
+  },
+  {
+    id: 'admin-vers-ou-on-va',
+    audience: 'admin',
+    q: 'Wat toont de tabel "Waar gaan we naartoe"?',
+    a: `Onder het rooster, in de modus "Bewerken", vergelijkt ze elke arts met doelen. Per arts en per indicator ("Weekends", "Nachten", "Zwaarte") staat er een regel met de waarde vóór deze maand en met deze maand (vóór deze maand → met deze maand), en een status:
+- "✓ binnen het doel";
+- "↗ komt dichterbij": deze maand brengt de arts dichter bij het doel;
+- "↘ gaat verder weg": deze maand brengt hem verder van het doel (met de vermelding erboven of eronder);
+- "= onveranderd";
+- "—": te weinig gegevens (bijvoorbeeld de eerste maand van de periode, of een arts zonder uren).
+
+Artsen die al binnen het doel zitten, staan samen in een ingeklapte regel (bijvoorbeeld: 3 artsen binnen het doel).
+
+De tabel telt van het begin van het jaar (of de startdatum van de statistieken) tot het einde van de getoonde maand. Voor een maand vóór die datum staat er "Statistieken vanaf" gevolgd door de datum, in plaats van cijfers.`,
+  },
+  {
+    id: 'admin-cibles',
+    audience: 'admin',
+    q: 'Waar komen de doelen vandaan (42 %, 35 %, 1,29)?',
+    a: `Een doel is de waarde die elke arts zou hebben als alle shifts van de periode gelijk verdeeld waren. Het wordt berekend op alle theoretische uren (vijf shifts per dag, weekends en feestdagen inbegrepen), met de duur en de coëfficiënten uit "Instellingen".
+
+Met de huidige instellingen, over een jaar:
+- "Nachten": ongeveer 42 % van de uren zijn nachturen;
+- "Weekends": ongeveer 35 % van de uren valt in een weekend;
+- "Zwaarte": ongeveer 1,29 gemiddeld (gemiddelde coëfficiënt van een gepresteerd uur).
+
+Een voltijdse arts die zijn billijk deel krijgt, zit dus dicht bij die drie cijfers. De exacte cijfers veranderen met de duur van de shifts, de coëfficiënten en de kalender van het jaar; ze staan in de titel van de tabel.
+
+De kleurdrempels ("Kleurdrempels" in "Instellingen") bepalen vanaf welk verschil een arts niet meer "binnen het doel" zit: enkel indicatoren, er wordt niets geblokkeerd.`,
+  },
+  {
+    id: 'admin-exces',
+    audience: 'admin',
+    q: 'Waarvoor dient de schakelaar "Teveel"?',
+    a: `Boven het rooster, in de modus "Bewerken", kleurt "Teveel" de vakjes in een verloop waar een arts boven zijn doel zit. Kies een indicator: "Geen", "Weekends", "Nachten" of "Zwaarte". Hoe donkerder de tint, hoe groter het teveel; onder de schakelaar staat een legende.
+
+Hij blijft grijs ("Beschikbaar zodra de maand volledig is") zolang niet alle vakjes van de maand ingevuld zijn, en hij ontbreekt voor een maand vóór de startdatum van de statistieken. Zolang hij actief is, wordt het markeren van artsen onderbroken.`,
+  },
+  {
+    id: 'admin-publier',
+    audience: 'admin',
+    q: 'Hoe publiceer, sluit of heropen ik een maand?',
+    a: `In de modus "Bewerken" hangen de knoppen af van de status van de maand:
+- "In voorbereiding": "Maand publiceren". De maand wordt voor iedereen zichtbaar en ruilen kunnen beginnen.
+- "Gepubliceerd": "Maand afsluiten" (na bevestiging: de maand wordt vastgezet, alleen-lezen voor iedereen, geen ruilen meer) of "Terug in voorbereiding zetten".
+- "Afgesloten": geen statusknop meer.
+
+"Terug in voorbereiding zetten" is geblokkeerd zolang er ruilen voor die maand afgerond zijn: annuleer ze eerst ("Ruilen" › "Geschiedenis"). Een afgesloten maand kan nog door een admin gecorrigeerd worden: ze staat dan op "Gecorrigeerd na afsluiting".`,
+  },
+  {
+    id: 'admin-campagnes',
+    audience: 'admin',
+    q: 'Hoe open ik een aanvraagronde voor verlof of desiderata?',
+    a: `1. "Beheer" › "Verlof en aanvraagrondes", sectie "Aanvraagrondes".
+2. Tik op "Nieuwe aanvraagronde".
+3. Kies de "Soort" (verlof of desiderata), de "Uiterste datum", de "Eerste maand" en de "Laatste maand".
+4. Tik op "Aanvraagronde openen".
+
+De artsen zien de aanvraagronde in "Mijn verlof". Is de invulperiode voorbij, tik dan op "Vergrendelen"; met "Heropenen" gaat de aanvraagronde weer open.`,
+  },
+  {
+    id: 'admin-conges-valider',
+    audience: 'admin',
+    q: 'Hoe keur ik verlof goed of af?',
+    a: `"Beheer" › "Verlof en aanvraagrondes", verderop: de sectie "Verlof goedkeuren". Kies de maand; de lijst "Aanvragen in behandeling" geeft de details, met de reeds goedgekeurde dagen en de afwezigen per dag.
+
+Voeg bij elke aanvraag eventueel een "Opmerking (optioneel)" toe en tik op "Goedkeuren" of "Weigeren". De arts ziet de beslissing in "Mijn verlof". Last-minute aanvragen dragen het label "Last-minute".
+
+Goedgekeurd verlof maakt de planning niet leeg: heeft de arts die dag al een shift, dan waarschuwt een melding u ("Shift tijdens goedgekeurd verlof"). Om goedgekeurd verlof te annuleren gebruikt u "Annuleren" in de lijst "Goedgekeurd verlof": het blijft in de geschiedenis staan, als geannuleerd.`,
+  },
+  {
+    id: 'admin-conge-encoder',
+    audience: 'admin',
+    q: 'Hoe voer ik verlof in dat al toegestaan is?',
+    a: `Onderaan "Beheer" › "Verlof en aanvraagrondes", sectie "Goedgekeurd verlof invoeren":
+1. Kies de "Arts".
+2. Vul de datums "Van" en "Tot" in.
+3. Tik op "Verlof invoeren".
+
+Het verlof is meteen goedgekeurd, zonder aanvraag.`,
+  },
+  {
+    id: 'admin-derniere-minute',
+    audience: 'admin',
+    q: 'Hoe behandel ik last-minute aanvragen?',
+    a: `- Verlof buiten een aanvraagronde komt terecht in "Aanvragen in behandeling" ("Beheer" › "Verlof en aanvraagrondes"), met het label "Last-minute". Keur het goed of af zoals de andere.
+- Desiderata buiten een aanvraagronde hoeven niet goedgekeurd te worden: ze staan in de keuzebel als "desiderata · last-minute", in de kleur amber. Het is een signaal voor u; het verandert de volgorde van de suggesties niet.`,
+  },
+  {
+    id: 'admin-alertes',
+    audience: 'admin',
+    q: 'Wat doe ik met de meldingen?',
+    a: `"Beheer" › "Meldingen" (een bolletje toont het aantal te behandelen meldingen) somt de punten op die u moet controleren:
+- "Twee dagshifts op dezelfde dag";
+- "Twee nachtshifts in dezelfde nacht";
+- "Nachtshift gevolgd door een dagshift de dag erna";
+- "Shift tijdens goedgekeurd verlof";
+- "Shift op een desiderata".
+
+Tik op "Bekijken in de planning" om het vakje te corrigeren, of op "Melding wegnemen" (met eventueel een opmerking) als u de melding aanvaardt: ze verdwijnt uit het rooster. Een melding blokkeert nooit iets.`,
+  },
+  {
+    id: 'admin-stats',
+    audience: 'admin',
+    q: 'Wat tonen de statistieken?',
+    a: `"Beheer" › "Statistieken" telt de gepubliceerde en afgesloten maanden, in gepresteerde uren. Drie tabbladen:
+- "Verdeling": per arts "Nachten", "Weekends", "Feestdagen" en "Zwaarte" vergeleken met de "Groep", met de keuze van het "Jaar" en de "Weergave" ("Lopend jaar", "Gemiddelde per maand", "Vergelijking vorig jaar"); tik op een arts voor zijn overzicht;
+- "Verlof": goedgekeurd verlof, schoolvakanties en geweigerde aanvragen;
+- "Komende feestdagen".
+
+De kleuren zijn indicatoren: ze blokkeren niets.`,
+  },
+  {
+    id: 'admin-stats-debut',
+    audience: 'admin',
+    q: 'Waarvoor dient de startdatum van de statistieken?',
+    a: `In "Beheer" › "Instellingen" bepaalt "Start van de statistieken" vanaf welke datum de shifts meetellen. Oudere shifts blijven zichtbaar in de planning, maar tellen niet mee in statistieken, gemiddelden of suggesties.
+
+Voor een maand vóór die datum heeft de tabel "Waar gaan we naartoe" geen doelen, ontbreekt de schakelaar "Teveel" en hebben de suggesties geen becijferde reden.`,
+  },
+  {
+    id: 'admin-reglages',
+    audience: 'admin',
+    q: 'Wat staat er in de instellingen?',
+    a: `"Beheer" › "Instellingen":
+- "Duur van de shifts": de uren van elke shift, gebruikt door alle statistieken;
+- "Zwaarte-coëfficiënten": de hoogste toepasselijke coëfficiënt voor een shift wordt gebruikt;
+- "Feestdagen": een datum verwijderen of toevoegen;
+- "Schoolvakanties": voor de verlofstatistieken;
+- "Kleurdrempels": vanaf welk verschil een waarde oranje of rood kleurt;
+- "Start van de statistieken".
+
+Elke wijziging wordt bewaard ("Opgeslagen").`,
+  },
+  {
+    id: 'admin-journal',
+    audience: 'admin',
+    q: 'Waar zie ik wie wat gewijzigd heeft (logboek)?',
+    a: `"Beheer" › "Logboek en export" toont de wijzigingen, van recent naar oud: shifts, artsen, maanden, ruilen, verlof, instellingen… Filter op "Maand", op "Arts" en op "Type", en blader met "Ouder" en "Recenter".`,
+  },
+  {
+    id: 'admin-export',
+    audience: 'admin',
+    q: 'Hoe exporteer ik de gegevens naar Excel?',
+    a: `"Beheer" › "Logboek en export", en tik dan op "Alles exporteren". De app maakt een Excel-bestand met alle gegevens (artsen, planning, verlof, ruilen…) en downloadt het op uw toestel.`,
+  },
+  {
+    id: 'admin-sauvegarde',
+    audience: 'admin',
+    q: 'Wordt er een back-up van de gegevens gemaakt?',
+    a: `Ja: elke nacht wordt automatisch een volledige kopie van de gegevens (Excel, CSV en JSON) bewaard in een privédepot, zonder dat u iets in de app moet doen. Merkt u ooit dat er geen nieuwe kopie bijgekomen is, verwittig dan de persoon die de app online beheert.
+
+De export "Alles exporteren" blijft nuttig om een kopie op een bepaald ogenblik te bewaren.`,
+  },
+]

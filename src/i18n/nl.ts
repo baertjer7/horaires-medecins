@@ -635,4 +635,12 @@ export const nl: Dictionary = {
   'stats.sheet.evolution': 'Maandelijks verloop {year}',
   'stats.sheet.month': 'Maand',
   'stats.sheet.hours': 'Uren',
+  'help.title': 'Hulp',
+  'help.open': '? — Hulp',
+  'help.intro': 'Tik op een vraag om het antwoord te zien.',
+  'help.search': 'Zoeken in de hulp',
+  'help.searchPlaceholder': 'Zoek een vraag…',
+  'help.section.all': 'Voor iedereen',
+  'help.section.admin': 'Voor admins',
+  'help.empty': 'Geen enkele vraag komt overeen.',
 }
