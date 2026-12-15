@@ -26,7 +26,7 @@ describe('reasonLabel FR', () => {
     expect(reasonLabel(cand(h), 'fr')).toBe('0 férié cette année (moyenne 1,4)')
     expect(reasonLabel(cand({ ...h, holidaysThisYear: 2 }), 'fr')).toBe('2 fériés cette année (moyenne 1,4)')
     expect(reasonLabel(cand({ ...h, lastYearSameHoliday: true }), 'fr'))
-      .toBe('0 férié cette année (moyenne 1,4) · l’a fait l’an dernier')
+      .toBe('0 férié cette année (moyenne 1,4) · a fait ce férié l’an dernier')
   })
   it('férié sans moyenne : le nombre seul', () => {
     expect(reasonLabel(cand({ indicator: 'pctHoliday', before: 0, holidayAverage: null }), 'fr'))
@@ -40,6 +40,19 @@ describe('reasonLabel FR', () => {
     expect(reasonLabel(cand({ before: 34.9 }), 'fr')).toBe('dans la cible')
     expect(reasonLabel(cand({ indicator: 'penibilite', before: 1.295, target: 1.294 }), 'fr')).toBe('dans la cible')
   })
+  it('pénibilité : dans la cible seulement si les deux valeurs arrondies à 2 décimales sont égales', () => {
+    const p = { indicator: 'penibilite' as const }
+    // Écart de 0,002 mais 1,29 ≠ 1,30 à l'affichage : on ne peut pas écrire « dans la cible ».
+    expect(reasonLabel(cand({ ...p, before: 1.294, target: 1.296 }), 'fr'))
+      .toBe('pénibilité sous la cible (1,29 pour 1,30)')
+    // Écart de 0,0058 mais 1,29 = 1,29 : dans la cible.
+    expect(reasonLabel(cand({ ...p, before: 1.2851, target: 1.2909 }), 'fr')).toBe('dans la cible')
+  })
+  it('férié sans historique (avant inconnu) garde la mention de l’an dernier', () => {
+    expect(reasonLabel(cand({ indicator: 'pctHoliday', before: null, lastYearSameHoliday: true }), 'fr'))
+      .toBe('pas encore d’historique · a fait ce férié l’an dernier')
+    expect(reasonLabel(cand({ indicator: 'pctHoliday', before: null }), 'fr')).toBe('pas encore d’historique')
+  })
 })
 
 describe('reasonLabel NL', () => {
@@ -50,9 +63,13 @@ describe('reasonLabel NL', () => {
     expect(reasonLabel(cand({ indicator: 'penibilite', before: 1.22, target: 1.294 }), 'nl'))
       .toBe('zwaarte onder het doel (1,22 voor 1,29)')
     expect(reasonLabel(cand({ indicator: 'pctHoliday', before: 0, holidayAverage: 1.4 }), 'nl'))
-      .toBe('0 feestdag dit jaar (gemiddeld 1,4)')
+      .toBe('0 feestdagen dit jaar (gemiddeld 1,4)')
     expect(reasonLabel(cand({ indicator: 'pctHoliday', before: 0, holidayAverage: 1.4, lastYearSameHoliday: true }), 'nl'))
-      .toBe('0 feestdag dit jaar (gemiddeld 1,4) · deed het vorig jaar')
+      .toBe('0 feestdagen dit jaar (gemiddeld 1,4) · deed deze feestdag vorig jaar')
+    expect(reasonLabel(cand({ indicator: 'pctHoliday', before: 0, holidaysThisYear: 0, holidayAverage: null }), 'nl'))
+      .toBe('0 feestdagen dit jaar')
+    expect(reasonLabel(cand({ indicator: 'pctHoliday', before: 1, holidaysThisYear: 1, holidayAverage: null }), 'nl'))
+      .toBe('1 feestdag dit jaar')
     expect(reasonLabel(cand({ before: null }), 'nl')).toBe('nog geen historiek')
     expect(reasonLabel(cand({ before: 34.9 }), 'nl')).toBe('binnen het doel')
   })
@@ -62,7 +79,8 @@ describe('optionLabel', () => {
   it('nom + étiquettes, sans raison', () => {
     expect(optionLabel('Dupont', cand({ onLeave: true, hasDesiderata: true, alreadyThatDay: true }), 'fr'))
       .toBe('Dupont · congé · desiderata · déjà ce jour')
-    expect(optionLabel('Dupont', cand({ lastYearSameHoliday: true }), 'fr')).toBe('Dupont · férié l’an dernier')
+    // « L'an dernier » n'apparaît que dans la raison, pas deux fois dans la bulle.
+    expect(optionLabel('Dupont', cand({ lastYearSameHoliday: true }), 'fr')).toBe('Dupont')
     expect(optionLabel('Dupont', cand({}), 'fr')).toBe('Dupont')
     expect(optionLabel('Dupont', cand({ onLeave: true, alreadyThatDay: true }), 'nl'))
       .toBe('Dupont · verlof · al die dag')

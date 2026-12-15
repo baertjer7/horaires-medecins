@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { detectAlerts, withoutDismissed } from '../../domain/alerts'
 import { datesOfMonth, weekday } from '../../domain/calendar'
 import { cumulativePeriod } from '../../domain/balance'
@@ -14,7 +14,8 @@ import { holidayName, monthNames, useLang, useT, weekdayNames } from '../../i18n
 import type { Lang, MessageKey } from '../../i18n'
 import MonthGrid from '../planning/MonthGrid'
 import type { EmptyPost } from '../planning/MonthGrid'
-import CandidatePanel from './CandidatePanel'
+import { holidaysThisYearLabel } from './reason'
+import ShiftPopover from './ShiftPopover'
 
 export interface FillModeProps {
   year: number
@@ -79,7 +80,7 @@ export default function FillMode({
   onStatusChange,
 }: FillModeProps) {
   const [yearData, setYearData] = useState<YearData | null>(null)
-  const [selected, setSelected] = useState<EmptyPost | null>(null)
+  const [selected, setSelected] = useState<(EmptyPost & { anchor: HTMLElement }) | null>(null)
   const [confirmClose, setConfirmClose] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<MessageKey | null>(null)
@@ -190,6 +191,8 @@ export default function FillMode({
   }, [yearAssignments, yearData, monthFrom, doctors, settings, yearPeriod])
 
   const currentHolder = selected ? holderOf(assignments, selected.date, selected.post) : null
+
+  const closePopover = useCallback(() => setSelected(null), [])
 
   function choose(doctorId: string | null) {
     if (!selected) return
@@ -318,7 +321,7 @@ export default function FillMode({
                         <p>
                           {t('fill.suggestion', {
                             name: name(h.suggestedDoctorId),
-                            count: t(count > 1 ? 'fill.holidaysThisYear.other' : 'fill.holidaysThisYear.one', { n: count }),
+                            count: holidaysThisYearLabel(count, lang),
                           })}
                         </p>
                       )}
@@ -338,14 +341,18 @@ export default function FillMode({
           leaves={leaves}
           alerts={alerts}
           highlighted={highlighted}
-          onPostClick={(target) => setSelected({ date: target.date, post: target.post })}
+          onPostClick={(target, anchor) =>
+            setSelected((s) => (s?.anchor === anchor ? null : { date: target.date, post: target.post, anchor }))
+          }
+          selected={selected}
           dense
           holidayOverrides={settings.holidayOverrides}
         />
       </div>
 
       {selected && (
-        <CandidatePanel
+        <ShiftPopover
+          anchor={selected.anchor}
           date={selected.date}
           post={selected.post}
           currentDoctorId={currentHolder}
@@ -354,7 +361,7 @@ export default function FillMode({
           outOfPeriod={outOfPeriod}
           doctorsById={doctorsById}
           onChoose={choose}
-          onClose={() => setSelected(null)}
+          onClose={closePopover}
         />
       )}
     </div>

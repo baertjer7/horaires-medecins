@@ -139,17 +139,18 @@ describe('mode « Modifier » du Planning', () => {
     await enterEditMode()
     await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
     const panel = await screen.findByRole('dialog', { name: /samedi 9 janvier/ })
-    const select = await within(panel).findByRole('combobox', { name: 'Médecin du shift' })
+    expect(panel.querySelector('select')).toBeNull()
     const labels = (group: string) =>
-      within(within(select).getByRole('group', { name: group }))
-        .getAllByRole('option')
+      within(within(panel).getByRole('group', { name: group }))
+        .getAllByRole('button')
         .map((o) => o.textContent)
     // Week-end : Bernard 25 %, Martin 50 %, Leroy 100 % ; le plus sous la cible d'abord.
-    await waitFor(() => expect(labels('Suggestions')).toEqual(['Bernard', 'Martin', 'Leroy']))
-    expect(within(select).queryByRole('group', { name: 'Autres médecins' })).not.toBeInTheDocument()
+    await waitFor(() => expect(labels('Suggestions').map((l) => l?.split(/(?=\d)/)[0])).toEqual(['Bernard', 'Martin', 'Leroy']))
+    expect(within(panel).queryByRole('group', { name: 'Autres médecins' })).not.toBeInTheDocument()
     expect(labels('Médecins extérieurs')).toEqual(['Dupont'])
-    expect(within(select).getByRole('option', { name: 'Laisser vide' })).toBeInTheDocument()
-    expect(select).toHaveValue('')
+    expect(within(panel).getByRole('button', { name: 'Laisser vide' })).toBeInTheDocument()
+    // La case touchée est marquée tant que la bulle est ouverte.
+    expect(post('samedi 9 janvier', 'Shift 2 jour : vide')).toHaveAttribute('data-selected', 'true')
   })
 
   it('en néerlandais : Bewerken, D1/X, menu des artsen', async () => {
@@ -168,15 +169,13 @@ describe('mode « Modifier » du Planning', () => {
     expect(screen.getByRole('button', { name: 'Maand afsluiten' })).toBeInTheDocument()
     await userEvent.click(post('zaterdag 9 januari', 'Dagshift 2: leeg'))
     const panel = await screen.findByRole('dialog', { name: 'zaterdag 9 januari — Dagshift 2' })
-    expect(within(panel).getByText('Lege shift')).toBeInTheDocument()
-    const select = await within(panel).findByRole('combobox', { name: 'Arts voor de shift' })
     const labels = (group: string) =>
-      within(within(select).getByRole('group', { name: group }))
-        .getAllByRole('option')
+      within(within(panel).getByRole('group', { name: group }))
+        .getAllByRole('button')
         .map((o) => o.textContent)
-    await waitFor(() => expect(labels('Suggesties')).toEqual(['Bernard', 'Martin', 'Leroy']))
+    await waitFor(() => expect(labels('Suggesties').map((l) => l?.split(/(?=\d)/)[0])).toEqual(['Bernard', 'Martin', 'Leroy']))
     expect(labels('Toegelaten artsen')).toEqual(['Dupont'])
-    expect(within(select).getByRole('option', { name: 'Leeg laten' })).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: 'Leeg laten' })).toBeInTheDocument()
   })
 
   it('choisir un candidat attribue le poste, recalcule et signale « déjà ce jour » + alerte', async () => {
@@ -184,7 +183,7 @@ describe('mode « Modifier » du Planning', () => {
     await enterEditMode()
     await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
     let panel = await screen.findByRole('dialog')
-    await userEvent.selectOptions(await within(panel).findByRole('combobox'), 'd1')
+    await userEvent.click(await within(panel).findByRole('button', { name: /^Bernard/ }))
     expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-09', 'J2', 'd1')
     expect(post('samedi 9 janvier', 'Shift 2 jour : Bernard')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -192,9 +191,9 @@ describe('mode « Modifier » du Planning', () => {
     // Recalcul en mémoire : Bernard est maintenant à 40 % et déjà de garde ce jour.
     await userEvent.click(post('samedi 9 janvier', 'Shift 1 jour : vide'))
     panel = await screen.findByRole('dialog')
-    const option = await within(panel).findByRole('option', { name: /^Bernard/ })
-    expect(option.textContent).toBe('Bernard · déjà ce jour')
-    await userEvent.selectOptions(within(panel).getByRole('combobox'), option)
+    const option = await within(panel).findByRole('button', { name: /^Bernard/ })
+    expect(option.textContent).toMatch(/^Bernard · déjà ce jour/)
+    await userEvent.click(option)
     expect(within(post('samedi 9 janvier', 'Shift 1 jour : Bernard')).getByLabelText('Alerte à contrôler')).toBeInTheDocument()
     expect(planningApi.getAssignments).toHaveBeenCalledTimes(3) // mois + année + an dernier, aucun rechargement
   })
@@ -204,16 +203,16 @@ describe('mode « Modifier » du Planning', () => {
     await enterEditMode()
     await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
     const panel = await screen.findByRole('dialog')
-    await userEvent.selectOptions(await within(panel).findByRole('combobox'), 'x1')
+    await userEvent.click(await within(panel).findByRole('button', { name: 'Dupont' }))
     expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-09', 'J2', 'x1')
   })
 
-  it('le titulaire actuel est présélectionné', async () => {
+  it('le titulaire actuel est marqué', async () => {
     renderPage()
     await enterEditMode()
     await userEvent.click(post('lundi 4 janvier', 'Shift 1 jour : Martin'))
     const panel = await screen.findByRole('dialog')
-    await waitFor(() => expect(within(panel).getByRole('combobox')).toHaveValue('d0'))
+    await waitFor(() => expect(within(panel).getByRole('button', { name: /^Martin/ })).toHaveAttribute('aria-current', 'true'))
   })
 
   it('« Laisser vide » vide le poste', async () => {
@@ -221,7 +220,7 @@ describe('mode « Modifier » du Planning', () => {
     await enterEditMode()
     await userEvent.click(post('lundi 4 janvier', 'Shift 1 jour : Martin'))
     const panel = await screen.findByRole('dialog')
-    await userEvent.selectOptions(await within(panel).findByRole('combobox'), '')
+    await userEvent.click(await within(panel).findByRole('button', { name: 'Laisser vide' }))
     expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-04', 'J1', null)
     expect(post('lundi 4 janvier', 'Shift 1 jour : vide')).toBeInTheDocument()
   })
@@ -232,7 +231,7 @@ describe('mode « Modifier » du Planning', () => {
     await enterEditMode()
     await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
     const panel = await screen.findByRole('dialog')
-    await userEvent.selectOptions(await within(panel).findByRole('combobox'), 'd2')
+    await userEvent.click(await within(panel).findByRole('button', { name: /^Leroy/ }))
     expect(await screen.findByText('L’attribution n’a pas pu être enregistrée. Réessayez.')).toBeInTheDocument()
     expect(post('samedi 9 janvier', 'Shift 2 jour : vide')).toBeInTheDocument()
   })
@@ -318,11 +317,14 @@ describe('FillMode (congés et desiderata)', () => {
     render(<Harness leaves={[leave]} />)
     await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
     const panel = await screen.findByRole('dialog')
-    const select = await within(panel).findByRole('combobox')
     // Un médecin en congé reste proposé, avec son marqueur, et passe en fin de suggestions.
-    const options = within(within(select).getByRole('group', { name: 'Suggestions' })).getAllByRole('option')
-    expect(options[options.length - 1].textContent).toBe('Bernard · congé')
-    await userEvent.selectOptions(select, 'd1')
+    const options = await waitFor(() => {
+      const list = within(within(panel).getByRole('group', { name: 'Suggestions' })).getAllByRole('button')
+      expect(list).toHaveLength(3)
+      return list
+    })
+    expect(options[options.length - 1].textContent).toMatch(/^Bernard · congé/)
+    await userEvent.click(options[options.length - 1])
     expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-09', 'J2', 'd1')
     expect(within(post('samedi 9 janvier', 'Shift 2 jour : Bernard')).getByLabelText('Alerte à contrôler')).toBeInTheDocument()
   })
@@ -356,19 +358,20 @@ describe('FillMode (menu complet)', () => {
     // Mardi 12 janvier, nuit : indicateur « nuits ».
     await userEvent.click(post('mardi 12 janvier', 'Shift 1 nuit : vide'))
     const panel = await screen.findByRole('dialog')
-    const select = await within(panel).findByRole('combobox')
     const group = (name: string) =>
-      within(within(select).getByRole('group', { name })).getAllByRole('option').map((o) => o.textContent)
+      within(within(panel).getByRole('group', { name })).getAllByRole('button').map((o) => o.textContent)
     await waitFor(() => expect(group('Suggestions')).toHaveLength(3))
-    expect(group('Suggestions').every((t) => /^\S+$/.test(t ?? ''))).toBe(true)
+    // Chaque suggestion porte sa raison sous le nom ; les autres médecins n'ont que leur nom.
+    expect(group('Suggestions').every((t) => /(cible|historique)$/.test(t ?? ''))).toBe(true)
     expect(group('Autres médecins')).toHaveLength(2)
     const others = group('Autres médecins').map((t) => t?.split(' ')[0])
     expect(others).toEqual([...others].sort((x, y) => x!.localeCompare(y!, 'fr')))
     expect(group('Médecins extérieurs')).toEqual(['Dupont'])
     // Un médecin hors suggestions s'attribue comme les autres.
-    const outsider = within(within(select).getByRole('group', { name: 'Autres médecins' })).getAllByRole('option')[0]
-    await userEvent.selectOptions(select, outsider)
-    expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-12', 'N1', (outsider as HTMLOptionElement).value)
+    const outsider = within(within(panel).getByRole('group', { name: 'Autres médecins' })).getAllByRole('button')[0]
+    await userEvent.click(outsider)
+    const chosen = [...doctors, ...extra].find((d) => d.shortName === outsider.textContent)!
+    expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-12', 'N1', chosen.id)
   })
 })
 
@@ -399,32 +402,41 @@ describe('FillMode (période et projection)', () => {
     render(<Harness list0={[...base, a('2027-01-12', 'J1', 'd5')]} />)
     await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
     let panel = await screen.findByRole('dialog')
-    let select = await within(panel).findByRole('combobox')
-    await waitFor(() => expect(within(select).getByRole('option', { name: 'Arrivé · pas encore arrivé' })).toBeInTheDocument())
-    expect(within(select).getByRole('option', { name: 'Parti · parti' })).toBeInTheDocument()
-    await userEvent.selectOptions(select, 'd6')
+    await waitFor(() => expect(within(panel).getByRole('button', { name: 'Arrivé · pas encore arrivé' })).toBeInTheDocument())
+    await userEvent.click(within(panel).getByRole('button', { name: 'Parti · parti' }))
     expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-09', 'J2', 'd6')
 
     // Titulaire hors période (interne) : présélectionné ; externe hors période : « (hors période) ».
     await userEvent.click(post('mardi 12 janvier', 'Shift 1 jour : Arrivé'))
     panel = await screen.findByRole('dialog')
-    select = await within(panel).findByRole('combobox')
-    await waitFor(() => expect(select).toHaveValue('d5'))
+    await waitFor(() => expect(within(panel).getByRole('button', { name: /^Arrivé/ })).toHaveAttribute('aria-current', 'true'))
   })
 
   it('externe titulaire hors période : proposé et présélectionné', async () => {
     render(<Harness list0={[...base, a('2027-01-12', 'J1', 'x2')]} />)
     await userEvent.click(post('mardi 12 janvier', 'Shift 1 jour : Invité'))
-    const select = await within(await screen.findByRole('dialog')).findByRole('combobox')
-    await waitFor(() => expect(select).toHaveValue('x2'))
-    expect(within(select).getByRole('option', { name: 'Invité (hors période)' })).toBeInTheDocument()
+    const panel = await screen.findByRole('dialog')
+    const guestButton = await within(panel).findByRole('button', { name: 'Invité (hors période)' })
+    expect(guestButton).toHaveAttribute('aria-current', 'true')
   })
 
-  it('la projection du titulaire s’affiche sous le menu', async () => {
+  it('toucher la même case, ou à côté, ou Échap ferme la bulle ; une autre case la déplace', async () => {
     render(<Harness list0={base} />)
     await userEvent.click(post('lundi 4 janvier', 'Shift 1 jour : Martin'))
-    const panel = await screen.findByRole('dialog')
-    expect(await within(panel).findByText(/^Martin — pénibilité [\d,]+ → [\d,]+ \(cible [\d,]+\)$/)).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: /lundi 4 janvier/ })).toBeInTheDocument()
+    await userEvent.click(post('lundi 4 janvier', 'Shift 1 jour : Martin'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await userEvent.click(post('lundi 4 janvier', 'Shift 1 jour : Martin'))
+    await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
+    expect(await screen.findByRole('dialog', { name: /samedi 9 janvier/ })).toBeInTheDocument()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
+    await userEvent.click(document.body)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
 

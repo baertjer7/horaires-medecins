@@ -21,25 +21,34 @@ export function postTitle(date: IsoDate, post: PostCode, lang: Lang = 'fr'): str
 
 const oneDecimal = (v: number): string => v.toFixed(1).replace('.', ',')
 
+/** « 0 férié cette année » (FR : singulier jusqu'à 1) ; « 0 feestdagen dit jaar » (NL : singulier seulement pour 1). */
+export function holidaysThisYearLabel(n: number, lang: Lang = 'fr'): string {
+  const plural = lang === 'nl' ? n !== 1 : n > 1
+  return translate(lang, plural ? 'fill.holidaysThisYear.other' : 'fill.holidaysThisYear.one', { n })
+}
+
+const lastYearSuffix = (c: Candidate, lang: Lang): string =>
+  c.lastYearSameHoliday ? ` · ${translate(lang, 'reason.lastYearSameHoliday')}` : ''
+
 function holidayReason(c: Candidate, lang: Lang): string {
-  const count = translate(lang, c.holidaysThisYear > 1 ? 'fill.holidaysThisYear.other' : 'fill.holidaysThisYear.one', {
-    n: c.holidaysThisYear,
-  })
+  const count = holidaysThisYearLabel(c.holidaysThisYear, lang)
   const average = c.holidayAverage === null
     ? ''
     : ` ${translate(lang, 'reason.holidayAverage', { avg: oneDecimal(c.holidayAverage) })}`
-  const lastYear = c.lastYearSameHoliday ? ` · ${translate(lang, 'reason.lastYearSameHoliday')}` : ''
-  return `${count}${average}${lastYear}`
+  return `${count}${average}${lastYearSuffix(c, lang)}`
 }
 
 /** La raison en mots : « 4 % de week-ends sous la cible », « pénibilité sous la cible (1,22 pour 1,29) »… */
 export function reasonLabel(c: Candidate, lang: Lang = 'fr'): string {
   if (c.indicator === 'pctHoliday' && c.before !== null) return holidayReason(c, lang)
   const gap = candidateGap(c)
-  if (gap === null || c.target === null) return translate(lang, 'reason.noHistory')
+  if (gap === null || c.target === null) {
+    const suffix = c.indicator === 'pctHoliday' ? lastYearSuffix(c, lang) : ''
+    return `${translate(lang, 'reason.noHistory')}${suffix}`
+  }
   const side = gap < 0 ? 'below' : 'above'
   if (c.indicator === 'penibilite') {
-    if (Math.abs(gap) < 0.005) return translate(lang, 'reason.inTarget')
+    if (c.before!.toFixed(2) === c.target.toFixed(2)) return translate(lang, 'reason.inTarget')
     return translate(lang, `reason.penibilite.${side}`, { before: fmtScore(c.before), target: fmtScore(c.target) })
   }
   const n = Math.round(Math.abs(gap))
@@ -48,12 +57,11 @@ export function reasonLabel(c: Candidate, lang: Lang = 'fr'): string {
   return translate(lang, `reason.pct.${side}`, { n, indicator })
 }
 
-/** Libellé d'une entrée du menu : « Dupont · congé · desiderata ». La raison a sa propre ligne. */
+/** Libellé d'une entrée du menu : « Dupont · congé · desiderata ». La raison, avec « l'an dernier », a sa propre ligne. */
 export function optionLabel(name: string, c: Candidate, lang: Lang = 'fr'): string {
   const tags: string[] = []
   if (c.onLeave) tags.push(translate(lang, 'candidates.tag.leave'))
   if (c.hasDesiderata) tags.push(translate(lang, 'candidates.tag.desiderata'))
   if (c.alreadyThatDay) tags.push(translate(lang, 'candidates.tag.alreadyThatDay'))
-  if (c.lastYearSameHoliday) tags.push(translate(lang, 'candidates.tag.lastYearSameHoliday'))
   return [name, ...tags].join(' · ')
 }

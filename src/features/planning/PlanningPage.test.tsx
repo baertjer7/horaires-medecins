@@ -274,8 +274,19 @@ describe('MonthGrid', () => {
       <MonthGrid year={2027} month={1} assignments={assignments} doctors={[martin, bernard, leroy]} onPostClick={onPostClick} />,
     )
     await userEvent.click(post('lundi 4 janvier', 'Shift 1 jour : Martin'))
-    expect(onPostClick).toHaveBeenLastCalledWith(assignments[0])
+    expect(onPostClick).toHaveBeenLastCalledWith(assignments[0], expect.any(HTMLButtonElement))
     await userEvent.click(post('lundi 4 janvier', 'X-shift : vide'))
-    expect(onPostClick).toHaveBeenLastCalledWith({ date: '2027-01-04', post: 'J3' })
+    expect(onPostClick).toHaveBeenLastCalledWith({ date: '2027-01-04', post: 'J3' }, expect.any(HTMLButtonElement))
+    // L'élément transmis est la case touchée elle-même.
+    expect(onPostClick.mock.lastCall?.[1]).toBe(post('lundi 4 janvier', 'X-shift : vide'))
+  })
+
+  it('marque la case ouverte dans la bulle', async () => {
+    const { default: MonthGrid } = await import('./MonthGrid')
+    render(
+      <MonthGrid year={2027} month={1} assignments={assignments} doctors={[martin, bernard, leroy]} selected={{ date: '2027-01-04', post: 'J3' }} />,
+    )
+    expect(post('lundi 4 janvier', 'X-shift : vide')).toHaveAttribute('data-selected', 'true')
+    expect(post('lundi 4 janvier', 'Shift 1 jour : Martin')).not.toHaveAttribute('data-selected')
   })
 })

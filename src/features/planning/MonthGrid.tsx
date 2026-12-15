@@ -20,7 +20,9 @@ export interface MonthGridProps {
   alerts?: Alert[]
   /** Médecins dont les cases sont colorées. */
   highlighted?: Set<string>
-  onPostClick?(a: Assignment | EmptyPost): void
+  onPostClick?(a: Assignment | EmptyPost, anchor: HTMLElement): void
+  /** Case ouverte dans la bulle de choix : marquée d'un contour. */
+  selected?: EmptyPost | null
   /** Lignes plus basses (grille de remplissage, grand écran). */
   dense?: boolean
   holidayOverrides?: Settings['holidayOverrides']
@@ -89,10 +91,11 @@ interface PostButtonProps {
   highlighted: boolean
   alert: boolean
   dense: boolean
-  onPostClick?(a: Assignment | EmptyPost): void
+  selected: boolean
+  onPostClick?(a: Assignment | EmptyPost, anchor: HTMLElement): void
 }
 
-function PostButton({ date, post, assignment, doctor, highlighted, alert, dense, onPostClick }: PostButtonProps) {
+function PostButton({ date, post, assignment, doctor, highlighted, alert, dense, selected, onPostClick }: PostButtonProps) {
   const { lang } = useLang()
   const t = useT()
   const name = assignment?.doctorId ? (doctor?.shortName ?? '?') : ''
@@ -103,9 +106,12 @@ function PostButton({ date, post, assignment, doctor, highlighted, alert, dense,
       type="button"
       aria-label={t('grid.post', { post: postName(post, lang), name: name || t('grid.empty') })}
       data-highlighted={highlighted ? 'true' : 'false'}
+      data-selected={selected ? 'true' : undefined}
       style={style}
-      onClick={() => onPostClick?.(assignment ?? { date, post })}
+      onClick={(e) => onPostClick?.(assignment ?? { date, post }, e.currentTarget)}
       className={`planning-post relative flex min-w-0 items-center justify-center transition-colors duration-200 active:opacity-70 ${
+        selected ? 'z-10 outline outline-2 -outline-offset-2 outline-[var(--color-accent)]' : ''
+      } ${
         dense
           ? 'h-[var(--grid-row-height-dense)] text-[length:var(--grid-name-size-dense)]'
           : 'h-[var(--grid-row-height)] text-[length:var(--grid-name-size)]'
@@ -134,6 +140,7 @@ export default function MonthGrid({
   alerts = [],
   highlighted = new Set<string>(),
   onPostClick,
+  selected = null,
   dense = false,
   holidayOverrides = DEFAULT_SETTINGS.holidayOverrides,
 }: MonthGridProps) {
@@ -230,6 +237,7 @@ export default function MonthGrid({
                         highlighted={doctorId !== null && highlighted.has(doctorId)}
                         alert={assignment !== undefined && alerted.has(assignment.id)}
                         dense={dense}
+                        selected={selected?.date === date && selected.post === post}
                         onPostClick={onPostClick}
                       />
                     )
