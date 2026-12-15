@@ -352,6 +352,7 @@ export default function FillMode({
 
       {selected && (
         <ShiftPopover
+          key={`${selected.date}-${selected.post}`}
           anchor={selected.anchor}
           date={selected.date}
           post={selected.post}

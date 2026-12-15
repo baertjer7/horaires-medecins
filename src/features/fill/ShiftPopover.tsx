@@ -12,6 +12,8 @@ import type { Placement } from './placePopover'
 export const SUGGESTION_COUNT = 3
 
 const MARGIN = 8
+/** Largeur à partir de laquelle la barre d'onglets du bas devient latérale (`lg` de Tailwind). */
+const LG_WIDTH = 1024
 
 export interface ShiftPopoverProps {
   /** Case touchée : la bulle se colle à elle. */
@@ -56,6 +58,8 @@ export default function ShiftPopover({
   const t = useT()
   const title = postTitle(date, post, lang)
   const ref = useRef<HTMLDivElement>(null)
+  const innerRef = useRef<HTMLDivElement>(null)
+  const anchorRect = useRef({ left: NaN, top: NaN })
   const [placement, setPlacement] = useState<Placement | null>(null)
 
   const { suggestions, others } = useMemo(() => {
@@ -76,16 +80,28 @@ export default function ShiftPopover({
     label: `${d.shortName}${d.startDate > date || (d.endDate !== null && d.endDate < date) ? t('candidates.outOfPeriod') : ''}`,
   }))
 
+  /** Écran réellement utilisable : sans la barre d'onglets ni la zone sûre du bas sous lg. */
+  function usableViewport() {
+    const vv = window.visualViewport
+    const width = document.documentElement.clientWidth
+    const height = vv?.height ?? window.innerHeight
+    if (width >= LG_WIDTH) return { width, height }
+    const css = getComputedStyle(document.documentElement)
+    const px = (name: string) => parseFloat(css.getPropertyValue(name)) || 0
+    return { width, height: height - px('--nav-height') - px('--safe-bottom') }
+  }
+
   function place() {
     const el = ref.current
-    if (!el || !anchor.isConnected) return
-    const viewport = { width: document.documentElement.clientWidth, height: window.innerHeight }
-    // Mesure à la hauteur naturelle, bornée à l'écran.
-    el.style.maxHeight = `${viewport.height - 2 * MARGIN}px`
+    const inner = innerRef.current
+    if (!el || !inner || !anchor.isConnected) return
+    const viewport = usableViewport()
     const r = anchor.getBoundingClientRect()
+    anchorRect.current = { left: r.left, top: r.top }
+    // Hauteur naturelle : celle du contenu de la liste, sans toucher au maxHeight posé par React.
     const next = placePopover(
       { left: r.left, top: r.top, width: r.width, height: r.height },
-      { width: el.offsetWidth, height: el.offsetHeight },
+      { width: el.offsetWidth, height: inner.scrollHeight },
       viewport,
       MARGIN,
     )
@@ -94,6 +110,10 @@ export default function ShiftPopover({
         ? prev
         : next,
     )
+  }
+
+  const restoreFocus = () => {
+    if (anchor.isConnected) anchor.focus({ preventScroll: true })
   }
 
   useLayoutEffect(place)
@@ -108,25 +128,36 @@ export default function ShiftPopover({
       const target = e.target as Node
       if (ref.current?.contains(target) || anchor.contains(target)) return
       onClose()
+      // Le clic ailleurs retire le focus (body) : on le rend à la case, sauf s'il est allé sur un champ.
+      setTimeout(() => {
+        if (!document.activeElement || document.activeElement === document.body) restoreFocus()
+      }, 0)
     }
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape') return
+      e.stopPropagation()
       onClose()
-      anchor.focus({ preventScroll: true })
+      restoreFocus()
     }
     const onScroll = (e: Event) => {
       if (e.target instanceof Node && ref.current?.contains(e.target)) return
+      // Barre d'URL iOS qui se replie : la case n'a pas bougé, la bulle reste.
+      const r = anchor.getBoundingClientRect()
+      if (r.left === anchorRect.current.left && r.top === anchorRect.current.top) return
       onClose()
     }
     document.addEventListener('pointerdown', onPointerDown, true)
-    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('keydown', onKeyDown, true)
     document.addEventListener('scroll', onScroll, true)
     return () => {
       document.removeEventListener('pointerdown', onPointerDown, true)
-      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('keydown', onKeyDown, true)
       document.removeEventListener('scroll', onScroll, true)
     }
   }, [anchor, onClose])
+
+  // Quelle que soit la façon de fermer (choix, case retouchée, changement de case), le focus revient à la case.
+  useEffect(() => () => restoreFocus(), [anchor])
 
   // Focus de départ : le titulaire actuel, sinon « Laisser vide ».
   useEffect(() => {
@@ -145,12 +176,17 @@ export default function ShiftPopover({
     items[next]?.focus()
   }
 
+  function choose(id: string | null) {
+    onChoose(id)
+    restoreFocus()
+  }
+
   const item = (e: Entry) => (
     <button
       key={e.id}
       type="button"
       aria-current={e.id === currentDoctorId ? 'true' : undefined}
-      onClick={() => onChoose(e.id)}
+      onClick={() => choose(e.id)}
       className={itemClass}
     >
       <span>
@@ -188,7 +224,7 @@ export default function ShiftPopover({
         maxHeight: placement?.height,
         visibility: placement ? 'visible' : 'hidden',
       }}
-      className="z-40 flex w-[min(20rem,calc(100vw-1rem))] flex-col rounded-[var(--radius-lg)] bg-[var(--color-bg)] shadow-[var(--shadow-soft)] ring-1 ring-[var(--color-separator)]"
+      className="z-40 flex max-h-[calc(100vh-1rem)] w-[min(20rem,calc(100vw-1rem))] flex-col rounded-[var(--radius-lg)] bg-[var(--color-bg)] shadow-[var(--shadow-soft)] ring-1 ring-[var(--color-separator)]"
     >
       {placement && placement.side !== 'over' && (
         <span
@@ -199,11 +235,11 @@ export default function ShiftPopover({
           }`}
         />
       )}
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] bg-[var(--color-bg)] p-1.5">
+      <div ref={innerRef} className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] bg-[var(--color-bg)] p-1.5">
         <h2 id="shift-popover-title" className="px-3 pb-1 pt-1.5 text-[15px] font-semibold first-letter:uppercase">
           {title}
         </h2>
-        <button type="button" aria-current={currentDoctorId === null ? 'true' : undefined} onClick={() => onChoose(null)} className={`${itemClass} text-[var(--color-accent)]`}>
+        <button type="button" aria-current={currentDoctorId === null ? 'true' : undefined} onClick={() => choose(null)} className={`${itemClass} text-[var(--color-accent)]`}>
           {t('candidates.leaveEmpty')}
         </button>
         {candidates === null ? (

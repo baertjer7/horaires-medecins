@@ -25,6 +25,7 @@ const byId = new Map([...docs, ...externals, ...outOfPeriod].map((d) => [d.id, d
 const candidates = ['c', 'b', 'a', 'z', 'd', 'e'].map((id) => cand(id))
 
 let anchor: HTMLButtonElement
+const rect = { left: 0, top: 0, width: 0, height: 0 }
 const onChoose = vi.fn()
 const onClose = vi.fn()
 
@@ -51,6 +52,8 @@ function renderPopover(over: Partial<Parameters<typeof ShiftPopover>[0]> = {}) {
 beforeEach(() => {
   localStorage.clear()
   anchor = document.createElement('button')
+  Object.assign(rect, { left: 0, top: 0, width: 0, height: 0 })
+  anchor.getBoundingClientRect = () => ({ ...rect, right: rect.left + rect.width, bottom: rect.top + rect.height, x: rect.left, y: rect.top, toJSON() {} })
   document.body.appendChild(anchor)
   onChoose.mockReset()
   onClose.mockReset()
@@ -127,12 +130,84 @@ describe('ShiftPopover', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('le défilement de la page ferme la bulle, pas celui de la liste', () => {
+  it('le défilement de la page ferme la bulle si la case a bougé, pas celui de la liste ni la barre d’URL iOS', () => {
     renderPopover()
     screen.getByRole('dialog').dispatchEvent(new Event('scroll'))
     expect(onClose).not.toHaveBeenCalled()
+    // La case n'a pas bougé (barre d'URL qui se replie) : on garde la bulle.
+    document.dispatchEvent(new Event('scroll'))
+    expect(onClose).not.toHaveBeenCalled()
+    rect.top += 40
     document.dispatchEvent(new Event('scroll'))
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('Échap ne remonte pas aux autres gestionnaires', async () => {
+    const outer = vi.fn()
+    window.addEventListener('keydown', outer)
+    renderPopover()
+    await userEvent.keyboard('{Escape}')
+    window.removeEventListener('keydown', outer)
+    expect(outer).not.toHaveBeenCalled()
+  })
+
+  it('le focus revient à la case après un choix, Échap, un clic ailleurs ou la fermeture', async () => {
+    const { unmount } = renderPopover()
+    await userEvent.click(screen.getByRole('button', { name: /^Denis/ }))
+    expect(anchor).toHaveFocus()
+    ;(screen.getByRole('button', { name: 'Laisser vide' })).focus()
+    await userEvent.keyboard('{Escape}')
+    expect(anchor).toHaveFocus()
+    ;(screen.getByRole('button', { name: 'Laisser vide' })).focus()
+    await userEvent.click(document.body)
+    expect(anchor).toHaveFocus()
+    ;(screen.getByRole('button', { name: 'Laisser vide' })).focus()
+    unmount()
+    expect(anchor).toHaveFocus()
+  })
+
+  describe('placement et hauteur', () => {
+    const docEl = document.documentElement
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(2000)
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(260)
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(2000)
+      vi.spyOn(docEl, 'clientWidth', 'get').mockReturnValue(320)
+      vi.stubGlobal('innerHeight', 640)
+      Object.assign(rect, { left: 60, top: 300, width: 200, height: 30 })
+    })
+    afterEach(() => {
+      vi.restoreAllMocks()
+      vi.unstubAllGlobals()
+      docEl.style.removeProperty('--nav-height')
+      docEl.style.removeProperty('--safe-bottom')
+    })
+
+    it('liste longue sur téléphone : le maxHeight final est la hauteur placée, la case reste libre', () => {
+      renderPopover()
+      const dialog = screen.getByRole('dialog')
+      // Sous la case : 640 − (330 + 8) − 8.
+      expect(dialog.style.maxHeight).toBe('294px')
+      expect(dialog.style.top).toBe('338px')
+    })
+
+    it('sous lg, la barre d’onglets et la zone sûre sont retirées de l’écran utilisable', () => {
+      docEl.style.setProperty('--nav-height', '56px')
+      docEl.style.setProperty('--safe-bottom', '10px')
+      renderPopover()
+      const dialog = screen.getByRole('dialog')
+      // Écran utilisable : 640 − 66 = 574 → sous la case il reste 228, au-dessus 284.
+      expect(dialog.style.maxHeight).toBe('284px')
+      expect(dialog.style.top).toBe('8px')
+    })
+
+    it('à partir de lg, la barre latérale n’enlève rien en bas', () => {
+      vi.spyOn(docEl, 'clientWidth', 'get').mockReturnValue(1280)
+      docEl.style.setProperty('--nav-height', '56px')
+      Object.assign(rect, { left: 100, top: 100 })
+      renderPopover()
+      expect(screen.getByRole('dialog').style.maxHeight).toBe('624px')
+    })
   })
 
   it('flèches haut/bas déplacent le focus, Entrée choisit', async () => {

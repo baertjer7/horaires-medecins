@@ -25,6 +25,7 @@
   --shadow-soft: 0 1px 3px rgba(0, 0, 0, 0.08), 0 4px 12px rgba(0, 0, 0, 0.04);
 
   --nav-height: 56px;
+  --safe-bottom: env(safe-area-inset-bottom);
   --sidebar-width: 220px;
   /* Décalage d'une action flottante posée au-dessus de la barre des médecins colorés. */
   --floating-stack-offset: 52px;
