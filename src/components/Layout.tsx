@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { useBadges } from '../features/notifications/useBadges'
 import { useT } from '../i18n'
@@ -64,13 +64,18 @@ export default function Layout({ badges = {} }: { badges?: Badges }) {
       <main className="pb-[calc(var(--nav-height)+var(--space-4))] lg:pb-0">
         {/* Mobile : FR | NL dans un bandeau discret en haut du contenu (la barre d'onglets n'a pas la place). */}
         <div className="flex items-center justify-end gap-1 px-4 pt-2 lg:hidden">
-          <Link
+          {/* Cible tactile de 44 px ; NavLink pose aria-current sur la page d'aide. */}
+          <NavLink
             to="/aide"
-            aria-label={t('help.open')}
-            className="flex min-h-8 min-w-8 items-center justify-center rounded-full text-sm font-semibold text-[var(--color-accent)] active:opacity-60"
+            aria-label={t('help.title')}
+            className={({ isActive }) =>
+              `flex min-h-11 min-w-11 items-center justify-center rounded-full text-base font-semibold text-[var(--color-accent)] active:opacity-60 ${
+                isActive ? 'bg-[var(--color-surface)]' : ''
+              }`
+            }
           >
             ?
-          </Link>
+          </NavLink>
           <LanguageSwitch />
         </div>
         <Outlet />

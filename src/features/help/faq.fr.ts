@@ -76,7 +76,7 @@ L'icône « Wacht » apparaît avec vos autres apps.`,
 
 Chaque case porte le nom du médecin, dans sa couleur. Les week-ends et les jours fériés sont marqués dans la grille. Si un médecin est en congé validé ce jour-là, la grille l'indique (« En congé »). Une case sans nom est vide.
 
-Un petit ! signale une « Alerte à contrôler » : par exemple deux shifts le même jour pour une personne, ou un shift pendant un congé. Seuls les admins les traitent ; vous n'avez rien à faire.`,
+Un petit ! rouge dans une case signale une alerte à contrôler : par exemple deux shifts le même jour pour une personne, ou un shift pendant un congé. Seuls les admins les traitent ; vous n'avez rien à faire.`,
   },
   {
     id: 'planning-mes-shifts',
@@ -84,16 +84,16 @@ Un petit ! signale une « Alerte à contrôler » : par exemple deux shifts le m
     q: 'Comment retrouver mes shifts, ou ceux d’un collègue ?',
     a: `À l'ouverture, vos propres shifts sont mis en avant : ils ressortent, les autres s'estompent.
 
-- Touchez un nom dans la grille pour mettre ce médecin en avant lui aussi. Une barre en bas de l'écran (« Médecins colorés ») liste les médecins mis en avant.
+- Touchez un nom dans la grille pour mettre ce médecin en avant lui aussi. Une barre en bas de l'écran liste les médecins mis en avant, chacun avec une pastille de sa couleur et son nom.
 - Touchez un nom dans cette barre pour le retirer, ou « Tout effacer » pour tout retirer.`,
   },
   {
     id: 'planning-mois',
     audience: 'all',
     q: 'Comment changer de mois ? Pourquoi un mois est-il vide ?',
-    a: `Utilisez les flèches à côté du titre (« Mois précédent », « Mois suivant »), ou glissez le doigt vers la gauche ou la droite sur la grille. « Aujourd'hui » vous ramène au mois en cours.
+    a: `Utilisez les flèches à côté du titre, ou glissez le doigt vers la gauche ou la droite sur la grille. « Aujourd'hui » vous ramène au mois en cours.
 
-Le statut du mois s'affiche sous le titre : « En préparation », « Publié », « Clôturé » ou « Corrigé après clôture ». Tant qu'un mois est en préparation, seuls les admins le voient : vous lisez « Ce mois n'est pas encore publié ». Il apparaît dès sa publication.`,
+Le statut du mois s'affiche sous le titre : « En préparation », « Publié », « Clôturé » ou « Corrigé après clôture ». Tant qu'un mois est en préparation, seuls les admins le voient : vous lisez « Ce mois n'est pas encore publié ». Il apparaît dès sa publication. Un mois publié mais pas encore rempli peut aussi paraître vide : ses cases n'ont pas encore de nom.`,
   },
   {
     id: 'echanger-pas-a-pas',
@@ -117,7 +117,7 @@ Votre demande se suit ensuite dans l'onglet « Échanges », sous « Envoyées �
 - le mois est « Publié » : pas « En préparation », ni « Clôturé » ;
 - la date du shift est aujourd'hui ou plus tard : un shift passé ne s'échange plus.
 
-Les médecins extérieurs ne participent pas aux échanges.`,
+Un admin ne voit pas le bouton tant que le mode « Modifier » est actif : touchez d'abord « Terminé ». Les médecins extérieurs ne participent pas aux échanges.`,
   },
   {
     id: 'echange-reponse',
@@ -128,7 +128,7 @@ Les médecins extérieurs ne participent pas aux échanges.`,
 - « Reçues » : les demandes qu'un collègue vous adresse. Touchez « Accepter » ou « Refuser ».
 - « Envoyées » : vos propres demandes. Tant qu'une demande est « En attente », touchez « Retirer » pour l'annuler.
 
-Une pastille sur l'onglet « Échanges » indique le nombre de demandes à traiter.`,
+Une pastille sur l'onglet « Échanges » indique ce qui est nouveau depuis votre dernière visite.`,
   },
   {
     id: 'echange-ouvert',
@@ -137,7 +137,7 @@ Une pastille sur l'onglet « Échanges » indique le nombre de demandes à trait
     a: `Avec « À tous », la demande est visible par tous les collègues, dans l'onglet « Ouvertes à tous ».
 
 - Si c'est une cession (« Céder ») : touchez « Reprendre ». Le premier collègue qui reprend le shift l'obtient.
-- Si c'est un échange (« Échanger ») : touchez « Proposer un de mes shifts » et choisissez le shift que vous offrez en retour. Le demandeur voit alors vos offres dans « Envoyées » (« Offres reçues ») et touche « Accepter » sur celle qu'il préfère.
+- Si c'est un échange (« Échanger ») : touchez « Proposer un de mes shifts » et choisissez le shift que vous offrez en retour. Le demandeur voit alors, dans « Envoyées », une ligne par offre (le nom du collègue et le shift qu'il propose) avec un bouton « Accepter » : il touche celui de l'offre qu'il préfère.
 
 Vos propres demandes ne figurent pas dans cet onglet.`,
   },
@@ -172,9 +172,9 @@ Un admin peut seulement annuler un échange déjà conclu (onglet « Historique 
 
 1. Ouvrez « Mes congés » et choisissez le mois dans le calendrier.
 2. Touchez la date de début, puis la date de fin.
-3. Touchez « Demander ce congé », sous le calendrier.
+3. Touchez « Demander ce congé », le bouton qui apparaît en bas de l'écran.
 
-Votre demande est « En attente » jusqu'à la décision d'un admin : « Validé » ou « Refusé » (avec son commentaire éventuel). Elle apparaît dans la liste « Mes demandes ». Pour la retirer tant qu'elle est en attente, touchez-la dans le calendrier, puis « Retirer la demande ».`,
+Votre demande est « En attente » jusqu'à la décision d'un admin : « Validé » ou « Refusé » (avec son commentaire éventuel). Elle apparaît dans la liste « Mes demandes ». Pour la retirer, touchez-la dans le calendrier, puis « Retirer la demande » : c'est possible tant qu'elle est en attente et que la campagne est encore ouverte.`,
   },
   {
     id: 'conges-derniere-minute',
@@ -213,14 +213,14 @@ C'est un simple signal pour l'admin : il le voit au moment de remplir le plannin
     q: 'Comment suis-je prévenu(e) ? Y a-t-il des e-mails ou des alertes sur le téléphone ?',
     a: `Non : les notifications sont uniquement dans l'app. Aucun e-mail, aucun SMS, aucune alerte sur l'écran verrouillé.
 
-Une pastille s'affiche sur un onglet (« Planning », « Échanges », « Mes congés », « Gestion ») quand quelque chose vous attend : mois publié, demande d'échange reçue, décision sur un congé, nouvelle campagne… Ouvrez l'onglet : la pastille disparaît. L'app se met à jour toutes les minutes et quand vous revenez dessus ; ouvrez-la de temps en temps.`,
+Une pastille s'affiche sur un onglet (« Planning », « Échanges », « Mes congés ») quand il y a du nouveau : mois publié, demande d'échange reçue, décision sur un congé, nouvelle campagne… Ouvrez l'onglet : la pastille disparaît. L'app se met à jour toutes les minutes et quand vous revenez dessus ; ouvrez-la de temps en temps.`,
   },
   {
     id: 'imprimer',
     audience: 'all',
     q: 'Comment imprimer ou partager le planning d’un mois ?',
     a: `1. Dans « Planning », affichez le mois voulu (il doit être publié).
-2. Touchez l'icône de partage en haut à droite (« Imprimer ou partager ce mois »).
+2. Touchez l'icône de partage en haut à droite (le carré avec une flèche vers le haut).
 3. Touchez « Imprimer / PDF ».
 
 La page est mise en forme pour le papier ; vous pouvez aussi l'enregistrer en PDF. Un mois « En préparation » ne s'imprime pas. Pour revenir, touchez « ‹ Planning ».`,
@@ -327,7 +327,7 @@ Les seuils de couleur (« Seuils de couleur » dans « Réglages ») fixent l'é
     id: 'admin-exces',
     audience: 'admin',
     q: 'À quoi sert l’interrupteur « Excès » ?',
-    a: `Au-dessus de la grille, en mode « Modifier », « Excès » colore les cases en dégradé là où un médecin dépasse sa cible. Choisissez un indicateur : « Aucun », « Week-ends », « Nuits » ou « Pénibilité ». Plus la teinte est foncée, plus l'excès est fort ; une légende s'affiche sous l'interrupteur.
+    a: `Au-dessus de la grille, en mode « Modifier », « Excès » colore les cases en dégradé. Seules les cases concernées sont colorées : celles des médecins dont l'écart à la cible atteint au moins le seuil orange (« Seuils de couleur » dans « Réglages »). Choisissez un indicateur : « Aucun », « Week-ends », « Nuits » ou « Pénibilité ». Plus la teinte est foncée, plus l'excès est fort ; une légende s'affiche sous l'interrupteur.
 
 Il reste grisé (« Disponible quand le mois est complet ») tant que toutes les cases du mois ne sont pas remplies, et il est absent pour un mois antérieur à la date de début des statistiques. Quand il est actif, la mise en avant des médecins est suspendue.`,
   },
@@ -385,14 +385,14 @@ Le congé est validé tout de suite, sans passer par une demande.`,
     id: 'admin-alertes',
     audience: 'admin',
     q: 'Que faire des alertes ?',
-    a: `« Gestion » › « Alertes » (une pastille indique le nombre à traiter) liste les points à contrôler :
+    a: `« Gestion » › « Alertes » liste les points à contrôler :
 - « Deux shifts de jour le même jour » ;
 - « Deux shifts de nuit la même nuit » ;
 - « Nuit suivie d'un shift de jour le lendemain » ;
 - « Shift pendant un congé validé » ;
 - « Shift sur un desiderata ».
 
-Touchez « Voir dans le planning » pour corriger la case, ou « Retirer » (avec un commentaire facultatif) si l'alerte est acceptée : elle disparaît de la grille. Une alerte ne bloque jamais rien.`,
+Touchez « Voir dans le planning » pour corriger la case, ou « Retirer » (avec un commentaire facultatif) si l'alerte est acceptée : elle disparaît de la grille. Une alerte ne bloque jamais rien. La pastille de l'onglet « Gestion » reste affichée tant que des alertes ne sont pas traitées ; elle ne disparaît pas quand vous ouvrez l'onglet.`,
   },
   {
     id: 'admin-stats',
@@ -443,7 +443,7 @@ Chaque modification est enregistrée (« Enregistré »).`,
     id: 'admin-sauvegarde',
     audience: 'admin',
     q: 'Les données sont-elles sauvegardées ?',
-    a: `Oui : chaque nuit, une copie complète des données (Excel, CSV et JSON) est enregistrée automatiquement dans un dépôt privé, sans rien à faire dans l'app. Si vous constatez un jour qu'aucune nouvelle copie n'a été enregistrée, prévenez la personne qui gère la mise en ligne.
+    a: `Si la sauvegarde a été mise en place, une copie complète des données (Excel, CSV et JSON) est enregistrée chaque nuit, automatiquement, dans un dépôt privé : il n'y a rien à faire dans l'app. Si vous constatez un jour qu'aucune nouvelle copie n'a été enregistrée, prévenez la personne qui gère la mise en ligne.
 
 L'export « Tout exporter » reste utile pour garder une copie à un moment précis.`,
   },

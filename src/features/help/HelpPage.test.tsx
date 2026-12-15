@@ -48,25 +48,42 @@ describe('contenu de la FAQ', () => {
   })
 
   // Libellés de l'iPhone, d'Android et nom de l'app : ils ne viennent pas de nos dictionnaires.
-  const EXTERNAL: Record<Lang, string[]> = {
-    fr: ["Partager", "Sur l'écran d'accueil", 'Ajouter', 'Installer l’application', "Ajouter à l'écran d'accueil", 'Wacht'],
-    nl: ['Deel', 'Zet op beginscherm', 'Voeg toe', 'App installeren', 'Toevoegen aan startscherm', 'Wacht'],
-  }
-  const QUOTE: Record<Lang, RegExp> = { fr: /«\s*([^»]+?)\s*»/g, nl: /"([^"]+)"/g }
-  const clean = (s: string) => s.replace(/[  ]/g, ' ').replace(/’/g, "'").trim()
+  // Paires FR / NL dans le même ordre : la citation à la même position doit être la paire correspondante.
+  const EXTERNAL: [string, string][] = [
+    ['Partager', 'Deel'],
+    ["Sur l'écran d'accueil", 'Zet op beginscherm'],
+    ['Ajouter', 'Voeg toe'],
+    ['Installer l’application', 'App installeren'],
+    ["Ajouter à l'écran d'accueil", 'Toevoegen aan startscherm'],
+    ['Wacht', 'Wacht'],
+  ]
+  // Libellés qui ne sont qu'un aria-label (jamais écrits à l'écran) : les citer induirait en erreur.
+  const ARIA_ONLY = [
+    'planning.highlighted', 'exchanges.offers', 'planning.previousMonth', 'planning.nextMonth',
+    'planning.changeMonth', 'planning.print', 'leave.openCampaigns', 'leave.encode', 'grid.alert',
+    'exchanges.tabs', 'nav.label', 'lang.switch', 'help.search',
+  ]
+  const QUOTE: Record<Lang, RegExp> = { fr: /«\s*([^»]+?)\s*»/g, nl: /["“„]([^"“”„]+)["”]/g }
+  const clean = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ').replace(/[’‘]/g, "'").trim()
 
-  /** Un libellé peut être cité entier, ou jusqu'à « · » ou « {param} » (titre du tableau, « Demander ce congé … »). */
-  function knownLabels(dict: Record<string, string>): Set<string> {
-    const set = new Set<string>()
-    for (const raw of Object.values(dict)) {
-      const v = clean(raw)
-      set.add(v)
-      set.add(clean(v.split(' · ')[0]))
-      const beforeParam = clean(v.split('{')[0])
-      if (beforeParam.length >= 8) set.add(clean(beforeParam.replace(/[\s:]+$/, '')))
+  /** Un libellé peut être cité entier, ou jusqu'à « · » ou « {param} » (titre du tableau, « Demander ce congé »). */
+  function labelKeys(dict: Record<string, string>): Map<string, Set<string>> {
+    const map = new Map<string, Set<string>>()
+    const add = (label: string, key: string) => {
+      const set = map.get(label) ?? new Set<string>()
+      set.add(key)
+      map.set(label, set)
     }
-    return set
+    for (const [key, raw] of Object.entries(dict)) {
+      const v = clean(raw)
+      add(v, key)
+      add(clean(v.split(' · ')[0]), key)
+      const beforeParam = clean(v.split('{')[0])
+      if (beforeParam.length >= 8) add(clean(beforeParam.replace(/[\s:]+$/, '')), key)
+    }
+    return map
   }
+  const knownLabels = (dict: Record<string, string>) => new Set(labelKeys(dict).keys())
 
   function quotes(faq: FaqEntry[], lang: Lang): { id: string; label: string }[] {
     return faq.flatMap((e) =>
@@ -75,24 +92,59 @@ describe('contenu de la FAQ', () => {
   }
 
   it.each([
-    ['fr', FAQ_FR, fr],
-    ['nl', FAQ_NL, nl],
-  ] as const)('chaque libellé cité existe dans le dictionnaire (%s)', (lang, faq, dict) => {
-    const labels = knownLabels(dict)
-    const external = new Set(EXTERNAL[lang].map(clean))
+    ['fr', FAQ_FR, fr, 0],
+    ['nl', FAQ_NL, nl, 1],
+  ] as const)('chaque libellé cité existe dans le dictionnaire, et n’est pas un aria-label seul (%s)', (lang, faq, dict, side) => {
+    const keys = labelKeys(dict as Record<string, string>)
+    const external = new Set(EXTERNAL.map((p) => clean(p[side])))
     const cited = quotes(faq, lang)
     expect(cited.length).toBeGreaterThan(40)
-    const unknown = cited.filter((c) => !labels.has(c.label) && !external.has(c.label))
-    expect(unknown).toEqual([])
+    expect(cited.filter((c) => !keys.has(c.label) && !external.has(c.label))).toEqual([])
+    const ariaOnly = cited.filter((c) => {
+      const k = keys.get(c.label)
+      return k !== undefined && !external.has(c.label) && [...k].every((x) => ARIA_ONLY.includes(x))
+    })
+    expect(ariaOnly).toEqual([])
   })
 
-  it('le test de citations repère bien un libellé inventé', () => {
+  it('FR et NL citent les mêmes libellés, dans le même ordre, entrée par entrée', () => {
+    const frKeys = labelKeys(fr)
+    const nlKeys = labelKeys(nl)
+    const problems: string[] = []
+    FAQ_FR.forEach((e, i) => {
+      const c = quotes([e], 'fr')
+      const d = quotes([FAQ_NL[i]], 'nl')
+      if (c.length !== d.length) {
+        problems.push(`${e.id}: ${c.length} citations FR, ${d.length} NL`)
+        return
+      }
+      c.forEach((f, j) => {
+        const n = d[j]
+        const pair = EXTERNAL.find((p) => clean(p[0]) === f.label)
+        if (pair) {
+          if (clean(pair[1]) !== n.label) problems.push(`${e.id} #${j}: « ${f.label} » ↔ "${n.label}"`)
+          return
+        }
+        const a = frKeys.get(f.label)
+        const b = nlKeys.get(n.label)
+        if (!a || !b || ![...a].some((k) => b.has(k))) problems.push(`${e.id} #${j}: « ${f.label} » ↔ "${n.label}"`)
+      })
+    })
+    expect(problems).toEqual([])
+  })
+
+  it('le test de citations repère un libellé inventé et un aria-label seul', () => {
     const cited = quotes([{ id: 'x', audience: 'all', q: 'q', a: 'Touchez « Bouton imaginaire ».' }], 'fr')
     expect(cited).toEqual([{ id: 'x', label: 'Bouton imaginaire' }])
     expect(knownLabels(fr).has('Bouton imaginaire')).toBe(false)
     expect(knownLabels(fr).has('Reçues')).toBe(true)
     expect(knownLabels(fr).has('Vers où on va')).toBe(true)
     expect(knownLabels(nl).has('Open aanvragen')).toBe(true)
+    expect(labelKeys(fr).get('Médecins colorés')).toEqual(new Set(['planning.highlighted']))
+    expect(quotes([{ id: 'x', audience: 'all', q: 'q', a: 'Tik op “Overnemen” of "Intrekken".' }], 'nl').map((c) => c.label)).toEqual([
+      'Overnemen',
+      'Intrekken',
+    ])
   })
 
   it('les chiffres des cibles sont cités dans les deux langues', () => {
@@ -170,10 +222,24 @@ describe('HelpPage', () => {
     expect(screen.queryByText(FAQ_FR.find((e) => e.id === 'admin-exces')!.q)).not.toBeInTheDocument()
   })
 
+  it('tous les mots saisis doivent être présents, dans n’importe quel ordre', async () => {
+    renderHelp()
+    const search = screen.getByRole('searchbox')
+    await userEvent.type(search, 'échange pastille')
+    const hits = FAQ_FR.filter((e) => e.audience === 'all' && ['echange', 'pastille'].every((w) => normalize(`${e.q} ${e.a}`).includes(w)))
+    const onlyOne = FAQ_FR.filter((e) => e.audience === 'all' && normalize(`${e.q} ${e.a}`).includes('echange'))
+    expect(hits.length).toBeGreaterThan(0)
+    expect(hits.length).toBeLessThan(onlyOne.length)
+    expect(document.querySelectorAll('details')).toHaveLength(hits.length)
+    await userEvent.clear(search)
+    await userEvent.type(search, 'pastille échange')
+    expect(document.querySelectorAll('details')).toHaveLength(hits.length)
+  })
+
   it('aucun résultat : message, et une section vide disparaît', async () => {
     renderHelp()
     await userEvent.type(screen.getByRole('searchbox'), 'zzzzqqq')
-    expect(screen.getByText('Aucune question ne correspond.')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Aucune question ne correspond.')
     expect(screen.queryByRole('heading', { name: 'Pour tous' })).not.toBeInTheDocument()
   })
 })
@@ -197,11 +263,15 @@ describe('accès à l’aide', () => {
 
   it('le bouton « ? » de la bande mobile mène à #/aide', async () => {
     renderLayout()
-    const button = screen.getByRole('link', { name: '? — Aide' })
+    const nav = screen.getByRole('navigation', { name: 'Navigation principale' })
+    const button = screen.getAllByRole('link', { name: 'Aide' }).find((l) => !nav.contains(l)) as HTMLElement
+    expect(button).toBeDefined()
+    expect(button.className).toContain('min-h-11')
     expect(button).toHaveAttribute('href', '/aide')
     expect(button).toHaveTextContent('?')
     await userEvent.click(button)
     expect(screen.getByText('page aide')).toBeInTheDocument()
+    expect(button).toHaveAttribute('aria-current', 'page')
   })
 
   it('la colonne de gauche (lg) a un lien « Aide » / « Hulp »', () => {
@@ -214,6 +284,6 @@ describe('accès à l’aide', () => {
     renderLayout('nl')
     const nav = screen.getByRole('navigation', { name: 'Hoofdnavigatie' })
     expect(within(nav).getByRole('link', { name: 'Hulp' })).toHaveAttribute('href', '/aide')
-    expect(screen.getByRole('link', { name: '? — Hulp' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Hulp' })).toHaveLength(2)
   })
 })

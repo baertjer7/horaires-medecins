@@ -65,13 +65,13 @@ Het icoon "Wacht" verschijnt tussen uw andere apps.`,
     id: 'planning-lire',
     audience: 'all',
     q: 'Hoe lees ik de planning?',
-    a: `Het tabblad "Planning" toont één maand, met één dag per lijn. Elke dag heeft vijf vakjes:
+    a: `Het tabblad "Planning" toont één maand, met één dag per rij. Elke dag heeft vijf vakjes:
 - "Shift 1" en "Shift 2", elk met een dagshift en een nachtshift ("dag · nacht"): D1 en N1, D2 en N2;
 - "X-shift": de X-shift, één per dag.
 
 Elk vakje toont de naam van de arts, in zijn of haar kleur. Weekends en feestdagen zijn aangeduid in het rooster. Heeft een arts die dag goedgekeurd verlof, dan staat dat in het rooster ("Met verlof"). Een vakje zonder naam is leeg.
 
-Een klein uitroepteken ! wijst op een "Te controleren melding": bijvoorbeeld twee shifts op dezelfde dag voor één persoon, of een shift tijdens verlof. Alleen admins behandelen die; u hoeft niets te doen.`,
+Een klein rood uitroepteken ! in een vakje wijst op een melding om te controleren: bijvoorbeeld twee shifts op dezelfde dag voor één persoon, of een shift tijdens verlof. Alleen admins behandelen die; u hoeft niets te doen.`,
   },
   {
     id: 'planning-mes-shifts',
@@ -79,16 +79,16 @@ Een klein uitroepteken ! wijst op een "Te controleren melding": bijvoorbeeld twe
     q: 'Hoe vind ik mijn shifts terug, of die van een collega?',
     a: `Bij het openen worden uw eigen shifts benadrukt: ze vallen op, de andere vervagen.
 
-- Tik op een naam in het rooster om ook die arts te markeren. Een balk onderaan het scherm ("Gemarkeerde artsen") toont wie gemarkeerd is.
+- Tik op een naam in het rooster om ook die arts te markeren. Een balk onderaan het scherm toont wie gemarkeerd is, elk met een bolletje in zijn of haar kleur en de naam.
 - Tik op een naam in die balk om hem weg te nemen, of op "Alles wissen" om alles weg te nemen.`,
   },
   {
     id: 'planning-mois',
     audience: 'all',
     q: 'Hoe ga ik naar een andere maand? Waarom is een maand leeg?',
-    a: `Gebruik de pijltjes naast de titel ("Vorige maand", "Volgende maand"), of veeg met uw vinger naar links of rechts over het rooster. "Vandaag" brengt u terug naar de huidige maand.
+    a: `Gebruik de pijltjes naast de titel, of veeg met uw vinger naar links of rechts over het rooster. "Vandaag" brengt u terug naar de huidige maand.
 
-De status van de maand staat onder de titel: "In voorbereiding", "Gepubliceerd", "Afgesloten" of "Gecorrigeerd na afsluiting". Zolang een maand in voorbereiding is, zien alleen admins ze: u leest dan "Deze maand is nog niet gepubliceerd". Ze verschijnt zodra ze gepubliceerd is.`,
+De status van de maand staat onder de titel: "In voorbereiding", "Gepubliceerd", "Afgesloten" of "Gecorrigeerd na afsluiting". Zolang een maand in voorbereiding is, zien alleen admins ze: u leest dan "Deze maand is nog niet gepubliceerd". Ze verschijnt zodra ze gepubliceerd is. Ook een gepubliceerde maand die nog niet ingevuld is, kan leeg lijken: de vakjes hebben dan nog geen naam.`,
   },
   {
     id: 'echanger-pas-a-pas',
@@ -112,7 +112,7 @@ Daarna volgt u uw aanvraag op in het tabblad "Ruilen", onder "Verzonden".`,
 - de maand is "Gepubliceerd": niet "In voorbereiding" en niet "Afgesloten";
 - de datum van de shift is vandaag of later: een shift uit het verleden kan niet meer geruild worden.
 
-Toegelaten artsen nemen niet deel aan ruilen.`,
+Een admin ziet de knop niet zolang de modus "Bewerken" actief is: tik eerst op "Klaar". Toegelaten artsen nemen niet deel aan ruilen.`,
   },
   {
     id: 'echange-reponse',
@@ -123,7 +123,7 @@ Toegelaten artsen nemen niet deel aan ruilen.`,
 - "Ontvangen": de aanvragen die een collega aan u richt. Tik op "Aanvaarden" of "Weigeren".
 - "Verzonden": uw eigen aanvragen. Zolang een aanvraag "Wacht op antwoord", tikt u op "Intrekken" om ze te annuleren.
 
-Een bolletje op het tabblad "Ruilen" toont het aantal aanvragen dat u nog moet behandelen.`,
+Een bolletje op het tabblad "Ruilen" toont wat er nieuw is sinds uw laatste bezoek.`,
   },
   {
     id: 'echange-ouvert',
@@ -132,7 +132,7 @@ Een bolletje op het tabblad "Ruilen" toont het aantal aanvragen dat u nog moet b
     a: `Bij een "Open aanvraag" kunnen alle collega's de aanvraag zien, in het tabblad "Open aanvragen".
 
 - Is het een overdracht ("Overdracht"): tik op "Overnemen". De eerste collega die de shift overneemt, krijgt hem.
-- Is het een ruil ("Ruil"): tik op "Een van mijn shifts aanbieden" en kies de shift die u in ruil geeft. De aanvrager ziet uw aanbod dan bij "Verzonden" ("Ontvangen aanbod") en tikt op "Aanvaarden" bij het aanbod dat hem past.
+- Is het een ruil ("Ruil"): tik op "Een van mijn shifts aanbieden" en kies de shift die u in ruil geeft. De aanvrager ziet bij "Verzonden" een regel per aanbod (de naam van de collega en de shift die hij aanbiedt) met een knop "Aanvaarden": hij tikt op die van het aanbod dat hem past.
 
 Uw eigen aanvragen staan niet in dit tabblad.`,
   },
@@ -167,9 +167,9 @@ Een admin kan enkel een reeds afgeronde ruil annuleren (tabblad "Geschiedenis", 
 
 1. Open "Mijn verlof" en kies de maand in de kalender.
 2. Tik op de begindatum en daarna op de einddatum.
-3. Tik op "Dit verlof aanvragen", onder de kalender.
+3. Tik op "Dit verlof aanvragen", de knop die onderaan het scherm verschijnt.
 
-Uw aanvraag is "In behandeling" tot een admin beslist: "Goedgekeurd" of "Geweigerd" (eventueel met opmerking). Ze staat in de lijst "Mijn aanvragen". Wilt u ze intrekken zolang ze in behandeling is, tik dan in de kalender op de aanvraag en daarna op "Aanvraag intrekken".`,
+Uw aanvraag is "In behandeling" tot een admin beslist: "Goedgekeurd" of "Geweigerd" (eventueel met opmerking). Ze staat in de lijst "Mijn aanvragen". Wilt u ze intrekken zolang ze in behandeling is, tik dan in de kalender op de aanvraag en daarna op "Aanvraag intrekken": dat kan zolang ze in behandeling is en de aanvraagronde nog open is.`,
   },
   {
     id: 'conges-derniere-minute',
@@ -208,14 +208,14 @@ Het is enkel een signaal voor de admin: die ziet het bij het invullen van de pla
     q: 'Hoe word ik verwittigd? Zijn er e-mails of meldingen op de gsm?',
     a: `Nee: de meldingen zitten alleen in de app. Geen e-mail, geen sms, geen melding op het vergrendelde scherm.
 
-Op een tabblad ("Planning", "Ruilen", "Mijn verlof", "Beheer") verschijnt een bolletje als er iets op u wacht: een gepubliceerde maand, een ontvangen ruilaanvraag, een beslissing over verlof, een nieuwe aanvraagronde… Open het tabblad en het bolletje verdwijnt. De app ververst elke minuut en wanneer u ernaar terugkeert; open ze dus af en toe.`,
+Op een tabblad ("Planning", "Ruilen", "Mijn verlof") verschijnt een bolletje als er iets nieuw is: een gepubliceerde maand, een ontvangen ruilaanvraag, een beslissing over verlof, een nieuwe aanvraagronde… Open het tabblad en het bolletje verdwijnt. De app ververst elke minuut en wanneer u ernaar terugkeert; open ze dus af en toe.`,
   },
   {
     id: 'imprimer',
     audience: 'all',
     q: 'Hoe druk ik de planning van een maand af of deel ik ze?',
     a: `1. Toon in "Planning" de gewenste maand (ze moet gepubliceerd zijn).
-2. Tik op het deelicoon rechtsboven ("Deze maand afdrukken of delen").
+2. Tik op het deelicoon rechtsboven (het vierkantje met een pijl naar boven).
 3. Tik op "Afdrukken / PDF".
 
 De pagina is opgemaakt voor papier; u kunt ze ook als PDF bewaren. Een maand "In voorbereiding" kan niet afgedrukt worden. Om terug te keren tikt u op "‹ Planning".`,
@@ -248,7 +248,7 @@ Uw eigen rol en uw eigen login kunt u niet vanuit dit scherm wijzigen.`,
     q: 'Hoe beheer ik een toegelaten arts?',
     a: `Vink bij het aanmaken "Toegelaten arts (zonder login)" aan: de arts heeft geen e-mailadres of wachtwoord en gebruikt de app niet.
 
-Hij staat in de groep "Toegelaten artsen" van de lijst. In de keuzebel staat hij onder "Toegelaten artsen", buiten de "Suggesties": u kunt hem aan een vakje toewijzen, maar de app stelt hem zelf niet voor. Hij neemt niet deel aan ruilen.`,
+Hij staat in de groep "Toegelaten artsen" van de lijst. In het keuzevenster staat hij onder "Toegelaten artsen", buiten de "Suggesties": u kunt hem aan een vakje toewijzen, maar de app stelt hem zelf niet voor. Hij neemt niet deel aan ruilen.`,
   },
   {
     id: 'admin-depart',
@@ -265,8 +265,8 @@ Hij staat in de groep "Toegelaten artsen" van de lijst. In de keuzebel staat hij
     audience: 'admin',
     q: 'Hoe vul ik een maand in?',
     a: `1. Open "Planning", kies de maand en tik rechtsboven op "Bewerken".
-2. Tik op een vakje: er opent een keuzebel vlak ernaast.
-3. Kies een arts in de bel. "Leeg laten" maakt het vakje leeg.
+2. Tik op een vakje: er opent een keuzevenster vlak ernaast.
+3. Kies een arts in het keuzevenster. "Leeg laten" maakt het vakje leeg.
 4. Ga zo verder, vakje per vakje. Elke keuze wordt meteen opgeslagen.
 5. Tik op "Klaar" om deze modus te verlaten.
 
@@ -275,8 +275,8 @@ Boven het rooster helpt de sectie "Komende feestdagen" om de feestdagen van de k
   {
     id: 'admin-suggestions',
     audience: 'admin',
-    q: 'Hoe lees ik de suggesties in de bel?',
-    a: `De bel verdeelt de artsen in drie groepen: "Suggesties", "Andere artsen" en "Toegelaten artsen". De artsen bovenaan zijn het nuttigst om iedereen dichter bij zijn doelen te brengen.
+    q: 'Hoe lees ik de suggesties in het keuzevenster?',
+    a: `Het keuzevenster verdeelt de artsen in drie groepen: "Suggesties", "Andere artsen" en "Toegelaten artsen". De artsen bovenaan zijn het nuttigst om iedereen dichter bij zijn doelen te brengen.
 
 Elke suggestie wordt in een paar woorden uitgelegd, bijvoorbeeld:
 - 5 % nachten onder het doel, of 3 % weekends boven het doel;
@@ -322,7 +322,7 @@ De kleurdrempels ("Kleurdrempels" in "Instellingen") bepalen vanaf welk verschil
     id: 'admin-exces',
     audience: 'admin',
     q: 'Waarvoor dient de schakelaar "Teveel"?',
-    a: `Boven het rooster, in de modus "Bewerken", kleurt "Teveel" de vakjes in een verloop waar een arts boven zijn doel zit. Kies een indicator: "Geen", "Weekends", "Nachten" of "Zwaarte". Hoe donkerder de tint, hoe groter het teveel; onder de schakelaar staat een legende.
+    a: `Boven het rooster, in de modus "Bewerken", kleurt "Teveel" de vakjes in een verloop. Alleen de betrokken vakjes worden gekleurd: die van artsen wier verschil met het doel minstens de oranje drempel bereikt ("Kleurdrempels" in "Instellingen"). Kies een indicator: "Geen", "Weekends", "Nachten" of "Zwaarte". Hoe donkerder de tint, hoe groter het teveel; onder de schakelaar staat een legende.
 
 Hij blijft grijs ("Beschikbaar zodra de maand volledig is") zolang niet alle vakjes van de maand ingevuld zijn, en hij ontbreekt voor een maand vóór de startdatum van de statistieken. Zolang hij actief is, wordt het markeren van artsen onderbroken.`,
   },
@@ -374,20 +374,20 @@ Het verlof is meteen goedgekeurd, zonder aanvraag.`,
     audience: 'admin',
     q: 'Hoe behandel ik last-minute aanvragen?',
     a: `- Verlof buiten een aanvraagronde komt terecht in "Aanvragen in behandeling" ("Beheer" › "Verlof en aanvraagrondes"), met het label "Last-minute". Keur het goed of af zoals de andere.
-- Desiderata buiten een aanvraagronde hoeven niet goedgekeurd te worden: ze staan in de keuzebel als "desiderata · last-minute", in de kleur amber. Het is een signaal voor u; het verandert de volgorde van de suggesties niet.`,
+- Desiderata buiten een aanvraagronde hoeven niet goedgekeurd te worden: ze staan in het keuzevenster als "desiderata · last-minute", in de kleur amber. Het is een signaal voor u; het verandert de volgorde van de suggesties niet.`,
   },
   {
     id: 'admin-alertes',
     audience: 'admin',
     q: 'Wat doe ik met de meldingen?',
-    a: `"Beheer" › "Meldingen" (een bolletje toont het aantal te behandelen meldingen) somt de punten op die u moet controleren:
+    a: `"Beheer" › "Meldingen" somt de punten op die u moet controleren:
 - "Twee dagshifts op dezelfde dag";
 - "Twee nachtshifts in dezelfde nacht";
 - "Nachtshift gevolgd door een dagshift de dag erna";
 - "Shift tijdens goedgekeurd verlof";
 - "Shift op een desiderata".
 
-Tik op "Bekijken in de planning" om het vakje te corrigeren, of op "Melding wegnemen" (met eventueel een opmerking) als u de melding aanvaardt: ze verdwijnt uit het rooster. Een melding blokkeert nooit iets.`,
+Tik op "Bekijken in de planning" om het vakje te corrigeren, of op "Melding wegnemen" (met eventueel een opmerking) als u de melding aanvaardt: ze verdwijnt uit het rooster. Een melding blokkeert nooit iets. Het bolletje op het tabblad "Beheer" blijft staan zolang er meldingen niet behandeld zijn; het verdwijnt niet wanneer u het tabblad opent.`,
   },
   {
     id: 'admin-stats',
@@ -438,7 +438,7 @@ Elke wijziging wordt bewaard ("Opgeslagen").`,
     id: 'admin-sauvegarde',
     audience: 'admin',
     q: 'Wordt er een back-up van de gegevens gemaakt?',
-    a: `Ja: elke nacht wordt automatisch een volledige kopie van de gegevens (Excel, CSV en JSON) bewaard in een privédepot, zonder dat u iets in de app moet doen. Merkt u ooit dat er geen nieuwe kopie bijgekomen is, verwittig dan de persoon die de app online beheert.
+    a: `Als de back-up ingesteld is, wordt elke nacht automatisch een volledige kopie van de gegevens (Excel, CSV en JSON) bewaard in een privédepot; u hoeft niets in de app te doen. Merkt u ooit dat er geen nieuwe kopie bijgekomen is, verwittig dan de persoon die de app online beheert.
 
 De export "Alles exporteren" blijft nuttig om een kopie op een bepaald ogenblik te bewaren.`,
   },

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import ChangePasswordPage from './auth/ChangePasswordPage'
 import LoginPage from './auth/LoginPage'
@@ -12,11 +13,18 @@ import ExchangesPage from './features/exchanges/ExchangesPage'
 import CampaignsPage from './features/leave/CampaignsPage'
 import LeaveValidationPage from './features/leave/LeaveValidationPage'
 import MyCalendarPage from './features/leave/MyCalendarPage'
-import HelpPage from './features/help/HelpPage'
 import PlanningPage from './features/planning/PlanningPage'
 import PrintPage from './features/planning/PrintPage'
 import StatsPage from './features/stats/StatsPage'
 import { useT } from './i18n'
+
+/** L'aide (textes des deux langues) reste hors du paquet principal. */
+const HelpPage = lazy(() => import('./features/help/HelpPage'))
+
+function Loading() {
+  const t = useT()
+  return <p className="px-4 py-12 text-center text-[var(--color-text-muted)]">{t('common.loading')}</p>
+}
 
 /** Gestion › Congés et campagnes : campagnes, puis validation des demandes. */
 function LeaveAdminPage() {
@@ -43,7 +51,14 @@ export default function AppRoutes() {
           <Route path="/planning" element={<PlanningPage />} />
           <Route path="/echanges" element={<ExchangesPage />} />
           <Route path="/mes-conges" element={<MyCalendarPage />} />
-          <Route path="/aide" element={<HelpPage />} />
+          <Route
+            path="/aide"
+            element={
+              <Suspense fallback={<Loading />}>
+                <HelpPage />
+              </Suspense>
+            }
+          />
           <Route element={<RequireRole admin />}>
             <Route path="/gestion" element={<ManagePage />} />
             <Route path="/gestion/statistiques" element={<StatsPage />} />

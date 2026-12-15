@@ -79,10 +79,13 @@ export default function HelpPage() {
   const [query, setQuery] = useState('')
 
   const entries = useMemo(() => {
-    const needle = normalize(query.trim())
-    return (lang === 'nl' ? FAQ_NL : FAQ_FR).filter(
-      (e) => (isAdmin || e.audience === 'all') && (needle === '' || normalize(`${e.q} ${e.a}`).includes(needle)),
-    )
+    // Chaque mot saisi doit se trouver dans la question ou la réponse, dans n'importe quel ordre.
+    const words = normalize(query).split(/\s+/).filter(Boolean)
+    return (lang === 'nl' ? FAQ_NL : FAQ_FR).filter((e) => {
+      if (!isAdmin && e.audience !== 'all') return false
+      const haystack = normalize(`${e.q} ${e.a}`)
+      return words.every((w) => haystack.includes(w))
+    })
   }, [lang, isAdmin, query])
 
   const forAll = entries.filter((e) => e.audience === 'all')
@@ -103,7 +106,9 @@ export default function HelpPage() {
         className="w-full rounded-[var(--radius-md)] bg-[var(--color-surface)] px-4 py-2.5 text-[16px] outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
       />
       {entries.length === 0 ? (
-        <p className="py-8 text-center text-[var(--color-text-muted)]">{t('help.empty')}</p>
+        <p role="status" className="py-8 text-center text-[var(--color-text-muted)]">
+          {t('help.empty')}
+        </p>
       ) : (
         <>
           <Section id="aide-tous" title={t('help.section.all')} entries={forAll} />
