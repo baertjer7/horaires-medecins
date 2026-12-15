@@ -19,6 +19,7 @@ Décisions de l'utilisateur :
 | Pénibilité en mots (« Vers où on va ») | un peu / beaucoup trop de shifts lourds · pas assez de shifts lourds | een beetje / veel te veel zware shifts · te weinig zware shifts |
 | Excès, sens (nom d'une case colorée) | · trop, niveau {n} · pas assez, niveau {n} | · te veel, niveau {n} · te weinig, niveau {n} |
 | Cible (en petit) · Ce mois-ci | cible 42 % · Ce mois-ci : | doel 42 % · Deze maand: |
+| Cible = moyenne réelle des médecins comptés sur la période (occasionnels et extérieurs exclus) | cible | doel |
 | Congé / desiderata hors campagne (v1.2) | Dernière minute | Last-minute |
 | Tarif par heure d'un médecin (admins) | Tarif horaire | Uurtarief |
 | Page 2 de l'export PDF (admins) | Heures prestées · Montant à verser | Gepresteerde uren · Te betalen bedrag |
