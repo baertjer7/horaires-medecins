@@ -6,6 +6,16 @@
   color-scheme: light dark;
 }
 
+/* Mise en page fixe, comme une app : pas d'agrandissement aux doigts ni de double-tap,
+   et pas de rebond élastique en haut ou en bas (la barre d'onglets ne bouge plus). */
+html,
+body {
+  overscroll-behavior: none;
+  touch-action: pan-x pan-y;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   background: var(--color-bg);
