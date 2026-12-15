@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import { BALANCE_INDICATORS, doctorBalances } from '../../domain/balance'
-import type { BalanceIndicator, IndicatorBalance, BalanceStatus, DoctorBalance } from '../../domain/balance'
+import { doctorBalances, penibiliteWord } from '../../domain/balance'
+import type { BalanceIndicator, BalanceStatus, DoctorBalance, IndicatorBalance } from '../../domain/balance'
 import { fmtPct, fmtScore } from '../../domain/format'
 import type { Assignment, Doctor, IsoDate, Settings } from '../../domain/types'
 import { monthNames, useLang, useT } from '../../i18n'
@@ -21,22 +21,9 @@ const LABEL: Record<BalanceIndicator, MessageKey> = {
   penibilite: 'stats.col.penibilite',
 }
 
-const STATUS_KEY: Record<BalanceStatus, MessageKey> = {
-  ok: 'balance.status.ok',
-  same: 'balance.status.same',
-  closer: 'balance.status.closer',
-  further: 'balance.status.further',
-  unknown: 'balance.status.unknown',
-}
-
-// Le texte du statut est toujours affiché : la couleur ne porte jamais seule le sens.
-const STATUS_COLOR: Record<BalanceStatus, string> = {
-  ok: 'text-[var(--color-text)]',
-  same: 'text-[var(--color-text-muted)]',
-  closer: 'text-[var(--color-success)]',
-  further: 'text-[var(--color-danger)]',
-  unknown: 'text-[var(--color-text-muted)]',
-}
+const ICON: Record<BalanceIndicator, string> = { pctNight: '🌙', pctWeekend: '📅', penibilite: '⚖️' }
+// Ordre d'affichage : nuits, week-ends, puis pénibilité.
+const SHOWN: BalanceIndicator[] = ['pctNight', 'pctWeekend', 'penibilite']
 
 const fmt = (indicator: BalanceIndicator, v: number | null): string =>
   indicator === 'penibilite' ? fmtScore(v) : fmtPct(v)
@@ -46,37 +33,101 @@ function longDate(date: IsoDate, lang: Lang): string {
   return `${Number(date.slice(8))} ${monthNames(lang)[Number(date.slice(5, 7)) - 1].toLowerCase()} ${date.slice(0, 4)}`
 }
 
-const isInTarget = (row: DoctorBalance): boolean => BALANCE_INDICATORS.every((k) => row.indicators[k].status === 'ok')
+const isFair = (gap: number | null): boolean => gap !== null && Math.abs(gap) <= 1
 
-/** Côté de la cible (valeur « avec ce mois »), sauf si dans la cible ou inconnu. */
-function side(ib: IndicatorBalance): MessageKey | null {
-  if (ib.status === 'ok' || ib.status === 'unknown' || ib.gap === null || ib.gap === 0) return null
-  return ib.gap > 0 ? 'balance.side.above' : 'balance.side.below'
+const isInTarget = (row: DoctorBalance, thresholds: Settings['thresholds']): boolean =>
+  isFair(row.indicators.pctNight.shiftGap) &&
+  isFair(row.indicators.pctWeekend.shiftGap) &&
+  penibiliteWord(row.indicators.penibilite, thresholds) === 'ok'
+
+const PEN_KEY = {
+  aLittleTooHeavy: 'balance.pen.aLittleTooHeavy',
+  muchTooHeavy: 'balance.pen.muchTooHeavy',
+  tooLight: 'balance.pen.tooLight',
+} as const
+
+/** Phrase et consigne d'une ligne ; la couleur ne porte jamais seule le sens. */
+function useVerdict() {
+  const t = useT()
+  return (k: BalanceIndicator, ib: IndicatorBalance, thresholds: Settings['thresholds']) => {
+    if (k === 'penibilite') {
+      const w = penibiliteWord(ib, thresholds)
+      if (w === 'unknown') return { phrase: '—', action: null }
+      if (w === 'ok') return { phrase: t('balance.fair'), action: null }
+      return {
+        phrase: t(PEN_KEY[w]),
+        action: t(w === 'tooLight' ? 'balance.pen.action.heavier' : 'balance.pen.action.lighter'),
+      }
+    }
+    const g = ib.shiftGap
+    if (g === null) return { phrase: '—', action: null }
+    if (isFair(g)) return { phrase: t('balance.fair'), action: null }
+    return g > 0
+      ? { phrase: t('balance.over', { n: g }), action: t('balance.action.less') }
+      : {
+          phrase: t(-g === 1 ? 'balance.under.one' : 'balance.under.other', { n: -g }),
+          action: t('balance.action.more'),
+        }
+  }
 }
 
-function DoctorCard({ row, name }: { row: DoctorBalance; name: string }) {
+/** « Ce mois-ci : … » : rouge si un indicateur s'éloigne de la cible, vert s'ils ne font que s'en rapprocher. */
+function MonthLine({ row }: { row: DoctorBalance }) {
   const t = useT()
+  const names = (status: BalanceStatus) =>
+    SHOWN.filter((k) => row.indicators[k].status === status).map((k) => t(LABEL[k]).toLowerCase())
+  const further = names('further')
+  const closer = names('closer')
+  const [kind, list] = further.length > 0 ? (['further', further] as const) : (['closer', closer] as const)
+  if (list.length === 0) return null
+  const color = kind === 'further' ? 'text-[var(--color-danger)]' : 'text-[var(--color-success)]'
+  return (
+    <p className="mt-1 border-t border-[var(--color-separator)] pt-1.5 text-[14px]">
+      <span className="text-[var(--color-text-muted)]">{t('balance.month.label')} </span>
+      <span className={`font-medium ${color}`}>
+        {t(list.length === 1 ? `balance.month.${kind}.one` : `balance.month.${kind}.other`, { what: list.join(', ') })}
+      </span>
+    </p>
+  )
+}
+
+function DoctorCard({ row, name, thresholds }: { row: DoctorBalance; name: string; thresholds: Settings['thresholds'] }) {
+  const t = useT()
+  const verdict = useVerdict()
+  const noHistory =
+    row.indicators.pctNight.shiftGap === null &&
+    row.indicators.pctWeekend.shiftGap === null &&
+    row.indicators.penibilite.gap === null
   return (
     <li className="rounded-[var(--radius-md)] bg-[var(--color-surface)] px-4 py-3">
       <h4 className="mb-1 text-[15px] font-semibold">{name}</h4>
-      <ul className="flex flex-col divide-y divide-[var(--color-separator)]">
-        {BALANCE_INDICATORS.map((k) => {
-          const ib = row.indicators[k]
-          const sideKey = side(ib)
-          return (
-            <li key={k} className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5 text-[14px]">
-              <span className="min-w-[5.5rem] text-[var(--color-text-muted)]">{t(LABEL[k])}</span>
-              <span className="tabular-nums">
-                {fmt(k, ib.before)} → {fmt(k, ib.after)}
-              </span>
-              <span className="ml-auto font-medium">
-                <span className={STATUS_COLOR[ib.status]}>{t(STATUS_KEY[ib.status])}</span>
-                {sideKey && <span className="text-[var(--color-text-muted)]"> {t(sideKey)}</span>}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
+      {noHistory ? (
+        <p className="py-1.5 text-[14px] text-[var(--color-text-muted)]">{t('balance.noHistory')}</p>
+      ) : (
+        <>
+          <ul className="flex flex-col divide-y divide-[var(--color-separator)]">
+            {SHOWN.map((k) => {
+              const ib = row.indicators[k]
+              const { phrase, action } = verdict(k, ib, thresholds)
+              return (
+                <li key={k} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5 text-[14px]">
+                  <span className="min-w-[7rem] text-[var(--color-text-muted)]">
+                    <span aria-hidden="true">{ICON[k]}</span> {t(LABEL[k])}
+                  </span>
+                  <span className="min-w-0 flex-1 basis-[10rem] font-medium">
+                    {phrase}
+                    {action && <span className="font-normal text-[var(--color-text-muted)]"> → {action}</span>}
+                  </span>
+                  <span className="w-full text-[12px] tabular-nums text-[var(--color-text-muted)] sm:w-auto">
+                    {fmt(k, ib.after)} · {t('balance.target', { v: fmt(k, ib.target) })}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+          <MonthLine row={row} />
+        </>
+      )}
     </li>
   )
 }
@@ -99,10 +150,10 @@ export default function BalancePanel({ year, month, assignments, doctors, settin
     )
   }
 
-  const outside = rows.filter((r) => !isInTarget(r))
-  const inside = rows.filter(isInTarget)
+  const outside = rows.filter((r) => !isInTarget(r, settings.thresholds))
+  const inside = rows.filter((r) => isInTarget(r, settings.thresholds))
   const cards = (list: DoctorBalance[]) =>
-    list.map((r) => <DoctorCard key={r.doctorId} row={r} name={names.get(r.doctorId) ?? '?'} />)
+    list.map((r) => <DoctorCard key={r.doctorId} row={r} name={names.get(r.doctorId) ?? '?'} thresholds={settings.thresholds} />)
 
   return (
     <section className="flex flex-col gap-3 px-4 py-4 lg:px-0">

@@ -292,16 +292,16 @@ De vermeldingen (buiten periode), nog niet in dienst en vertrokken gaan over dat
     id: 'admin-vers-ou-on-va',
     audience: 'admin',
     q: 'Wat toont de tabel "Waar gaan we naartoe"?',
-    a: `Onder het rooster, in de modus "Bewerken", vergelijkt ze elke arts met doelen. Per arts en per indicator ("Weekends", "Nachten", "Zwaarte") staat er een regel met de waarde vóór deze maand en met deze maand (vóór deze maand → met deze maand), en een status:
-- "✓ binnen het doel";
-- "↗ komt dichterbij": deze maand brengt de arts dichter bij het doel;
-- "↘ gaat verder weg": deze maand brengt hem verder van het doel (met de vermelding erboven of eronder);
-- "= onveranderd";
-- "—": te weinig gegevens (bijvoorbeeld de eerste maand van de periode, of een arts zonder uren).
+    a: `Onder het rooster, in de modus "Bewerken", zegt ze per arts wat je moet doen, in aantal shifts. Ze telt van het begin van het jaar (of de startdatum van de statistieken) tot het einde van de getoonde maand, deze maand inbegrepen. Voor "Nachten" en "Weekends" geeft een zin het verschil:
+- "✓ juist": het verschil is niet meer dan 1 shift;
+- 2 te veel (bijvoorbeeld), met "geef hem er minder";
+- er ontbreken er 4 (bijvoorbeeld), met "geef hem er meer".
 
-Artsen die al binnen het doel zitten, staan samen in een ingeklapte regel (bijvoorbeeld: 3 artsen binnen het doel).
+Voor "Zwaarte" alleen woorden: "✓ juist", "een beetje te veel zware shifts" of "veel te veel zware shifts" ("geef hem lichtere"), of "te weinig zware shifts" ("hij kan zwaardere nemen"). Rechts, klein, staat het percentage van de arts en het doel (bijvoorbeeld 52 % · doel 42 %).
 
-De tabel telt van het begin van het jaar (of de startdatum van de statistieken) tot het einde van de getoonde maand. Voor een maand vóór die datum staat er "Statistieken vanaf" gevolgd door de datum, in plaats van cijfers.`,
+Een regel "Deze maand:" zegt of de maand de arts dichter bij het doel brengt (groen) of verder weg (rood). Een arts zonder enige shift toont "nog geen historiek". Artsen die al binnen het doel zitten, staan samen in een ingeklapte regel (bijvoorbeeld: ✓ 3 artsen zitten binnen het doel).
+
+Voor een maand vóór de startdatum van de statistieken staat er "Statistieken vanaf" gevolgd door de datum, in plaats van cijfers.`,
   },
   {
     id: 'admin-cibles',

@@ -19,6 +19,8 @@ export interface IndicatorBalance {
   after: number | null
   target: number | null
   gap: number | null
+  /** Écart en shifts (nuits / week-ends) : faits − arrondi(cible × shifts faits). `null` : pénibilité ou pas de données. */
+  shiftGap: number | null
   status: BalanceStatus
   level: 0 | 1 | 2 | 3
 }
@@ -99,6 +101,7 @@ function indicatorBalance(
   after: number | null,
   target: number | null,
   t: Thresholds,
+  shiftGap: number | null = null,
 ): IndicatorBalance {
   const gap = after !== null && target !== null ? after - target : null
   let status: BalanceStatus = 'unknown'
@@ -110,7 +113,25 @@ function indicatorBalance(
     else if (Math.abs(distAfter - distBefore) < 1e-9) status = 'same'
     else status = distAfter < distBefore ? 'closer' : 'further'
   }
-  return { before, after, target, gap, status, level: excessLevel(gap, indicator, t) }
+  return { before, after, target, gap, shiftGap, status, level: excessLevel(gap, indicator, t) }
+}
+
+export type PenibiliteWord = 'ok' | 'aLittleTooHeavy' | 'muchTooHeavy' | 'tooLight' | 'unknown'
+
+/** La pénibilité en mots, d'après l'écart « avec ce mois » − cible et les seuils pen_orange / pen_rouge. */
+export function penibiliteWord(ib: IndicatorBalance, thresholds: Thresholds): PenibiliteWord {
+  if (ib.gap === null) return 'unknown'
+  const { pen_orange: orange, pen_rouge: rouge } = thresholds
+  if (ib.gap >= rouge) return 'muchTooHeavy'
+  if (ib.gap >= orange) return 'aLittleTooHeavy'
+  if (ib.gap <= -orange) return 'tooLight'
+  return 'ok'
+}
+
+/** Écart en shifts, ou `null` s'il n'y a ni cible ni shift. */
+function gapInShifts(done: number | undefined, posts: number | undefined, targetPct: number | undefined): number | null {
+  if (done === undefined || !posts || targetPct === undefined) return null
+  return done - Math.round((targetPct / 100) * posts)
 }
 
 function activeInMonth(d: Doctor, year: number, month: number): boolean {
@@ -142,8 +163,14 @@ export function doctorBalances(input: {
     let score = 0
     for (const k of BALANCE_INDICATORS) {
       const orange = thresholdsFor(k, settings.thresholds)[0]
+      const m = after.get(d.id)
+      const shiftGap =
+        k === 'pctNight' ? gapInShifts(m?.nightPosts, m?.posts, targets?.pctNight)
+        : k === 'pctWeekend' ? gapInShifts(m?.weekendPosts, m?.posts, targets?.pctWeekend)
+        : null
       const ib = indicatorBalance(
         k, before.get(d.id)?.[k] ?? null, after.get(d.id)?.[k] ?? null, targets?.[k] ?? null, settings.thresholds,
+        shiftGap,
       )
       indicators[k] = ib
       if (ib.gap !== null && Math.abs(ib.gap) >= orange) score += Math.abs(ib.gap) / orange

@@ -14,6 +14,9 @@ Décisions de l'utilisateur :
 | Desiderata | Desiderata | Desiderata |
 | Équité | Équité | Verdeling |
 | Pénibilité | Pénibilité | Zwaarte |
+| Écart « Vers où on va » (en shifts) | juste · {n} de trop · il en manque {n} · lui en donner moins / plus | juist · {n} te veel · er ontbreken er {n} · geef hem er minder / meer |
+| Pénibilité en mots (« Vers où on va ») | un peu / beaucoup trop de shifts lourds · pas assez de shifts lourds | een beetje / veel te veel zware shifts · te weinig zware shifts |
+| Cible (en petit) · Ce mois-ci | cible 42 % · Ce mois-ci : | doel 42 % · Deze maand: |
 | Congé / desiderata hors campagne (v1.2) | Dernière minute | Last-minute |
 
 Les autres termes reprennent la proposition initiale (Ruil, Overdracht, Open aanvraag, Aanbod, Verlof,

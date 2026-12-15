@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as balance from '../../domain/balance'
-import type { DoctorBalance } from '../../domain/balance'
+import type { DoctorBalance, IndicatorBalance } from '../../domain/balance'
 import type { Assignment, Doctor } from '../../domain/types'
 import { DEFAULT_SETTINGS } from '../../domain/types'
 import { I18nProvider } from '../../i18n'
@@ -80,35 +80,77 @@ describe('BalancePanel', () => {
     ).toBeInTheDocument()
   })
 
-  it('donne, par indicateur, avant → avec ce mois et le statut en mots', () => {
-    renderPanel()
-    const closer = line('Bernard', 'Week-ends')
-    expect(closer).toHaveTextContent('50 % → 33 %')
-    expect(closer).toHaveTextContent('↗ se rapproche · en dessous')
-    const further = line('Petit', 'Nuits')
-    expect(further).toHaveTextContent('50 % → 67 %')
-    expect(further).toHaveTextContent('↘ s’éloigne · au-dessus')
-    expect(line('Bernard', 'Pénibilité')).toHaveTextContent('✓ dans la cible')
-    expect(line('Dupont', 'Week-ends')).toHaveTextContent('0 % → 0 %')
-    expect(line('Dupont', 'Week-ends')).toHaveTextContent('= inchangé · en dessous')
-    expect(line('Bernard', 'Nuits')).toHaveTextContent('= inchangé · au-dessus')
+  const ind = (over: Partial<IndicatorBalance> = {}): IndicatorBalance => ({
+    before: 40, after: 52, target: 42, gap: 10, shiftGap: 2, status: 'same', level: 0, ...over,
+  })
+  const pen = (over: Partial<IndicatorBalance> = {}): IndicatorBalance =>
+    ind({ before: 1.3, after: 1.35, target: 1.29, gap: 0.06, shiftGap: null, ...over })
+  const make = (id: string, nights: IndicatorBalance, weekends: IndicatorBalance, p: IndicatorBalance): DoctorBalance => ({
+    doctorId: id, indicators: { pctNight: nights, pctWeekend: weekends, penibilite: p }, score: 1,
   })
 
-  it('ne dit pas de côté quand le statut est « dans la cible » ou « — »', () => {
+  it('dit les écarts en shifts, la pénibilité en mots et la cible en petit (FR)', () => {
+    forced.rows = [
+      make('d0', ind({ shiftGap: 2 }), ind({ shiftGap: -4, after: 20, target: 35, gap: -15 }), pen()),
+      make('d1', ind({ shiftGap: -1 }), ind({ shiftGap: 1 }), pen({ gap: 0.12 })),
+      make('d2', ind({ shiftGap: -2 }), ind({ shiftGap: 0 }), pen({ gap: -0.07, after: 1.22 })),
+    ] satisfies DoctorBalance[]
     renderPanel()
-    expect(line('Bernard', 'Pénibilité').textContent).toMatch(/dans la cible$/)
-    expect(line('Remy', 'Nuits').textContent).toMatch(/—$/)
+    const n = line('Martin', 'Nuits')
+    expect(n).toHaveTextContent('2 de trop → lui en donner moins')
+    expect(n).toHaveTextContent('52 % · cible 42 %')
+    expect(line('Martin', 'Week-ends')).toHaveTextContent('il en manque 4 → lui en donner plus')
+    expect(line('Martin', 'Pénibilité')).toHaveTextContent('un peu trop de shifts lourds → lui en donner des plus légers')
+    expect(line('Martin', 'Pénibilité')).toHaveTextContent('1,35 · cible 1,29')
+    expect(line('Bernard', 'Nuits')).toHaveTextContent('✓ juste')
+    expect(line('Bernard', 'Week-ends')).toHaveTextContent('✓ juste')
+    expect(line('Bernard', 'Pénibilité')).toHaveTextContent('beaucoup trop de shifts lourds')
+    expect(line('Leroy', 'Nuits')).toHaveTextContent('il en manque 2')
+    expect(line('Leroy', 'Pénibilité')).toHaveTextContent('pas assez de shifts lourds → il peut en prendre des plus lourds')
+    expect(screen.queryByText(/il en manque 1/)).not.toBeInTheDocument()
   })
 
-  it('dit le côté de la cible en NL', () => {
+  it('singulier : « 1 de trop » n’existe pas (écart ±1 = juste), « il en manque 1 » non plus', () => {
+    forced.rows = [make('d0', ind({ shiftGap: 3 }), ind({ shiftGap: -1 }), pen({ gap: 0 }))] satisfies DoctorBalance[]
+    renderPanel()
+    expect(line('Martin', 'Nuits')).toHaveTextContent('3 de trop')
+    expect(line('Martin', 'Week-ends')).toHaveTextContent('✓ juste')
+    expect(screen.queryByText(/il en manque 1/)).not.toBeInTheDocument()
+  })
+
+  it('ligne « Ce mois-ci » : rouge si ça s’éloigne, verte si ça se rapproche seulement, absente sinon', () => {
+    forced.rows = [
+      make('d0', ind({ status: 'further' }), ind({ status: 'closer' }), pen()),
+      make('d1', ind({ status: 'closer' }), ind({ status: 'closer' }), pen()),
+      make('d2', ind(), ind(), pen()),
+    ] satisfies DoctorBalance[]
+    renderPanel()
+    const red = within(card('Martin')).getByText('nuits s’éloigne de la cible')
+    expect(red).toHaveClass('text-[var(--color-danger)]')
+    expect(within(card('Martin')).getByText(/Ce mois-ci/)).toBeInTheDocument()
+    const green = within(card('Bernard')).getByText('nuits, week-ends se rapprochent de la cible')
+    expect(green).toHaveClass('text-[var(--color-success)]')
+    expect(within(card('Leroy')).queryByText(/Ce mois-ci/)).not.toBeInTheDocument()
+  })
+
+  it('dit la même chose en NL', () => {
+    forced.rows = [
+      make('d0', ind({ shiftGap: 2, status: 'further' }), ind({ shiftGap: -4 }), pen({ gap: 0.12 })),
+      make('d1', ind({ shiftGap: 0 }), ind({ shiftGap: 0 }), pen({ gap: 0 })),
+    ] satisfies DoctorBalance[]
     renderPanel({}, 'nl')
-    expect(line('Petit', 'Nachten')).toHaveTextContent('↘ gaat verder weg · erboven')
-    expect(line('Dupont', 'Weekends')).toHaveTextContent('= onveranderd · eronder')
+    expect(line('Martin', 'Nachten')).toHaveTextContent('2 te veel → geef hem er minder')
+    expect(line('Martin', 'Weekends')).toHaveTextContent('er ontbreken er 4 → geef hem er meer')
+    expect(line('Martin', 'Zwaarte')).toHaveTextContent('veel te veel zware shifts → geef hem lichtere')
+    expect(within(card('Martin')).getByText('nachten gaat verder van het doel')).toBeInTheDocument()
+    expect(screen.getByText('✓ 1 arts zit binnen het doel')).toBeInTheDocument()
   })
 
-  it('met la pénibilité avec deux décimales', () => {
+  it('avec de vraies attributions : écarts en shifts calculés par le domaine', () => {
     renderPanel()
-    expect(line('Petit', 'Pénibilité')).toHaveTextContent('1,35 → 1,40')
+    // Petit : 2 shifts dont 1 nuit sur 2 ; cible 42 % → 1 − round(0,84) = 0
+    expect(line('Petit', 'Nuits')).toHaveTextContent('✓ juste')
+    expect(line('Petit', 'Nuits')).toHaveTextContent('67 % · cible 42 %')
   })
 
   it('suit l’ordre de rows (les plus éloignés d’abord)', () => {
@@ -117,25 +159,24 @@ describe('BalancePanel', () => {
     expect(names).toEqual(['Dupont', 'Bernard', 'Petit', 'Martin', 'Leroy', 'Remy'])
   })
 
-  it('un médecin sans aucune heure ne montre que des « — »', () => {
+  it('un médecin sans aucun shift : « pas encore d’historique », aucune phrase d’écart', () => {
     renderPanel()
-    const rows = within(card('Remy')).getAllByRole('listitem')
-    expect(rows).toHaveLength(3)
-    for (const r of rows) expect(r.textContent).toMatch(/— → —\s*—$/)
+    const c = card('Remy')
+    expect(c).toHaveTextContent('pas encore d’historique')
+    expect(c).not.toHaveTextContent(/de trop|il en manque|juste/)
   })
 
   it('met à jour l’affichage quand les attributions changent', () => {
     const { update } = renderPanel()
-    expect(line('Remy', 'Nuits')).toHaveTextContent('— → —')
+    expect(card('Remy')).toHaveTextContent('pas encore d’historique')
     update({ assignments: [...january, ...february, a('2027-02-20', 'N1', 'd5')] })
-    expect(line('Remy', 'Nuits')).toHaveTextContent('— → 100 %')
+    expect(card('Remy')).not.toHaveTextContent('pas encore d’historique')
+    expect(line('Remy', 'Nuits')).toHaveTextContent('100 % · cible 42 %')
   })
 
-  it('premier mois de la période : « avant » vaut « — », statut « — », sans flèche', () => {
+  it('premier mois de la période : pas de ligne « Ce mois-ci »', () => {
     renderPanel({ month: 1, assignments: january })
-    const l = line('Martin', 'Week-ends')
-    expect(l).toHaveTextContent('— → 50 %')
-    expect(l.textContent).not.toMatch(/[↗↘]/)
+    expect(screen.queryByText(/Ce mois-ci/)).not.toBeInTheDocument()
   })
 
   it('mois antérieur à statsStart : message, aucune carte', () => {
@@ -150,46 +191,37 @@ describe('BalancePanel', () => {
   })
 
   describe('médecins dans la cible', () => {
-    const ind = (status: 'ok' | 'same' | 'closer') => ({
-      before: 40, after: 41, target: 42, gap: -1, status, level: 0 as const,
-    })
-    const all = (status: 'ok' | 'same' | 'closer') => ({
-      pctWeekend: ind(status), pctNight: ind(status), penibilite: ind(status),
-    })
+    const fair = () => make('x', ind({ shiftGap: 0, after: 42 }), ind({ shiftGap: 1 }), pen({ gap: 0.01 }))
+    const fairRow = (id: string): DoctorBalance => ({ ...fair(), doctorId: id, score: 0 })
 
-    it('replie sous « n médecins dans la cible » ceux dont tous les indicateurs sont ok', () => {
+    it('regroupe sous « ✓ n médecins sont dans la cible » ceux dont tout est juste', () => {
       forced.rows = [
-        { doctorId: 'd0', indicators: all('closer'), score: 3 },
-        { doctorId: 'd1', indicators: all('ok'), score: 0 },
-        { doctorId: 'd2', indicators: all('ok'), score: 0 },
-        { doctorId: 'd3', indicators: all('ok'), score: 0 },
+        make('d0', ind({ shiftGap: 2 }), ind({ shiftGap: 0 }), pen({ gap: 0 })),
+        fairRow('d1'), fairRow('d2'), fairRow('d3'),
       ] satisfies DoctorBalance[]
       renderPanel()
-      const summary = screen.getByText('3 médecins dans la cible')
-      const details = summary.closest('details')!
+      const details = screen.getByText('✓ 3 médecins sont dans la cible').closest('details')!
       expect(details).not.toHaveAttribute('open')
       expect(within(details).getByRole('heading', { name: 'Bernard' })).toBeInTheDocument()
       const outside = screen.getAllByRole('heading', { level: 4 }).filter((h) => !details.contains(h))
       expect(outside.map((h) => h.textContent)).toEqual(['Martin'])
     })
 
-    it('au singulier, et en NL', () => {
-      forced.rows = [{ doctorId: 'd1', indicators: all('ok'), score: 0 }] satisfies DoctorBalance[]
-      const { unmount } = renderPanel()
-      expect(screen.getByText('1 médecin dans la cible')).toBeInTheDocument()
-      unmount()
-      renderPanel({}, 'nl')
-      expect(screen.getByText('1 arts binnen het doel')).toBeInTheDocument()
+    it('au singulier', () => {
+      forced.rows = [fairRow('d1')] satisfies DoctorBalance[]
+      renderPanel()
+      expect(screen.getByText('✓ 1 médecin est dans la cible')).toBeInTheDocument()
     })
 
-    it('un médecin « inchangé » ou « inconnu » n’est pas replié', () => {
+    it('un écart de 2 shifts, une pénibilité hors seuil ou un médecin sans historique ne sont pas repliés', () => {
       forced.rows = [
-        { doctorId: 'd0', indicators: all('same'), score: 0 },
-        { doctorId: 'd1', indicators: { ...all('ok'), pctNight: { ...ind('ok'), status: 'unknown' as const } }, score: 0 },
+        make('d0', ind({ shiftGap: 0 }), ind({ shiftGap: -2 }), pen({ gap: 0 })),
+        make('d1', ind({ shiftGap: 0 }), ind({ shiftGap: 0 }), pen({ gap: 0.06 })),
+        make('d2', ind({ shiftGap: null }), ind({ shiftGap: null }), pen({ gap: null })),
       ] satisfies DoctorBalance[]
       renderPanel()
       expect(document.querySelector('details')).toBeNull()
-      expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(2)
+      expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(3)
     })
   })
 

@@ -297,16 +297,16 @@ Les mentions (hors période), pas encore arrivé et parti concernent les dates h
     id: 'admin-vers-ou-on-va',
     audience: 'admin',
     q: 'Que montre le tableau « Vers où on va » ?',
-    a: `Sous la grille, en mode « Modifier », il compare chaque médecin à des cibles. Pour chaque médecin et chaque indicateur (« Week-ends », « Nuits », « Pénibilité »), une ligne indique la valeur avant ce mois, puis avec ce mois (avant ce mois → avec ce mois), et un statut :
-- « ✓ dans la cible » ;
-- « ↗ se rapproche » : ce mois rapproche le médecin de la cible ;
-- « ↘ s'éloigne » : ce mois l'en éloigne (avec la mention au-dessus ou en dessous de la cible) ;
-- « = inchangé » ;
-- « — » : pas assez de données (par exemple le premier mois de la période, ou un médecin sans aucune heure).
+    a: `Sous la grille, en mode « Modifier », il dit pour chaque médecin quoi faire, en nombre de shifts. Il compte du début de l'année (ou de la date de début des statistiques) jusqu'à la fin du mois affiché, ce mois compris. Pour « Nuits » et « Week-ends », une phrase donne l'écart :
+- « ✓ juste » : l'écart ne dépasse pas 1 shift ;
+- 2 de trop (par exemple), avec « lui en donner moins » ;
+- il en manque 4 (par exemple), avec « lui en donner plus ».
 
-Les médecins déjà dans la cible sont regroupés dans une ligne repliée (par exemple : 3 médecins dans la cible).
+Pour « Pénibilité », seuls des mots : « ✓ juste », « un peu trop de shifts lourds », « beaucoup trop de shifts lourds » (« lui en donner des plus légers »), ou « pas assez de shifts lourds » (« il peut en prendre des plus lourds »). À droite, en petit, le pourcentage du médecin et la cible (par exemple 52 % · cible 42 %).
 
-Le tableau compte du début de l'année (ou de la date de début des statistiques) jusqu'à la fin du mois affiché. Pour un mois antérieur à cette date, il affiche « Statistiques à partir du » suivi de la date, au lieu des chiffres.`,
+Une ligne « Ce mois-ci : » dit si le mois rapproche le médecin de la cible (en vert) ou l'en éloigne (en rouge). Un médecin sans aucun shift affiche « pas encore d'historique ». Les médecins déjà dans la cible sont regroupés dans une ligne repliée (par exemple : ✓ 3 médecins sont dans la cible).
+
+Pour un mois antérieur à la date de début des statistiques, le tableau affiche « Statistiques à partir du » suivi de la date, au lieu des chiffres.`,
   },
   {
     id: 'admin-cibles',

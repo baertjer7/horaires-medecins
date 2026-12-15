@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, type Assignment, type Doctor, type PostCode } from '.
 import { datesOfMonth, isWeekendPost } from './calendar'
 import {
   BALANCE_INDICATORS, cumulativePeriod, doctorBalances, excessCells, excessLevel, isMonthComplete,
-  previousCumulativePeriod, structuralTargets,
+  penibiliteWord, previousCumulativePeriod, structuralTargets,
 } from './balance'
 
 const S = DEFAULT_SETTINGS
@@ -289,5 +289,47 @@ describe('excessCells', () => {
       assignments: withEmpty, balances: rows, targets: targets!, settings: S, year: 2027, month: 1, indicator: 'pctWeekend',
     })
     expect(got.has('2027-01-09|J3')).toBe(false)
+  })
+})
+
+describe('écart en shifts et pénibilité en mots', () => {
+  const jan = (days: number[], post: PostCode, id: string) =>
+    days.map((d) => asg(`2027-01-${String(d).padStart(2, '0')}`, post, id))
+  const run = (assignments: Assignment[], ids: string[]) =>
+    doctorBalances({ assignments, doctors: ids.map((i) => doc(i)), settings: S, year: 2027, month: 1 })
+
+  it('shiftGap nuits : +2 pour 6 nuits sur 10 shifts (cible ≈ 42 %)', () => {
+    const a = [...jan([4, 5, 6, 7, 8, 11], 'N1', 'A'), ...jan([12, 13, 14, 15], 'J1', 'A')]
+    expect(rowOf(run(a, ['A']), 'A').indicators.pctNight.shiftGap).toBe(2)
+  })
+
+  it('shiftGap nuits : −4 pour 4 nuits sur 19 shifts', () => {
+    const a = [...jan([4, 5, 6, 7], 'N1', 'A'), ...jan([11, 12, 13, 14, 15, 18, 19, 20, 21, 22, 25, 26, 27, 28, 29], 'J1', 'A')]
+    expect(rowOf(run(a, ['A']), 'A').indicators.pctNight.shiftGap).toBe(-4)
+  })
+
+  it('shiftGap week-ends : compte les shifts de week-end', () => {
+    const a = [...jan([2, 3, 9, 10], 'J1', 'A'), ...jan([4, 5], 'J1', 'A')] // 4 week-ends sur 6
+    const w = rowOf(run(a, ['A']), 'A').indicators.pctWeekend
+    expect(w.shiftGap).toBe(4 - Math.round((w.target! / 100) * 6))
+  })
+
+  it('shiftGap : null pour la pénibilité et pour un médecin sans shift', () => {
+    const r = run(jan([4], 'J1', 'A'), ['A', 'B'])
+    expect(rowOf(r, 'A').indicators.penibilite.shiftGap).toBeNull()
+    expect(rowOf(r, 'B').indicators.pctNight.shiftGap).toBeNull()
+    expect(rowOf(r, 'B').indicators.pctWeekend.shiftGap).toBeNull()
+  })
+
+  it('penibiliteWord', () => {
+    const ib = (gap: number | null) => ({
+      before: null, after: null, target: null, gap, shiftGap: null, status: 'unknown' as const, level: 0 as const,
+    })
+    expect(penibiliteWord(ib(0.03), T)).toBe('ok')
+    expect(penibiliteWord(ib(0.06), T)).toBe('aLittleTooHeavy')
+    expect(penibiliteWord(ib(0.12), T)).toBe('muchTooHeavy')
+    expect(penibiliteWord(ib(-0.07), T)).toBe('tooLight')
+    expect(penibiliteWord(ib(-0.03), T)).toBe('ok')
+    expect(penibiliteWord(ib(null), T)).toBe('unknown')
   })
 })
