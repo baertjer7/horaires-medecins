@@ -751,6 +751,8 @@ export const fr = {
   'candidates.tag.lweFree.other': '{n} libres',
   'candidates.lweAlready': 'Déjà ce long week-end',
   'candidates.tag.lweAlready': 'déjà ce long week-end',
+  'balance.lweConcerned.one': '{label} : {n} médecin du staff concerné',
+  'balance.lweConcerned.other': '{label} : {n} médecins du staff concernés',
   'validation.lwe.hint.one': 'Long week-end — {name} en a déjà eu {n} libre sur 12 mois (moyenne {mean})',
   'validation.lwe.hint.other': 'Long week-end — {name} en a déjà eu {n} libres sur 12 mois (moyenne {mean})',
   'medals.col.lwe': 'Longs week-ends libres',

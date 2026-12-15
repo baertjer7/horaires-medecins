@@ -430,3 +430,38 @@ describe('ligne Longs week-ends', () => {
     expect(screen.queryByText('Longs week-ends')).not.toBeInTheDocument()
   })
 })
+
+describe('longs week-ends du mois affiché', () => {
+  const occasional: Doctor = { ...doc('d9', 'Rare'), isOccasional: true }
+  const march = [
+    a('2027-03-26', 'N1', 'd2'), a('2027-03-27', 'J1', 'd0'), a('2027-03-28', 'N2', 'd0'), a('2027-03-29', 'J3', 'd1'),
+    a('2027-03-27', 'J2', 'd9'), a('2027-03-30', 'J1', 'd3'), // hors staff ; hors bloc
+  ]
+
+  it('une ligne par bloc dont le férié tombe dans le mois : médecins du staff distincts (occasionnels exclus), même si le bloc n’est pas rempli', () => {
+    forced.rows = null
+    renderPanel({ month: 3, assignments: [...january, ...february, ...march], doctors: [...doctors, occasional] })
+    expect(screen.getByText('Lundi de Pâques : 3 médecins du staff concernés')).toBeInTheDocument()
+    expect(screen.getAllByText(/médecins? du staff concernés?/)).toHaveLength(1)
+  })
+
+  it('singulier, et 0 reste singulier en français', () => {
+    forced.rows = null
+    renderPanel({ month: 3, assignments: [...january, ...february, a('2027-03-27', 'J1', 'd0')] })
+    expect(screen.getByText('Lundi de Pâques : 1 médecin du staff concerné')).toBeInTheDocument()
+    renderPanel({ month: 3, assignments: [...january, ...february] })
+    expect(screen.getByText('Lundi de Pâques : 0 médecin du staff concerné')).toBeInTheDocument()
+  })
+
+  it('un mois sans long week-end n’a pas de ligne', () => {
+    forced.rows = null
+    renderPanel({ month: 2 })
+    expect(screen.queryByText(/du staff concerné/)).toBeNull()
+  })
+
+  it('en néerlandais : nom du férié traduit', () => {
+    forced.rows = null
+    renderPanel({ month: 3, assignments: [...january, ...february, ...march] }, 'nl')
+    expect(screen.getByText('Paasmaandag: 3 artsen van het staff betrokken')).toBeInTheDocument()
+  })
+})

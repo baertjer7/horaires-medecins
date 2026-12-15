@@ -3,9 +3,12 @@ import { balancePeriod, doctorBalances, penibiliteWord, WEEKEND_FAIR_HOURS, week
 import type {
   BalanceIndicator, BalanceStatus, DoctorBalance, HolidayBalance, IndicatorBalance, LongWeekendBalance, WeekendBalance,
 } from '../../domain/balance'
-import { fmtPct, fmtScore, fmtShare } from '../../domain/format'
+import { countsInStats } from '../../domain/doctors'
+import { fmtPct, fmtScore, fmtShare, isSingular } from '../../domain/format'
+import { longWeekends, longWeekendWorkers } from '../../domain/longWeekends'
 import type { Assignment, Doctor, IsoDate, Settings } from '../../domain/types'
-import { monthNames, useLang, useT } from '../../i18n'
+import { datesOfMonth } from '../../domain/calendar'
+import { holidayName, monthNames, useLang, useT } from '../../i18n'
 import type { Lang, MessageKey } from '../../i18n'
 import type { ExcessChoice } from './ExcessSwitch'
 
@@ -263,6 +266,16 @@ export default function BalancePanel({
     return t('balance.period.window', { from: label(p.from), to: label(p.to) })
   }, [year, month, settings.statsStart, lang, t])
   const names = useMemo(() => new Map(doctors.map((d) => [d.id, d.displayName])), [doctors])
+  // Longs week-ends du mois (férié dans le mois) : combien de médecins du staff y ont au moins un shift, bloc rempli ou non.
+  const concerned = useMemo(() => {
+    const days = datesOfMonth(year, month)
+    const staff = new Set(doctors.filter(countsInStats).map((d) => d.id))
+    return longWeekends({ from: days[0], to: days[days.length - 1] }, settings).map((block) => ({
+      key: block.key,
+      label: block.label.split(' + ').map((l) => holidayName(l, lang)).join(' + '),
+      n: [...longWeekendWorkers(assignments, block)].filter((id) => staff.has(id)).length,
+    }))
+  }, [assignments, doctors, settings, year, month, lang])
 
   if (!targets && balancePeriod(year, month, settings.statsStart) !== null) {
     return (
@@ -291,6 +304,12 @@ export default function BalancePanel({
         })}
       </h3>
       <p className="text-[13px] text-[var(--color-text-muted)]">{t('balance.legend', { period })}</p>
+      {concerned.map((c) => (
+        <p key={c.key} className="text-[13px]">
+          <span aria-hidden="true">🏖</span>{' '}
+          {t(isSingular(c.n, lang) ? 'balance.lweConcerned.one' : 'balance.lweConcerned.other', { label: c.label, n: c.n })}
+        </p>
+      ))}
       <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">{cards(outside)}</ul>
       {inside.length > 0 && (
         <details className="group">
