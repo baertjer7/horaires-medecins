@@ -1,10 +1,10 @@
 import type { SyntheticEvent } from 'react'
-import { weekday } from '../../domain/calendar'
-import { fmtDelta, fmtPct, fmtScore } from '../../domain/format'
-import { candidateGap, type Candidate } from '../../domain/suggest'
+import { fmtPct, fmtScore } from '../../domain/format'
+import type { Candidate } from '../../domain/suggest'
 import type { Doctor, IsoDate, PostCode } from '../../domain/types'
-import { LOCALES, monthNames, postName, translate, useLang, useT, weekdayNames } from '../../i18n'
+import { LOCALES, translate, useLang, useT } from '../../i18n'
 import type { Lang } from '../../i18n'
+import { optionLabel, periodSuffix, postTitle } from './reason'
 
 /** Nombre de suggestions placées en tête du menu. */
 export const SUGGESTION_COUNT = 3
@@ -17,48 +17,8 @@ export function projection(name: string, c: Candidate, lang: Lang = 'fr'): strin
     indicator: translate(lang, `candidates.indicator.${c.indicator}`),
     before: fmt(c.before),
     after: fmt(c.after),
-    group: fmt(c.group),
+    target: fmt(c.target),
   })
-}
-
-/** « · pas encore arrivé » / « · parti » si le médecin est hors de sa période à cette date. */
-export function periodSuffix(d: Doctor, date: IsoDate, lang: Lang = 'fr'): string {
-  if (d.startDate > date) return translate(lang, 'candidates.notYetArrived')
-  if (d.endDate !== null && d.endDate < date) return translate(lang, 'candidates.left')
-  return ''
-}
-
-/** « samedi 9 janvier — Shift 2 jour ». */
-export function postTitle(date: IsoDate, post: PostCode, lang: Lang = 'fr'): string {
-  const day = Number(date.slice(8))
-  const month = monthNames(lang)[Number(date.slice(5, 7)) - 1]
-  return `${weekdayNames(lang)[weekday(date) - 1]} ${day} ${month} — ${postName(post, lang)}`
-}
-
-/** « −8 pts nuits », « 0 pt week-ends », « −0,12 pénibilité » ; `null` si l'écart est inconnu. */
-export function gapLabel(c: Candidate, lang: Lang = 'fr'): string | null {
-  const gap = candidateGap(c)
-  if (gap === null) return null
-  const indicator = translate(lang, `candidates.gap.${c.indicator}`)
-  if (c.indicator === 'penibilite') {
-    const delta = fmtDelta(gap, 2)
-    return `${delta === '±0' ? translate(lang, 'candidates.gap.zeroScore') : delta} ${indicator}`
-  }
-  const delta = fmtDelta(gap, 0)
-  return delta === '±0'
-    ? translate(lang, 'candidates.gap.zeroPoint', { indicator })
-    : translate(lang, 'candidates.gap.points', { delta, indicator })
-}
-
-/** Libellé d'une entrée du menu : « Dupont (−8 pts nuits) · congé · desiderata ». */
-export function optionLabel(name: string, c: Candidate, lang: Lang = 'fr'): string {
-  const gap = gapLabel(c, lang)
-  const tags: string[] = []
-  if (c.onLeave) tags.push(translate(lang, 'candidates.tag.leave'))
-  if (c.hasDesiderata) tags.push(translate(lang, 'candidates.tag.desiderata'))
-  if (c.alreadyThatDay) tags.push(translate(lang, 'candidates.tag.alreadyThatDay'))
-  if (c.lastYearSameHoliday) tags.push(translate(lang, 'candidates.tag.lastYearSameHoliday'))
-  return [gap ? `${name} (${gap})` : name, ...tags].join(' · ')
 }
 
 /** Les gestes dans le panneau ne doivent pas faire changer de mois. */

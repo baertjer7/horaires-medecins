@@ -1,4 +1,5 @@
 import { addDays, belgianHolidays, isHolidayPost, isWeekendPost, partOf } from './calendar'
+import { structuralTargets } from './balance'
 import { computeEquity, type DoctorMetrics, type Period } from './stats'
 import type {
   Assignment, Desideratum, Doctor, IsoDate, LeaveRequest, PostCode, Settings,
@@ -11,7 +12,10 @@ export interface Candidate {
   indicator: Indicator
   before: number | null
   after: number | null
-  group: number | null
+  /** Cible structurelle de l'indicateur sur la période cumulée ; `null` sans période. */
+  target: number | null
+  /** Moyenne des fériés tenus par les médecins internes ayant des heures ; `null` si aucun. */
+  holidayAverage: number | null
   onLeave: boolean
   hasDesiderata: boolean
   alreadyThatDay: boolean
@@ -52,9 +56,9 @@ function metricFor(m: DoctorMetrics | undefined, ind: Indicator): number | null 
   return m ? m[ind] : null
 }
 
-/** Écart (en points de pourcentage, ou en score pour la pénibilité) entre le médecin et le groupe ; négatif = en retard. */
+/** Écart (en points de pourcentage, ou en score pour la pénibilité) entre le médecin et la cible ; négatif = sous la cible. */
 export function candidateGap(c: Candidate): number | null {
-  return c.before === null || c.group === null ? null : c.before - c.group
+  return c.before === null || c.target === null ? null : c.before - c.target
 }
 
 export function rankCandidates(input: {
@@ -66,7 +70,7 @@ export function rankCandidates(input: {
   validatedLeaves: LeaveRequest[]
   desiderata: Desideratum[]
   settings: Settings
-  /** `null` : année antérieure à `stats_start`. */
+  /** Période cumulée (`cumulativePeriod`) ; `null` : avant `stats_start`. */
   yearPeriod: Period | null
 }): Candidate[] {
   const { date, post, assignments, doctors, settings } = input
@@ -81,7 +85,11 @@ export function rankCandidates(input: {
     : lastYearHolders(holidayLabel, year, input.lastYearAssignments, settings)
 
   const current = computeEquity({ assignments, doctors, settings, period: yearPeriod })
-  const group = current.group[indicator]
+  const target = yearPeriod ? structuralTargets(yearPeriod, settings)[indicator] : null
+  const withHours = current.rows.filter((r) => r.totalHours > 0)
+  const holidayAverage = withHours.length === 0
+    ? null
+    : withHours.reduce((sum, r) => sum + r.holidayCount, 0) / withHours.length
   const rows = new Map(current.rows.map((r) => [r.doctorId, r]))
   const others = assignments.filter((a) => !(a.date === date && a.post === post))
   const part = partOf(post)
@@ -96,7 +104,8 @@ export function rankCandidates(input: {
       indicator,
       before,
       after: metricFor(after, indicator),
-      group,
+      target,
+      holidayAverage,
       onLeave: input.validatedLeaves.some(
         (l) => l.doctorId === d.id && l.status === 'valide' && l.startDate <= date && l.endDate >= date,
       ),

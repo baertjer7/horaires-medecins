@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS, type Assignment, type Doctor, type PostCode } from '.
 import { candidateGap, indicatorFor, rankCandidates, upcomingHolidays } from './suggest'
 import { belgianHolidays } from './calendar'
 import { statsPeriod } from './stats'
+import { structuralTargets } from './balance'
 
 const doc = (id: string, over: Partial<Doctor> = {}): Doctor => ({
   id, displayName: id, shortName: id, color: '#000', role: 'utilisateur',
@@ -46,15 +47,41 @@ describe('rankCandidates', () => {
     const a = r.find((c) => c.doctorId === 'A')!
     expect(a.before).toBe(50)
     expect(a.after!).toBeGreaterThan(a.before!)
-    expect(a.group).toBeCloseTo(50 / 3)
+    expect(a.target).toBeCloseTo(structuralTargets(year, S).pctWeekend)
     expect(r.map((c) => c.doctorId)).toEqual(['B', 'C', 'A'])
   })
 
   it('candidateGap : négatif pour un médecin en retard, null si inconnu', () => {
     const r = rankCandidates({ ...base, date: '2027-03-06', post: 'J1', assignments, doctors })
-    expect(candidateGap(r.find((c) => c.doctorId === 'B')!)).toBeCloseTo(-50 / 3)
-    expect(candidateGap(r.find((c) => c.doctorId === 'A')!)).toBeCloseTo(50 - 50 / 3)
+    const target = structuralTargets(year, S).pctWeekend
+    expect(candidateGap(r.find((c) => c.doctorId === 'B')!)).toBeCloseTo(0 - target)
+    expect(candidateGap(r.find((c) => c.doctorId === 'A')!)).toBeCloseTo(50 - target)
     expect(candidateGap({ ...r[0], before: null })).toBeNull()
+  })
+
+  it('le médecin le plus sous la cible est premier, la cible est structurelle', () => {
+    // Nuit de semaine : A 100 % de nuits (au-dessus), B 0 % (sous la cible), C sans heures.
+    const a = [asg('2027-03-02', 'N1', 'A'), asg('2027-03-03', 'J1', 'B')]
+    const r = rankCandidates({ ...base, date: '2027-03-09', post: 'N1', assignments: a, doctors })
+    expect(r.every((c) => c.indicator === 'pctNight')).toBe(true)
+    expect(r.map((c) => c.doctorId)).toEqual(['C', 'B', 'A'])
+    expect(r[0].target).toBeCloseTo(structuralTargets(year, S).pctNight)
+  })
+
+  it('shift férié : classement contre la cible fériée, moyenne des fériés', () => {
+    const cur = [asg('2027-11-01', 'J1', 'B'), asg('2027-11-01', 'N1', 'B'), asg('2027-11-11', 'J1', 'B'),
+      asg('2027-03-02', 'J1', 'A')]
+    const r = rankCandidates({ ...base, date: '2027-12-25', post: 'J1', assignments: cur, doctors: [doc('A'), doc('B')] })
+    expect(r.every((c) => c.indicator === 'pctHoliday')).toBe(true)
+    expect(r[0].target).toBeCloseTo(structuralTargets(year, S).pctHoliday)
+    expect(r.map((c) => c.doctorId)).toEqual(['A', 'B'])
+    // A : 0 férié, B : 2 fériés (1/11 et 11/11) → moyenne 1.
+    expect(r[0].holidayAverage).toBe(1)
+  })
+
+  it('holidayAverage : null quand personne n’a d’heures', () => {
+    const r = rankCandidates({ ...base, date: '2027-03-06', post: 'J1', assignments: [], doctors })
+    expect(r.every((c) => c.holidayAverage === null)).toBe(true)
   })
 
   it('remplace le titulaire actuel dans after', () => {
@@ -161,12 +188,12 @@ describe('stats_start dans les suggestions', () => {
   it('date à remplir antérieure à stats_start : ni écart ni projection', () => {
     const assignments = [asg('2026-12-05', 'J1', 'B')]
     const c = rankCandidates({ ...input, date: '2026-11-20', assignments })
-    expect(c.every((x) => x.before === null && x.after === null && x.group === null)).toBe(true)
+    expect(c.every((x) => x.before === null && x.after === null && x.target === null)).toBe(true)
     expect(c.every((x) => candidateGap(x) === null)).toBe(true)
   })
   it('sans période (année antérieure) : aucun écart calculable', () => {
     const c = rankCandidates({ ...input, yearPeriod: null, assignments: [asg('2026-12-05', 'J1', 'B')] })
-    expect(c.every((x) => x.before === null)).toBe(true)
+    expect(c.every((x) => x.before === null && x.target === null)).toBe(true)
   })
   it('le titulaire d’un férié avant stats_start n’est pas retenu comme « l’an dernier »', () => {
     const lastYear = [asg('2025-12-25', 'J1', 'A')]

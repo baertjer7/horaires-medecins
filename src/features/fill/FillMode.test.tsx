@@ -134,7 +134,7 @@ describe('mode « Modifier » du Planning', () => {
     expect(screen.getByText('Fériés à venir')).toBeInTheDocument()
   })
 
-  it('toucher un samedi vide → menu déroulant : suggestions avec leur retard, extérieurs à part', async () => {
+  it('toucher un samedi vide → menu déroulant : suggestions classées par écart à la cible, extérieurs à part', async () => {
     renderPage()
     await enterEditMode()
     await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
@@ -144,21 +144,15 @@ describe('mode « Modifier » du Planning', () => {
       within(within(select).getByRole('group', { name: group }))
         .getAllByRole('option')
         .map((o) => o.textContent)
-    // Week-end : Bernard 25 %, Martin 50 %, Leroy 100 %, groupe ≈ 58 %.
-    await waitFor(() =>
-      expect(labels('Suggestions')).toEqual([
-        'Bernard (−33 pts week-ends)',
-        'Martin (−8 pts week-ends)',
-        'Leroy (+42 pts week-ends)',
-      ]),
-    )
+    // Week-end : Bernard 25 %, Martin 50 %, Leroy 100 % ; le plus sous la cible d'abord.
+    await waitFor(() => expect(labels('Suggestions')).toEqual(['Bernard', 'Martin', 'Leroy']))
     expect(within(select).queryByRole('group', { name: 'Autres médecins' })).not.toBeInTheDocument()
     expect(labels('Médecins extérieurs')).toEqual(['Dupont'])
     expect(within(select).getByRole('option', { name: 'Laisser vide' })).toBeInTheDocument()
     expect(select).toHaveValue('')
   })
 
-  it('en néerlandais : Bewerken, D1/X, menu des artsen et achterstand in punten', async () => {
+  it('en néerlandais : Bewerken, D1/X, menu des artsen', async () => {
     localStorage.setItem('langue', 'nl')
     render(
       <I18nProvider>
@@ -180,25 +174,9 @@ describe('mode « Modifier » du Planning', () => {
       within(within(select).getByRole('group', { name: group }))
         .getAllByRole('option')
         .map((o) => o.textContent)
-    await waitFor(() =>
-      expect(labels('Suggesties')).toEqual([
-        'Bernard (−33 punten weekends)',
-        'Martin (−8 punten weekends)',
-        'Leroy (+42 punten weekends)',
-      ]),
-    )
+    await waitFor(() => expect(labels('Suggesties')).toEqual(['Bernard', 'Martin', 'Leroy']))
     expect(labels('Toegelaten artsen')).toEqual(['Dupont'])
     expect(within(select).getByRole('option', { name: 'Leeg laten' })).toBeInTheDocument()
-  })
-
-  it('pénibilité : écart de score à deux décimales, virgule décimale', async () => {
-    renderPage()
-    await enterEditMode()
-    // Mardi 12 janvier, jour : pas férié, pas week-end, pas nuit → pénibilité.
-    await userEvent.click(post('mardi 12 janvier', 'Shift 1 jour : vide'))
-    const panel = await screen.findByRole('dialog', { name: /mardi 12 janvier/ })
-    const option = await within(panel).findByRole('option', { name: /^Bernard \(/ })
-    expect(option.textContent).toMatch(/^Bernard \([−+]\d,\d{2} pénibilité\)$/)
   })
 
   it('choisir un candidat attribue le poste, recalcule et signale « déjà ce jour » + alerte', async () => {
@@ -215,7 +193,7 @@ describe('mode « Modifier » du Planning', () => {
     await userEvent.click(post('samedi 9 janvier', 'Shift 1 jour : vide'))
     panel = await screen.findByRole('dialog')
     const option = await within(panel).findByRole('option', { name: /^Bernard/ })
-    expect(option.textContent).toBe('Bernard (−23 pts week-ends) · déjà ce jour')
+    expect(option.textContent).toBe('Bernard · déjà ce jour')
     await userEvent.selectOptions(within(panel).getByRole('combobox'), option)
     expect(within(post('samedi 9 janvier', 'Shift 1 jour : Bernard')).getByLabelText('Alerte à contrôler')).toBeInTheDocument()
     expect(planningApi.getAssignments).toHaveBeenCalledTimes(3) // mois + année + an dernier, aucun rechargement
@@ -343,7 +321,7 @@ describe('FillMode (congés et desiderata)', () => {
     const select = await within(panel).findByRole('combobox')
     // Un médecin en congé reste proposé, avec son marqueur, et passe en fin de suggestions.
     const options = within(within(select).getByRole('group', { name: 'Suggestions' })).getAllByRole('option')
-    expect(options[options.length - 1].textContent).toMatch(/^Bernard .* · congé$/)
+    expect(options[options.length - 1].textContent).toBe('Bernard · congé')
     await userEvent.selectOptions(select, 'd1')
     expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-09', 'J2', 'd1')
     expect(within(post('samedi 9 janvier', 'Shift 2 jour : Bernard')).getByLabelText('Alerte à contrôler')).toBeInTheDocument()
@@ -373,7 +351,7 @@ describe('FillMode (menu complet)', () => {
     )
   }
 
-  it('3 suggestions en tête avec « (−x pts nuits) », puis tous les autres par ordre alphabétique', async () => {
+  it('3 suggestions en tête (noms seuls), puis tous les autres par ordre alphabétique', async () => {
     render(<Harness />)
     // Mardi 12 janvier, nuit : indicateur « nuits ».
     await userEvent.click(post('mardi 12 janvier', 'Shift 1 nuit : vide'))
@@ -382,7 +360,7 @@ describe('FillMode (menu complet)', () => {
     const group = (name: string) =>
       within(within(select).getByRole('group', { name })).getAllByRole('option').map((o) => o.textContent)
     await waitFor(() => expect(group('Suggestions')).toHaveLength(3))
-    expect(group('Suggestions').every((t) => /^\S+ \(−\d+ pts nuits\)$/.test(t ?? ''))).toBe(true)
+    expect(group('Suggestions').every((t) => /^\S+$/.test(t ?? ''))).toBe(true)
     expect(group('Autres médecins')).toHaveLength(2)
     const others = group('Autres médecins').map((t) => t?.split(' ')[0])
     expect(others).toEqual([...others].sort((x, y) => x!.localeCompare(y!, 'fr')))
@@ -446,7 +424,7 @@ describe('FillMode (période et projection)', () => {
     render(<Harness list0={base} />)
     await userEvent.click(post('lundi 4 janvier', 'Shift 1 jour : Martin'))
     const panel = await screen.findByRole('dialog')
-    expect(await within(panel).findByText(/^Martin — pénibilité [\d,]+ → [\d,]+ \(groupe [\d,]+\)$/)).toBeInTheDocument()
+    expect(await within(panel).findByText(/^Martin — pénibilité [\d,]+ → [\d,]+ \(cible [\d,]+\)$/)).toBeInTheDocument()
   })
 })
 

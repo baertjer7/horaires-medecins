@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { detectAlerts, withoutDismissed } from '../../domain/alerts'
 import { datesOfMonth, weekday } from '../../domain/calendar'
+import { cumulativePeriod } from '../../domain/balance'
 import { statsPeriod } from '../../domain/stats'
 import type { Period } from '../../domain/stats'
 import { rankCandidates, upcomingHolidays } from '../../domain/suggest'
@@ -124,6 +125,11 @@ export default function FillMode({
   }, [yearData, assignments, monthFrom, monthTo])
 
   const yearPeriod: Period | null = useMemo(() => statsPeriod(year, settings.statsStart), [year, settings.statsStart])
+  /** Du 1er janvier (ou stats_start) à la fin du mois rempli : sert au classement des suggestions. */
+  const cumulative: Period | null = useMemo(
+    () => cumulativePeriod(year, month, settings.statsStart),
+    [year, month, settings.statsStart],
+  )
   const validatedLeaves = useMemo(() => leaves.filter((l) => l.status === 'valide'), [leaves])
 
   const alerts = useMemo(
@@ -144,9 +150,9 @@ export default function FillMode({
       validatedLeaves,
       desiderata,
       settings,
-      yearPeriod,
+      yearPeriod: cumulative,
     })
-  }, [selected, yearAssignments, yearData, doctors, validatedLeaves, desiderata, settings, yearPeriod])
+  }, [selected, yearAssignments, yearData, doctors, validatedLeaves, desiderata, settings, cumulative])
 
   // Le titulaire actuel reste toujours proposé, même hors de sa période.
   const externals = useMemo(
