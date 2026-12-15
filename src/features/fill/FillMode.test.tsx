@@ -431,6 +431,48 @@ describe('FillMode (menu complet)', () => {
   })
 })
 
+describe('FillMode (long week-end)', () => {
+  // Noël 2026 (vendredi) : vendredi 25, samedi 26, dimanche 27, tout à Dupont sauf une case de Martin.
+  const noel: Assignment[] = []
+  for (const d of ['2026-12-25', '2026-12-26', '2026-12-27']) {
+    for (const p of ['J1', 'J2', 'J3', 'N1', 'N2'] as Assignment['post'][]) noel.push(a(d, p, d === '2026-12-26' && p === 'J1' ? 'd0' : 'x1'))
+  }
+
+  function Harness() {
+    const [list, setList] = useState<Assignment[]>(base)
+    const [info, setInfo] = useState({ status: 'publie' as const, correctedAfterClose: false, closedAt: null })
+    return (
+      <FillMode year={2027} month={1} info={info} assignments={list} doctors={doctors} settings={DEFAULT_SETTINGS}
+        highlighted={new Set()} onAssignmentsChange={setList} onStatusChange={(i) => setInfo(i as typeof info)} />
+    )
+  }
+
+  it('sur une case du long week-end du Nouvel An : « Hors statistiques » en tête et « N libres » par médecin', async () => {
+    store = [...base, ...noel]
+    render(<Harness />)
+    // Les données de l'année précédente (Noël) arrivent après le premier rendu.
+    await screen.findByText('Fériés à venir')
+    await userEvent.click(post('dimanche 3 janvier', 'Shift 2 jour : vide'))
+    const panel = await screen.findByRole('dialog')
+    await waitFor(() =>
+      expect(within(within(panel).getByRole('group', { name: 'Médecins' })).getAllByRole('button').map((o) => o.textContent)).toEqual([
+        'Bernard · déjà ce jour · 🏖 1 libre', 'Leroy · 🏖 1 libre', 'Martin · 🏖 0 libre',
+      ]),
+    )
+    expect(within(panel).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Hors statistiques', 'Médecins'])
+  })
+
+  it('une case hors long week-end garde l’ordre habituel et n’a pas d’étiquette', async () => {
+    store = [...base, ...noel]
+    render(<Harness />)
+    await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
+    const panel = await screen.findByRole('dialog')
+    await waitFor(() => expect(within(panel).getByRole('group', { name: 'Médecins' })).toBeInTheDocument())
+    expect(within(panel).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Médecins', 'Hors statistiques'])
+    expect(within(panel).queryByText(/libre/)).toBeNull()
+  })
+})
+
 describe('FillMode (période et projection)', () => {
   const late = { ...doctor('d5', 'Arrivé', '5'), startDate: '2027-06-01' }
   const gone = { ...doctor('d6', 'Parti', '7'), endDate: '2026-12-31' }

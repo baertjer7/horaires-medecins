@@ -167,6 +167,12 @@ function Body({ card, lang }: { card: MyHolidaysCard; lang: Lang }) {
           {t('myHolidays.next', { name: holidayName(card.next.label, lang), date: fullDate(card.next.date, lang) })}
         </p>
       )}
+      {card.longWeekends && (
+        <p className="mt-1 text-[14px]">
+          <span aria-hidden="true">🏖</span>{' '}
+          {t('myHolidays.lwe', { n: card.longWeekends.free, mean: fmtShare(card.longWeekends.mean) })}
+        </p>
+      )}
       {card.penibilite !== null && card.penWord !== null && (
         <p className="mt-1 text-[14px]">
           <span aria-hidden="true">⚖️</span> {t('myHolidays.pen', { value: fmtScore(card.penibilite) })}

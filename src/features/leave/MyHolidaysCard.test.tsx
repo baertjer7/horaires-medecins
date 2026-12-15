@@ -90,6 +90,26 @@ describe('carte « Mes fériés »', () => {
     for (const name of ['Bernard', 'Dubois', 'Zoé']) expect(card).not.toHaveTextContent(name)
   })
 
+  it('ligne « Longs week-ends libres » : mes libres sur 12 mois et la moyenne de l’équipe', async () => {
+    // Lundi de Pâques 2027 : nuits du vendredi, samedi, dimanche, lundi, tout pris par Dubois sauf une case de Bernard.
+    const block: Assignment[] = []
+    for (const [d, posts] of [
+      ['2027-03-26', ['N1', 'N2']], ['2027-03-27', ['J1', 'J2', 'J3', 'N1', 'N2']],
+      ['2027-03-28', ['J1', 'J2', 'J3', 'N1', 'N2']], ['2027-03-29', ['J1', 'J2', 'J3', 'N1', 'N2']],
+    ] as [string, PostCode[]][]) for (const p of posts) block.push(asg(d, p, d === '2027-03-27' && p === 'J1' ? 'b' : 'c'))
+    planningApi.getAssignments.mockResolvedValue([...list, ...block])
+    renderCard()
+    const card = (await screen.findByRole('heading', { name: 'Mes fériés 2027' })).closest('section')!
+    expect(await within(card).findByText(/Longs week-ends libres : 1/)).toHaveTextContent('Longs week-ends libres : 1 · moyenne de l’équipe 0,3')
+  })
+
+  it('pas de ligne « Longs week-ends » sans bloc entièrement planifié', async () => {
+    renderCard()
+    const card = (await screen.findByRole('heading', { name: 'Mes fériés 2027' })).closest('section')!
+    await within(card).findByText(/Mes points : 9/)
+    expect(card).not.toHaveTextContent('Longs week-ends')
+  })
+
   it('jamais : sans shift de Noël ni de Nouvel An', async () => {
     planningApi.getAssignments.mockResolvedValue([asg('2027-02-14', 'J1', 'c')])
     planningApi.getAssignmentsOnDates.mockResolvedValue([])

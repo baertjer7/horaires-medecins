@@ -103,6 +103,44 @@ describe('ShiftPopover', () => {
     expect(all.slice(0, 2)).toEqual(['Laisser vide', 'Dupont'])
   })
 
+  describe('case de long week-end', () => {
+    const free = new Map([['a', 2], ['b', 0], ['c', 1], ['d', 3], ['z', 1], ['e', 2]])
+    const names = (el: HTMLElement) => within(el).getAllByRole('button').map((b) => b.textContent)
+
+    it('« Hors statistiques » passe en tête et chaque médecin du staff porte « N libres »', () => {
+      renderPopover({ date: '2027-03-27', longWeekend: { free } })
+      const dialog = screen.getByRole('dialog')
+      const groups = within(dialog).getAllByRole('group').map((g) => g.getAttribute('aria-label'))
+      expect(groups).toEqual(['Hors statistiques', 'Médecins'])
+      expect(names(within(dialog).getByRole('group', { name: 'Hors statistiques' }))).toEqual(['Dupont'])
+      expect(names(within(dialog).getByRole('group', { name: 'Médecins' }))).toEqual([
+        'Alice · 🏖 2 libres', 'Bernard · 🏖 0 libre', 'Carole · 🏖 1 libre', 'Denis · 🏖 3 libres', 'Étienne · 🏖 2 libres',
+        'Olivier · pas encore arrivé', 'Zoé · 🏖 1 libre',
+      ])
+    })
+
+    it('l’exception 24 h reste tout en haut, avant « Hors statistiques »', () => {
+      renderPopover({ date: '2027-03-27', post: 'N2', dayPartnerId: 'z', longWeekend: { free } })
+      const dialog = screen.getByRole('dialog')
+      const groups = within(dialog).getAllByRole('group').map((g) => g.getAttribute('aria-label'))
+      expect(groups).toEqual(['Même médecin que le J2 (24 h)', 'Hors statistiques', 'Autres médecins'])
+      expect(names(within(dialog).getByRole('group', { name: 'Même médecin que le J2 (24 h)' }))).toEqual(['Zoé · 🏖 1 libre'])
+    })
+
+    it('case ordinaire : ordre habituel, pas d’étiquette', () => {
+      renderPopover()
+      const groups = within(screen.getByRole('dialog')).getAllByRole('group').map((g) => g.getAttribute('aria-label'))
+      expect(groups).toEqual(['Médecins', 'Hors statistiques'])
+      expect(screen.queryByText(/libre/)).toBeNull()
+    })
+
+    it('en néerlandais', () => {
+      localStorage.setItem('langue', 'nl')
+      renderPopover({ date: '2027-03-27', longWeekend: { free } })
+      expect(screen.getByRole('button', { name: /Alice · .*2 vrij/ })).toBeInTheDocument()
+    })
+  })
+
   it('jour : pas de médecin en tête, même si un partenaire est donné', () => {
     renderPopover({ post: 'J1', dayPartnerId: 'z' })
     expect(screen.queryByRole('group', { name: /Même médecin/ })).toBeNull()

@@ -344,6 +344,32 @@ describe('StatsPage › Médailles', () => {
     expect(screen.getByRole('rowheader', { name: 'bob' })).toBeInTheDocument()
   })
 
+  it('colonne « Longs week-ends libres » (staff) et shifts de long week-end (hors statistiques)', async () => {
+    // Lundi de Pâques 2026 (6/4) : bloc du vendredi 3/4 au lundi 6/4, tout à alice sauf une case de l'externe.
+    const block: Assignment[] = []
+    for (const [d, posts] of [
+      ['2026-04-03', ['N1', 'N2']], ['2026-04-04', ['J1', 'J2', 'J3', 'N1', 'N2']],
+      ['2026-04-05', ['J1', 'J2', 'J3', 'N1', 'N2']], ['2026-04-06', ['J1', 'J2', 'J3', 'N1', 'N2']],
+    ] as [string, PostCode[]][]) for (const p of posts) block.push(asg(d, p, d === '2026-04-04' && p === 'J1' ? 'ext' : 'alice'))
+    monthsApi.getPublishedMonths.mockResolvedValue(new Set(['2025-12', '2026-01', '2026-02', '2026-04']))
+    const base = await planningApi.getAssignments()
+    planningApi.getAssignments.mockResolvedValue([...base, ...block])
+    render(<StatsPage />)
+    await userEvent.setup({ advanceTimers: () => undefined }).click(await screen.findByRole('tab', { name: 'Médailles' }))
+    const staffTable = (await screen.findByRole('rowheader', { name: 'alice' })).closest('table')!
+    const head = within(staffTable).getByRole('columnheader', { name: /Longs week-ends libres/ })
+    expect(head).toHaveTextContent('moyenne')
+    const col = within(staffTable).getAllByRole('columnheader').indexOf(head)
+    const cells = (name: string) => within(within(staffTable).getByRole('rowheader', { name }).closest('tr')!).getAllByRole('cell')
+    // alice a travaillé dans le bloc, bob non
+    expect(cells('alice')[col - 1]).toHaveTextContent('0')
+    expect(cells('bob')[col - 1]).toHaveTextContent('1')
+    const outside = screen.getByRole('heading', { name: 'Hors statistiques' }).closest('section')!
+    const extRow = within(outside).getByRole('rowheader', { name: 'ext' }).closest('tr')!
+    expect(within(outside).getByRole('columnheader', { name: /Shifts de long week-end/ })).toBeInTheDocument()
+    expect(within(extRow).getAllByRole('cell').at(-1)).toHaveTextContent('1')
+  })
+
   it('en néerlandais', async () => {
     localStorage.setItem('langue', 'nl')
     render(<I18nProvider><StatsPage /></I18nProvider>)

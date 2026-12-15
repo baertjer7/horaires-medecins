@@ -56,6 +56,7 @@ function Row({
       )}
       <td className={td}>{row.lastNoel ?? never}</td>
       <td className={td}>{row.lastNouvelAn ?? never}</td>
+      <td className={`${td} text-right`}>{staff ? (row.lweFree ?? '—') : row.lweShifts}</td>
     </tr>
   )
 }
@@ -90,6 +91,10 @@ function Cards({
               <dd className="text-right tabular-nums">{row.lastNoel ?? never}</dd>
               <dt className="text-[var(--color-text-muted)]">{t('medals.col.nouvelAn')}</dt>
               <dd className="text-right tabular-nums">{row.lastNouvelAn ?? never}</dd>
+              <dt className="text-[var(--color-text-muted)]">
+                <span aria-hidden="true">🏖</span> {t(staff ? 'medals.col.lwe' : 'medals.col.lweShifts')}
+              </dt>
+              <dd className="text-right tabular-nums">{staff ? (row.lweFree ?? '—') : row.lweShifts}</dd>
             </dl>
             <p className="mt-2 text-[13px]">
               <span className="text-[var(--color-text-muted)]">{t('medals.held')} </span>
@@ -144,6 +149,12 @@ function Matrix({
             )}
             <th scope="col" className={th}>{t('medals.col.noel')}</th>
             <th scope="col" className={th}>{t('medals.col.nouvelAn')}</th>
+            <th scope="col" className={`${th} text-right`}>
+              <span aria-hidden="true">🏖</span> {t(staff ? 'medals.col.lwe' : 'medals.col.lweShifts')}
+              {staff && report.lweMean !== null && (
+                <span className="block font-normal">{t('medals.col.lweMean', { mean: fmtShare(report.lweMean) })}</span>
+              )}
+            </th>
           </tr>
         </thead>
         <tbody>

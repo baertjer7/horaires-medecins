@@ -53,4 +53,28 @@ describe('medalsReport', () => {
     expect(r.staff[1].lastNouvelAn).toBeNull()
     expect(r.staff[0].lastNouvelAn).toBe(2027)
   })
+
+  describe('longs week-ends', () => {
+    // Noël 2026 (vendredi) : vendredi 25 au dimanche 27, tout par « B » sauf une case de « X » (occasionnel).
+    const block: Assignment[] = []
+    for (const d of ['2026-12-25', '2026-12-26', '2026-12-27']) {
+      for (const p of ['J1', 'J2', 'J3', 'N1', 'N2'] as PostCode[]) block.push(asg(d, p, d === '2026-12-26' && p === 'J1' ? 'X' : 'B'))
+    }
+    const lr = medalsReport({
+      assignments: [...list.filter((a) => a.date !== '2026-12-25'), ...block], history: [], doctors: doctors.filter((d) => d.id !== 'Old'), settings: S, year: 2026, today: '2026-12-31',
+    })
+    it('libres du staff et moyenne ; le hors statistiques a ses shifts de long week-end', () => {
+      const a = lr.staff.find((x) => x.doctorId === 'A')!
+      expect(a.lweFree).toBe(1)
+      expect(lr.staff.find((x) => x.doctorId === 'B')!.lweFree).toBe(0)
+      expect(lr.lweMean).toBe(0.5)
+      const x = lr.outside.find((o) => o.doctorId === 'X')!
+      expect(x.lweShifts).toBe(1)
+      expect(x.lweFree).toBeNull()
+    })
+    it('sans bloc entièrement planifié : pas de moyenne', () => {
+      expect(r.lweMean).toBeNull()
+      expect(r.staff[0].lweFree).toBeNull()
+    })
+  })
 })

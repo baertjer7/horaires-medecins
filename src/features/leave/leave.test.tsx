@@ -270,6 +270,44 @@ describe('LeaveValidationPage', () => {
   })
 })
 
+describe('LeaveValidationPage (long week-end)', () => {
+  // Noël 2026 (vendredi) : vendredi 25 au dimanche 27, tout à Bernard sauf une case de Martin ; Leroy est libre.
+  const noel = (['2026-12-25', '2026-12-26', '2026-12-27'] as const).flatMap((date) =>
+    (['J1', 'J2', 'J3', 'N1', 'N2'] as const).map((post, i) => ({
+      id: `n-${date}-${post}`, date, post, doctorId: date === '2026-12-26' && i === 0 ? 'd0' : 'd1',
+    })),
+  )
+
+  beforeEach(() => {
+    auth.value = { doctor: martin, isAdmin: true }
+    planningApi.getAssignments.mockResolvedValue(noel)
+  })
+
+  it('une demande qui touche un long week-end dit combien de libres le médecin a déjà eus, et la moyenne', async () => {
+    leaveApi.getAllLeaves.mockResolvedValue([leave({ id: 'p1', doctorId: 'd2', startDate: '2027-01-01', endDate: '2027-01-03' })])
+    renderIn(<LeaveValidationPage />)
+    const request = await screen.findByRole('listitem', { name: /Leroy/ })
+    expect(await within(request).findByText(/Long week-end — Leroy en a déjà eu 1 libre sur 12 mois \(moyenne 0,3\)/)).toBeInTheDocument()
+    expect(planningApi.getAssignments).toHaveBeenCalledWith('2026-02-01', '2027-01-31')
+  })
+
+  it('pas de repère pour une demande qui ne touche aucun long week-end', async () => {
+    leaveApi.getAllLeaves.mockResolvedValue([leave({ id: 'p1', doctorId: 'd2', startDate: '2027-01-18', endDate: '2027-01-20' })])
+    renderIn(<LeaveValidationPage />)
+    const request = await screen.findByRole('listitem', { name: /Leroy/ })
+    await Promise.resolve()
+    expect(within(request).queryByText(/Long week-end/)).not.toBeInTheDocument()
+  })
+
+  it('en néerlandais', async () => {
+    localStorage.setItem('langue', 'nl')
+    leaveApi.getAllLeaves.mockResolvedValue([leave({ id: 'p1', doctorId: 'd2', startDate: '2027-01-02', endDate: '2027-01-02' })])
+    render(<I18nProvider><MemoryRouter><LeaveValidationPage /></MemoryRouter></I18nProvider>)
+    const request = await screen.findByRole('listitem', { name: /Leroy/ })
+    expect(await within(request).findByText(/Lang weekend — Leroy had er al 1 vrij in 12 maanden \(gemiddelde 0,3\)/)).toBeInTheDocument()
+  })
+})
+
 describe('LeaveValidationPage (dernière minute)', () => {
   it('une demande de dernière minute affiche l’étiquette', async () => {
     auth.value = { doctor: martin, isAdmin: true }

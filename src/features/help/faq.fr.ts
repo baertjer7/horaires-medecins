@@ -111,7 +111,9 @@ Les fériés se comptent en médailles. Chaque shift tenu un férié rapporte de
 - 🥉 Bronze, 1 point : 1er et 11 novembre.
 Votre part de points est la moyenne de l'équipe : jusqu'à 2 points d'écart (moins d'un Or), c'est « ✓ juste ».
 
-Si vous êtes médecin compté, « Mes congés » commence par la carte « Mes fériés » : vos fériés de l'année (« ✓ fait » ou « prévu », en jour, nuit ou X), vos médailles et vos points, vos points sur 12 mois comparés à l'équipe sur une bande sans aucun nom (seulement des points, la moyenne et vous), votre dernier Noël et votre dernier Nouvel An travaillés, votre prochain férié prévu et votre pénibilité. Elle ne montre que vos propres shifts, et seulement ceux des mois publiés.`,
+Si vous êtes médecin compté, « Mes congés » commence par la carte « Mes fériés » : vos fériés de l'année (« ✓ fait » ou « prévu », en jour, nuit ou X), vos médailles et vos points, vos points sur 12 mois comparés à l'équipe sur une bande sans aucun nom (seulement des points, la moyenne et vous), votre dernier Noël et votre dernier Nouvel An travaillés, votre prochain férié prévu et votre pénibilité. Elle ne montre que vos propres shifts, et seulement ceux des mois publiés.
+
+Les longs week-ends ont aussi leur repère. Un long week-end est un week-end collé à un férié qui tombe un vendredi ou un lundi. Vous êtes libre d'un long week-end si vous n'avez aucun shift dans tout le bloc, quelle qu'en soit la raison : congé, échange ou simple hasard du planning. Sur la carte « Mes fériés », la ligne « Longs week-ends libres » donne votre nombre sur 12 mois et la moyenne de l'équipe. Seuls comptent les longs week-ends dont tous les shifts sont déjà planifiés, dans les mois publiés. Un écart de moins de 1 reste « ✓ juste » : ce sont des repères, jamais des règles.`,
   },
   {
     id: 'penibilite-courte',
@@ -347,6 +349,8 @@ Inutile de tout corriger en un seul mois : l'équilibre se fait sur 12 mois, un 
 
 Une seule exception, pour les 24 heures : sur une case de nuit, le médecin déjà encodé le même jour sur le shift de jour correspondant est proposé en tête. Le J1 est proposé en tête du N1, le J2 en tête du N2, y compris pour un médecin « Hors statistiques ». Le X n'a pas de nuit correspondante.
 
+Sur une case de long week-end (le week-end collé à un férié qui tombe un vendredi ou un lundi), l'ordre change : l'exception des 24 heures reste tout en haut, puis le groupe « Hors statistiques » passe avant les médecins comptés, pour penser d'abord à eux. Chaque médecin compté porte alors une étiquette comme 🏖 2 libres : le nombre de longs week-ends où il n'a eu aucun shift sur les 12 derniers mois glissants. Voir la question sur les longs week-ends libres.
+
 Des étiquettes à côté des noms préviennent d'un obstacle, sans changer l'ordre : « congé » (congé validé), « desiderata », « déjà ce jour » (un autre shift le même jour). L'étiquette « desiderata · dernière minute », en ambre, est un simple signal.
 
 Les mentions (hors période), pas encore arrivé et parti concernent les dates hors de la présence du médecin. Vous pouvez toujours choisir qui vous voulez.`,
@@ -363,6 +367,8 @@ Les mentions (hors période), pas encore arrivé et parti concernent les dates h
 Pour « Pénibilité », seuls des mots : « ✓ juste », « un peu trop de shifts lourds », « beaucoup trop de shifts lourds » (« lui en donner des plus légers »), ou « pas assez de shifts lourds » (« il peut en prendre des plus lourds »). À droite, en petit, le pourcentage du médecin et la cible (par exemple 52 % · cible 42 %) ; pour la pénibilité, sa valeur et la cible 1,00 (par exemple 1,08 · cible 1,00).
 
 Une ligne « Fériés » donne les points du médecin sur 12 mois et la part de l'équipe, avec les mêmes mots (« ✓ juste » jusqu'à 2 points d'écart).
+
+Une ligne « Longs week-ends » compte ses longs week-ends libres sur 12 mois et les compare à la moyenne du staff : « ✓ juste » si l'écart est de moins de 1, sinon le nombre de libres en trop (« à faire travailler ») ou qui manquent (« à laisser libre »). Elle compte dans le regroupement des médecins dans la cible.
 
 Une ligne « Ce mois-ci : » dit si le mois rapproche le médecin de la cible (en vert) ou l'en éloigne (en rouge). Un médecin sans aucun shift affiche « pas encore d'historique ». Les médecins déjà dans la cible sont regroupés dans une ligne repliée (par exemple : ✓ 3 médecins sont dans la cible).
 
@@ -381,9 +387,27 @@ Dans « Vers où on va », la ligne « Fériés » compare les points de chaque 
 
 Dans « Fériés à venir », chaque férié porte sa médaille. Pour un férié Or (24/12, 25/12, 31/12, 01/01), la suggestion suit la rotation : d'abord celui qui ne l'a jamais fait ce jour-là, puis celui dont le dernier shift ce jour-là est le plus ancien, puis, à égalité, celui qui a le moins de points sur 12 mois. L'historique remonte avant le début des statistiques (seules les dates Or sont relues).
 
-Dans « Statistiques », l'onglet « Médailles » montre, pour l'année choisie, chaque médecin et chaque férié (la médaille et J, N ou X dans la case), ses points de l'année et des 12 mois, la part et l'écart, et son dernier Noël et dernier Nouvel An. Les médecins « Hors statistiques » ont leur section à part : jamais classés, leurs points n'entrent pas dans la part. Une ligne en bas dit combien de shifts de férié ils ont pris.
+Dans « Statistiques », l'onglet « Médailles » montre, pour l'année choisie, chaque médecin et chaque férié (la médaille et J, N ou X dans la case), ses points de l'année et des 12 mois, la part et l'écart, et son dernier Noël et dernier Nouvel An. Les médecins « Hors statistiques » ont leur section à part : jamais classés, leurs points n'entrent pas dans la part. Une ligne en bas dit combien de shifts de férié ils ont pris. La colonne « Longs week-ends libres » donne, pour chaque médecin compté, ses longs week-ends libres sur 12 mois (la moyenne est en tête de colonne) ; pour les « Hors statistiques », la colonne « Shifts de long week-end » dit combien de shifts de long week-end ils ont pris.
 
 Chaque médecin compté voit pour lui seul la carte « Mes fériés » : voir la question sur l'équilibre entre nous.`,
+  },
+  {
+    id: 'admin-longs-weekends',
+    audience: 'admin',
+    q: 'Longs week-ends libres : comment ça se compte ?',
+    a: `Un long week-end est un week-end collé à un férié qui tombe un vendredi ou un lundi, comme pour le coefficient « Long week-end ». Le bloc comprend :
+- férié le lundi : la nuit du vendredi, le samedi, le dimanche (nuit comprise) et le lundi entier, nuit comprise ;
+- férié le vendredi : le vendredi entier (nuit comprise), le samedi et le dimanche (nuit comprise).
+Les réveillons du 24 et du 31 décembre et les fériés ajoutés à la main comptent comme fériés ici, exactement comme pour le coefficient. Un férié un samedi, un dimanche ou en semaine ne fait pas de bloc.
+
+Un médecin est libre s'il n'a aucun shift dans tout le bloc, quelle qu'en soit la raison. On compte ses longs week-ends libres sur les 12 derniers mois glissants, mois affiché compris, et on les compare à la moyenne des médecins comptés actifs dans ce mois. Il n'y a pas de prorata de la présence : un nouveau arrive à 0 et rattrape, c'est voulu. Seuls les blocs dont toutes les cases ont un médecin sont comptés : un long week-end pas encore rempli, ou dans un mois non publié, rendrait tout le monde libre. L'écart est « ✓ juste » en dessous de 1 ; au-delà, la ligne dit combien de libres en trop (« à faire travailler ») ou combien il en manque (« à laisser libre »). Rien n'est bloquant, et le coefficient du long week-end ne change pas.
+
+Où le voir :
+- dans « Vers où on va », la ligne « Longs week-ends » ;
+- dans la bulle d'une case de long week-end, avec l'étiquette 🏖 N libres (voir la question sur l'ordre de la bulle) ;
+- à la validation d'un congé qui touche un long week-end ;
+- dans « Statistiques » › « Médailles », la colonne « Longs week-ends libres » ;
+- chaque médecin compté voit sa ligne sur la carte « Mes fériés ».`,
   },
   {
     id: 'admin-cibles',
@@ -439,6 +463,8 @@ Les médecins voient la campagne dans « Mes congés ». Quand la période de sa
     a: `« Gestion » › « Congés et campagnes », plus bas : la section « Validation des congés ». Choisissez le mois ; la liste « Demandes en attente » en donne le détail, avec les jours déjà validés et les absents par jour.
 
 Pour chaque demande, ajoutez si vous voulez un « Commentaire (facultatif) », puis touchez « Valider » ou « Refuser ». Le médecin voit la décision dans « Mes congés ». Les demandes de dernière minute portent l'étiquette « Dernière minute ».
+
+Si la demande touche un long week-end, une ligne 🏖 dit combien de longs week-ends libres le médecin a déjà eus sur 12 mois, avec la moyenne de l'équipe : un repère pour décider, rien n'est bloquant (voir la question sur les longs week-ends libres).
 
 Un congé validé ne vide pas le planning : si le médecin a déjà un shift ce jour-là, une alerte vous le signale (« Shift pendant un congé validé »). Pour annuler un congé validé, utilisez « Annuler » dans la liste « Congés validés » : il reste dans l'historique, marqué annulé.`,
   },

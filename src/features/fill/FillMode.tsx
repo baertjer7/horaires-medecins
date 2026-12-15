@@ -4,6 +4,7 @@ import { datesOfMonth, weekday } from '../../domain/calendar'
 import { countsInStats } from '../../domain/doctors'
 import { balancePeriod, doctorBalances, excessCells, isMonthComplete } from '../../domain/balance'
 import type { Period } from '../../domain/stats'
+import { longWeekendOfCell, longWeekendShare } from '../../domain/longWeekends'
 import { mergeOrHistory, OR_HISTORY_FROM_YEAR, orHistoryDates } from '../../domain/medals'
 import { rankCandidates, upcomingHolidays } from '../../domain/suggest'
 import type { Assignment, Desideratum, Doctor, IsoDate, LeaveRequest, PostCode, Settings } from '../../domain/types'
@@ -239,6 +240,14 @@ export default function FillMode({
     })
   }, [yearAssignments, yearData, monthFrom, doctors, settings, cumulative, orHistory])
 
+  /** Case d'un long week-end : longs week-ends libres de chaque médecin du staff (blocs entièrement planifiés, 12 mois). */
+  const longWeekend = useMemo(() => {
+    if (!selected || !longWeekendOfCell(selected.date, selected.post, settings)) return null
+    if (!yearAssignments) return { free: new Map<string, number>() }
+    const { free } = longWeekendShare({ assignments: yearAssignments, doctors, settings, period: cumulative, month: { year, month } })
+    return { free }
+  }, [selected, yearAssignments, doctors, settings, cumulative, year, month])
+
   const currentHolder = selected ? holderOf(assignments, selected.date, selected.post) : null
   const partnerPost = selected ? DAY_PARTNER[selected.post] : undefined
   const dayPartnerId = selected && partnerPost ? holderOf(assignments, selected.date, partnerPost) : null
@@ -429,6 +438,7 @@ export default function FillMode({
           outOfPeriod={outOfPeriod}
           doctorsById={doctorsById}
           dayPartnerId={dayPartnerId}
+          longWeekend={longWeekend}
           onChoose={choose}
           onClose={closePopover}
         />

@@ -106,7 +106,9 @@ Feestdagen tellen in medailles. Elke shift op een feestdag levert punten op, ove
 - 🥉 Brons, 1 punt: 1 en 11 november.
 Uw deel van de punten is het gemiddelde van het team: tot 2 punten verschil (minder dan één Goud) is het "✓ juist".
 
-Als u een getelde arts bent, begint "Mijn verlof" met de kaart "Mijn feestdagen": uw feestdagen van het jaar ("✓ gedaan" of "gepland", dag, nacht of X), uw medailles en punten, uw punten over 12 maanden vergeleken met het team op een strook zonder enige naam (alleen punten, het gemiddelde en uzelf), uw laatste gewerkte Kerstmis en Nieuwjaar, uw volgende geplande feestdag en uw zwaarte. Ze toont alleen uw eigen shifts, en alleen die van gepubliceerde maanden.`,
+Als u een getelde arts bent, begint "Mijn verlof" met de kaart "Mijn feestdagen": uw feestdagen van het jaar ("✓ gedaan" of "gepland", dag, nacht of X), uw medailles en punten, uw punten over 12 maanden vergeleken met het team op een strook zonder enige naam (alleen punten, het gemiddelde en uzelf), uw laatste gewerkte Kerstmis en Nieuwjaar, uw volgende geplande feestdag en uw zwaarte. Ze toont alleen uw eigen shifts, en alleen die van gepubliceerde maanden.
+
+Ook de lange weekends hebben hun ijkpunt. Een lang weekend is een weekend dat aan een feestdag vastzit die op een vrijdag of een maandag valt. U bent vrij van een lang weekend als u geen enkele shift hebt in het hele blok, om welke reden ook: verlof, ruil of gewoon het toeval van de planning. Op de kaart "Mijn feestdagen" geeft de regel "Vrije lange weekends" uw aantal over 12 maanden en het gemiddelde van het team. Alleen lange weekends waarvan alle shifts al gepland zijn, in gepubliceerde maanden, tellen mee. Een verschil van minder dan 1 blijft "✓ juist": het zijn ijkpunten, nooit regels.`,
   },
   {
     id: 'penibilite-courte',
@@ -342,6 +344,8 @@ U hoeft niet alles in één maand recht te zetten: het evenwicht komt over 12 ma
 
 Eén uitzondering, voor de 24 uur: in een nachtvakje staat de arts die dezelfde dag al op de overeenkomstige dagshift staat bovenaan. De D1 staat bovenaan bij de N1, de D2 bij de N2, ook voor een arts "Buiten de statistieken". De X heeft geen overeenkomstige nacht.
 
+In een vakje van een lang weekend (het weekend vast aan een feestdag op een vrijdag of een maandag) verandert de volgorde: de uitzondering voor de 24 uur blijft helemaal bovenaan, daarna komt de groep "Buiten de statistieken" vóór de getelde artsen, zodat u eerst aan hen denkt. Elke getelde arts draagt dan een label zoals 🏖 2 vrij: het aantal lange weekends waarin hij geen enkele shift had over de laatste 12 rollende maanden. Zie de vraag over de vrije lange weekends.
+
 Labels naast de namen waarschuwen voor een hindernis, zonder de volgorde te veranderen: "verlof" (goedgekeurd verlof), "desiderata", "al die dag" (al een andere shift op dezelfde dag). Het label "desiderata · last-minute", in amber, is enkel een signaal.
 
 De vermeldingen (buiten periode), nog niet in dienst en vertrokken gaan over data buiten de periode dat de arts er is. U kunt altijd kiezen wie u wilt.`,
@@ -358,6 +362,8 @@ De vermeldingen (buiten periode), nog niet in dienst en vertrokken gaan over dat
 Voor "Zwaarte" alleen woorden: "✓ juist", "een beetje te veel zware shifts" of "veel te veel zware shifts" ("geef hem lichtere"), of "te weinig zware shifts" ("hij kan zwaardere nemen"). Rechts, klein, staat het percentage van de arts en het doel (bijvoorbeeld 52 % · doel 42 %); voor de zwaarte zijn dat zijn waarde en het doel 1,00 (bijvoorbeeld 1,08 · doel 1,00).
 
 Een regel "Feestdagen" geeft de punten van de arts over 12 maanden en het deel van het team, met dezelfde woorden ("✓ juist" tot 2 punten verschil).
+
+Een regel "Lange weekends" telt zijn vrije lange weekends over 12 maanden en vergelijkt ze met het gemiddelde van de staf: "✓ juist" als het verschil kleiner is dan 1, anders het aantal vrije te veel ("laten werken") of dat ontbreekt ("vrij laten"). Ze telt mee in de groepering van de artsen binnen het doel.
 
 Een regel "Deze maand:" zegt of de maand de arts dichter bij het doel brengt (groen) of verder weg (rood). Een arts zonder enige shift toont "nog geen historiek". Artsen die al binnen het doel zitten, staan samen in een ingeklapte regel (bijvoorbeeld: ✓ 3 artsen zitten binnen het doel).
 
@@ -376,9 +382,27 @@ In "Waar gaan we naartoe" vergelijkt de regel "Feestdagen" de punten van elke ar
 
 In "Komende feestdagen" draagt elke feestdag zijn medaille. Voor een Goud-feestdag (24/12, 25/12, 31/12, 01/01) volgt de suggestie de rotatie: eerst wie die dag nooit heeft gewerkt, dan wie zijn laatste shift die dag het langst geleden heeft, en bij gelijkstand wie de minste punten over 12 maanden heeft. De historiek reikt tot vóór het begin van de statistieken (alleen de Goud-data worden herlezen).
 
-In "Statistieken" toont het tabblad "Medailles", voor het gekozen jaar, elke arts en elke feestdag (de medaille en D, N of X in het vakje), zijn punten van het jaar en van de 12 maanden, het deel en het verschil, en zijn laatste Kerstmis en Nieuwjaar. De artsen "Buiten de statistieken" hebben hun eigen sectie: ze worden nooit gerangschikt en hun punten tellen niet mee in het deel. Een regel onderaan zegt hoeveel feestdagshifts ze hebben gewerkt.
+In "Statistieken" toont het tabblad "Medailles", voor het gekozen jaar, elke arts en elke feestdag (de medaille en D, N of X in het vakje), zijn punten van het jaar en van de 12 maanden, het deel en het verschil, en zijn laatste Kerstmis en Nieuwjaar. De artsen "Buiten de statistieken" hebben hun eigen sectie: ze worden nooit gerangschikt en hun punten tellen niet mee in het deel. Een regel onderaan zegt hoeveel feestdagshifts ze hebben gewerkt. De kolom "Vrije lange weekends" geeft, voor elke getelde arts, zijn vrije lange weekends over 12 maanden (het gemiddelde staat bovenaan de kolom); voor de artsen "Buiten de statistieken" zegt de kolom "Shifts in lange weekends" hoeveel shifts in lange weekends ze hebben gewerkt.
 
 Elke getelde arts ziet voor zichzelf de kaart "Mijn feestdagen": zie de vraag over het evenwicht tussen ons.`,
+  },
+  {
+    id: 'admin-longs-weekends',
+    audience: 'admin',
+    q: 'Vrije lange weekends: hoe worden ze geteld?',
+    a: `Een lang weekend is een weekend vast aan een feestdag op een vrijdag of een maandag, zoals bij de coëfficiënt "Lang weekend". Het blok omvat:
+- feestdag op maandag: de nacht van vrijdag, zaterdag, zondag (nacht inbegrepen) en de hele maandag, nacht inbegrepen;
+- feestdag op vrijdag: de hele vrijdag (nacht inbegrepen), zaterdag en zondag (nacht inbegrepen).
+De avonden van 24 en 31 december en met de hand toegevoegde feestdagen tellen hier als feestdag, precies zoals bij de coëfficiënt. Een feestdag op zaterdag, zondag of doordeweeks maakt geen blok.
+
+Een arts is vrij als hij geen enkele shift heeft in het hele blok, om welke reden ook. We tellen zijn vrije lange weekends over de laatste 12 rollende maanden, getoonde maand inbegrepen, en vergelijken ze met het gemiddelde van de getelde artsen die in die maand actief zijn. Er is geen proratering van de aanwezigheid: een nieuwe arts begint op 0 en haalt in, dat is bedoeld. Alleen blokken waarvan alle vakjes een arts hebben tellen mee: een lang weekend dat nog niet is ingevuld, of in een niet-gepubliceerde maand, zou iedereen vrij maken. Het verschil is "✓ juist" onder 1; daarboven zegt de regel hoeveel vrije te veel ("laten werken") of hoeveel er ontbreken ("vrij laten"). Niets is bindend, en de coëfficiënt van het lange weekend verandert niet.
+
+Waar u het ziet:
+- in "Waar gaan we naartoe", de regel "Lange weekends";
+- in het keuzevenster van een vakje van een lang weekend, met het label 🏖 N vrij (zie de vraag over de volgorde van het keuzevenster);
+- bij het goedkeuren van verlof dat een lang weekend raakt;
+- in "Statistieken" › "Medailles", de kolom "Vrije lange weekends";
+- elke getelde arts ziet zijn regel op de kaart "Mijn feestdagen".`,
   },
   {
     id: 'admin-cibles',
@@ -434,6 +458,8 @@ De artsen zien de aanvraagronde in "Mijn verlof". Is de invulperiode voorbij, ti
     a: `"Beheer" › "Verlof en aanvraagrondes", verderop: de sectie "Verlof goedkeuren". Kies de maand; de lijst "Aanvragen in behandeling" geeft de details, met de reeds goedgekeurde dagen en de afwezigen per dag.
 
 Voeg bij elke aanvraag eventueel een "Opmerking (optioneel)" toe en tik op "Goedkeuren" of "Weigeren". De arts ziet de beslissing in "Mijn verlof". Last-minute aanvragen dragen het label "Last-minute".
+
+Raakt de aanvraag een lang weekend, dan zegt een regel 🏖 hoeveel vrije lange weekends de arts al had over 12 maanden, met het gemiddelde van het team: een ijkpunt om te beslissen, niets is bindend (zie de vraag over de vrije lange weekends).
 
 Goedgekeurd verlof maakt de planning niet leeg: heeft de arts die dag al een shift, dan waarschuwt een melding u ("Shift tijdens goedgekeurd verlof"). Om goedgekeurd verlof te annuleren gebruikt u "Annuleren" in de lijst "Goedgekeurd verlof": het blijft in de geschiedenis staan, als geannuleerd.`,
   },

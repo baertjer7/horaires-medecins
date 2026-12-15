@@ -5,6 +5,7 @@ import {
   holidayGapWord, holidayShare, lastWorkedYear, myHolidaysYear, nextPlannedHoliday,
 } from './medals'
 import type { HolidayWord, Medal, MyHolidayRow, YearHoliday } from './medals'
+import { longWeekendShare } from './longWeekends'
 import { computeEquity } from './stats'
 import type { Assignment, Doctor, IsoDate, Settings } from './types'
 
@@ -26,6 +27,8 @@ export interface MyHolidaysCard {
   /** Pénibilité normalisée sur 12 mois (1 = la moyenne) ; `null` sans shift. */
   penibilite: number | null
   penWord: PenibiliteCardWord | null
+  /** Mes longs week-ends libres sur 12 mois et la moyenne de l'équipe ; `null` sans bloc entièrement planifié dans ce que je vois. */
+  longWeekends: { free: number; mean: number } | null
 }
 
 /**
@@ -55,6 +58,8 @@ export function myHolidaysCard(input: {
   const gap = share === null ? null : points12 - share
   const penibilite = computeEquity({ assignments, doctors, settings, period }).rows.find((r) => r.doctorId === doctorId)?.penibilite ?? null
 
+  const lwe = longWeekendShare({ assignments, doctors, settings, period, month: { year, month } })
+
   return {
     year,
     rows: y.rows,
@@ -70,5 +75,6 @@ export function myHolidaysCard(input: {
     next: nextPlannedHoliday({ assignments, doctorId, today, overrides }),
     penibilite,
     penWord: penibiliteCardWord(penibilite, settings.thresholds),
+    longWeekends: lwe.mean === null ? null : { free: lwe.free.get(doctorId) ?? 0, mean: lwe.mean },
   }
 }

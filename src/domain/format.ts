@@ -46,3 +46,8 @@ export function fmtShare(v: number | null): string {
   const text = (Math.round(v * 10) / 10).toFixed(1).replace('.', ',')
   return text.endsWith(',0') ? text.slice(0, -2) : text
 }
+
+/** Singulier d'un nombre : jusqu'à 1 en français (« 0 libre »), seulement 1 en néerlandais. */
+export function isSingular(n: number, lang: 'fr' | 'nl' = 'fr'): boolean {
+  return lang === 'nl' ? n === 1 : n <= 1
+}

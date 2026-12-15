@@ -3,10 +3,16 @@ import type { CSSProperties, FormEvent } from 'react'
 import LateBadge from '../../components/LateBadge'
 import { fieldClass } from '../../components/ui'
 import { datesOfMonth } from '../../domain/calendar'
+import { todayIso } from '../../domain/doctors'
+import { fmtShare, isSingular } from '../../domain/format'
+import { longWeekendHint } from '../../domain/leaveHint'
+import { windowStart } from '../../domain/balance'
 import { computeLeaveStats } from '../../domain/leaveStats'
 import type { LeaveMetrics } from '../../domain/leaveStats'
-import type { Doctor, IsoDate, SchoolHoliday } from '../../domain/types'
+import type { Assignment, Doctor, IsoDate, SchoolHoliday, Settings } from '../../domain/types'
 import { listDoctors } from '../../lib/api/doctors'
+import { getAssignments } from '../../lib/api/planning'
+import { getSettings } from '../../lib/api/settings'
 import { adminCancelLeave, adminSetLeave, decideLeave, getAllLeaves, getSchoolHolidays } from '../../lib/api/leave'
 import type { LeaveRequestDetail } from '../../lib/api/leave'
 import { useLang, useT } from '../../i18n'
@@ -94,12 +100,15 @@ function PendingRequest({
   leave,
   name,
   metrics,
+  lweHint,
   busy,
   onDecide,
 }: {
   leave: LeaveRequestDetail
   name: string
   metrics: LeaveMetrics | undefined
+  /** Long week-end touché par la demande : libres déjà eus sur 12 mois et moyenne du staff. */
+  lweHint: { free: number; mean: number } | null
   busy: boolean
   onDecide(status: 'valide' | 'refuse', comment: string): void
 }) {
@@ -119,6 +128,14 @@ function PendingRequest({
           )}
         </p>
         <p className="text-[13px] text-[var(--color-text-muted)]">{metricsText(metrics, t)}</p>
+        {lweHint && (
+          <p className="text-[13px]">
+            <span aria-hidden="true">🏖</span>{' '}
+            {t(isSingular(lweHint.free, lang) ? 'validation.lwe.hint.one' : 'validation.lwe.hint.other', {
+              name, n: lweHint.free, mean: fmtShare(lweHint.mean),
+            })}
+          </p>
+        )}
       </div>
       <input
         aria-label={t('validation.comment')}
@@ -153,6 +170,8 @@ export default function LeaveValidationPage() {
   const [newEnd, setNewEnd] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<MessageKey | null>(null)
+  /** Réglages et planning des 12 derniers mois (jusqu'à la fin du mois courant) : repère « long week-end » ; facultatif. */
+  const [lweData, setLweData] = useState<{ settings: Settings; assignments: Assignment[] } | null>(null)
 
   const year = ym.year
 
@@ -164,6 +183,21 @@ export default function LeaveValidationPage() {
     getSchoolHolidays()
       .then(setSchoolHolidays)
       .catch(() => undefined)
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    const today = todayIso()
+    const y = Number(today.slice(0, 4))
+    const m = Number(today.slice(5, 7))
+    const last = datesOfMonth(y, m).at(-1)!
+    Promise.all([getSettings(), getAssignments(windowStart(y, m), last)])
+      .then(([settings, assignments]) => active && setLweData({ settings, assignments }))
+      // Sans ces données, la demande s'affiche sans le repère.
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
   }, [])
 
   const reload = useCallback(() => {
@@ -265,6 +299,14 @@ export default function LeaveValidationPage() {
                   leave={l}
                   name={name(l.doctorId)}
                   metrics={metricsById.get(l.doctorId)}
+                  lweHint={
+                    lweData
+                      ? longWeekendHint({
+                          start: l.startDate, end: l.endDate, doctorId: l.doctorId, assignments: lweData.assignments,
+                          doctors, settings: lweData.settings, today: todayIso(),
+                        })
+                      : null
+                  }
                   busy={busy}
                   onDecide={(status, comment) =>
                     void run(

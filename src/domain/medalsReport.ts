@@ -3,6 +3,7 @@ import { countsInStats } from './doctors'
 import { holidayGapWord, holidayShare, lastWorkedYear, MEDAL_POINTS, medalOf, shiftLetters, yearHolidays } from './medals'
 import type { HolidayWord, ShiftLetter, YearHoliday } from './medals'
 import { holidaysAround } from './calendar'
+import { longWeekends, longWeekendShare, longWeekendShiftCount } from './longWeekends'
 import type { Assignment, Doctor, IsoDate, Settings } from './types'
 
 export interface MedalsRow {
@@ -17,6 +18,10 @@ export interface MedalsRow {
   word: HolidayWord | null
   lastNoel: number | null
   lastNouvelAn: number | null
+  /** Longs week-ends libres sur les 12 mois (staff) ; `null` hors statistiques ou sans bloc entièrement planifié. */
+  lweFree: number | null
+  /** Shifts tenus dans un long week-end sur les 12 mois (surtout utile hors statistiques). */
+  lweShifts: number
 }
 
 export interface MedalsReport {
@@ -26,6 +31,8 @@ export interface MedalsReport {
   outside: MedalsRow[]
   /** Part (moyenne du staff sur 12 mois) ; `null` sans fenêtre. */
   share: number | null
+  /** Moyenne des longs week-ends libres du staff sur 12 mois ; `null` sans bloc entièrement planifié. */
+  lweMean: number | null
   /** Fériés de l'année tenus par les hors statistiques, sur l'ensemble des shifts de férié remplis. */
   outsideShifts: number
   totalShifts: number
@@ -51,6 +58,9 @@ export function medalsReport(input: {
   const period = balancePeriod(year, month, settings.statsStart)
   const { points, share } = holidayShare({ assignments, doctors, settings, period, month: { year, month } })
 
+  const lwe = longWeekendShare({ assignments, doctors, settings, period, month: { year, month } })
+  const lweBlocks = period ? longWeekends(period, settings) : []
+
   const inYear = assignments.filter((a) => a.doctorId !== null && dates.has(a.date))
   const rowOf = (d: Doctor): MedalsRow => {
     const cells = new Map<IsoDate, ShiftLetter[]>()
@@ -71,15 +81,17 @@ export function medalsReport(input: {
       word: gap === null ? null : holidayGapWord(gap),
       lastNoel: lastWorkedYear(history, d.id, 'noel', today),
       lastNouvelAn: lastWorkedYear(history, d.id, 'nouvel-an', today),
+      lweFree: staff && lwe.mean !== null ? (lwe.free.get(d.id) ?? null) : null,
+      lweShifts: longWeekendShiftCount(assignments, lweBlocks, d.id),
     }
   }
 
   const byName = (a: Doctor, b: Doctor) => a.displayName.localeCompare(b.displayName, 'fr')
   const inYearDoctor = (d: Doctor) => d.startDate <= `${year}-12-31` && (d.endDate === null || d.endDate >= `${year}-01-01`)
   const staff = doctors.filter((d) => countsInStats(d) && inYearDoctor(d)).sort(byName).map(rowOf)
-  const outside = doctors.filter((d) => !countsInStats(d)).sort(byName).map(rowOf).filter((r) => r.cells.size > 0)
+  const outside = doctors.filter((d) => !countsInStats(d)).sort(byName).map(rowOf).filter((r) => r.cells.size > 0 || r.lweShifts > 0)
 
   const staffIds = new Set(doctors.filter(countsInStats).map((d) => d.id))
   const outsideShifts = inYear.filter((a) => !staffIds.has(a.doctorId!)).length
-  return { holidays, staff, outside, share, outsideShifts, totalShifts: inYear.length }
+  return { holidays, staff, outside, share, lweMean: lwe.mean, outsideShifts, totalShifts: inYear.length }
 }

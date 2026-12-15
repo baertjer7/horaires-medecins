@@ -497,6 +497,35 @@ describe('ligne Fériés (points)', () => {
   })
 })
 
+describe('ligne Longs week-ends (libres)', () => {
+  const docs = [doc('A'), doc('B'), doc('C')]
+  const block = (friday: string, days: number, id: string, except: Record<string, string> = {}): Assignment[] => {
+    const out: Assignment[] = []
+    for (let i = 0; i < days; i++) {
+      const d = new Date(Date.UTC(+friday.slice(0, 4), +friday.slice(5, 7) - 1, +friday.slice(8) + i)).toISOString().slice(0, 10)
+      for (const p of POSTS) out.push(asg(d, p, except[`${d}|${p}`] ?? id))
+    }
+    return out
+  }
+  it('libres, moyenne, écart et mot ; seuls les blocs entièrement planifiés comptent', () => {
+    const a = [
+      ...block('2026-12-25', 3, 'R', { '2026-12-26|N1': 'A' }), // Noël (vendredi) : A y travaille
+      ...block('2027-01-01', 3, 'R', { '2027-01-02|J1': 'A', '2027-01-03|J2': 'B' }), // Nouvel An : A et B
+      ...block('2027-03-26', 1, 'R').slice(0, 3), // bloc de Pâques à moitié rempli : ignoré
+    ]
+    const r = doctorBalances({ assignments: a, doctors: docs, settings: S, year: 2027, month: 3 })
+    expect(rowOf(r, 'A').longWeekends).toMatchObject({ free: 0, word: 'under' })
+    expect(rowOf(r, 'B').longWeekends).toMatchObject({ free: 1, word: 'fair' })
+    expect(rowOf(r, 'C').longWeekends).toMatchObject({ free: 2, word: 'over' })
+    expect(rowOf(r, 'A').longWeekends!.mean).toBeCloseTo(1)
+    expect(rowOf(r, 'C').longWeekends!.gap).toBeCloseTo(1)
+  })
+  it('aucun bloc planifié : pas de ligne', () => {
+    const r = doctorBalances({ assignments: [], doctors: docs, settings: S, year: 2027, month: 3 })
+    expect(rowOf(r, 'A').longWeekends).toBeNull()
+  })
+})
+
 describe('penibiliteCardWord', () => {
   it('dans la moyenne, un peu / plus lourd, un peu / plus léger', async () => {
     const { penibiliteCardWord } = await import('./balance')

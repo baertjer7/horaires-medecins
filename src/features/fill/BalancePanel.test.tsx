@@ -86,7 +86,7 @@ describe('BalancePanel', () => {
   const pen = (over: Partial<IndicatorBalance> = {}): IndicatorBalance =>
     ind({ before: 1.03, after: 1.08, target: 1, gap: 0.08, shiftGap: null, ...over })
   const make = (id: string, nights: IndicatorBalance, weekends: IndicatorBalance, p: IndicatorBalance): DoctorBalance => ({
-    doctorId: id, indicators: { pctNight: nights, pctWeekend: weekends, penibilite: p }, holidays: null, score: 1,
+    doctorId: id, indicators: { pctNight: nights, pctWeekend: weekends, penibilite: p }, holidays: null, longWeekends: null, score: 1,
   })
 
   it('dit les écarts en shifts, la pénibilité en mots et la cible en petit (FR)', () => {
@@ -330,7 +330,7 @@ describe('ligne Fériés', () => {
   const pen = (over: Partial<IndicatorBalance> = {}): IndicatorBalance =>
     ind({ before: 1, after: 1, target: 1, gap: 0, shiftGap: null, ...over })
   const make = (id: string, nights: IndicatorBalance, weekends: IndicatorBalance, p: IndicatorBalance): DoctorBalance => ({
-    doctorId: id, indicators: { pctNight: nights, pctWeekend: weekends, penibilite: p }, holidays: null, score: 1,
+    doctorId: id, indicators: { pctNight: nights, pctWeekend: weekends, penibilite: p }, holidays: null, longWeekends: null, score: 1,
   })
 
   it('dit les points et la part, avec les mêmes mots (FR)', () => {
@@ -349,5 +349,40 @@ describe('ligne Fériés', () => {
     forced.rows = rows()
     renderPanel({}, 'nl')
     expect(line('Martin', 'Feestdagen')).toHaveTextContent('8 punten te veel')
+  })
+})
+
+describe('ligne Longs week-ends', () => {
+  const lwe = (free: number, mean: number): balance.LongWeekendBalance => ({
+    free, mean, gap: free - mean, word: Math.abs(free - mean) < 1 ? 'fair' : free > mean ? 'over' : 'under',
+  })
+  const ind = (): IndicatorBalance => ({ before: 40, after: 40, target: 40, gap: 0, shiftGap: 0, status: 'same', level: 0 })
+  const pen = (): IndicatorBalance => ({ ...ind(), before: 1, after: 1, target: 1, shiftGap: null })
+  const make = (id: string, l: balance.LongWeekendBalance | null): DoctorBalance => ({
+    doctorId: id, indicators: { pctNight: ind(), pctWeekend: ind(), penibilite: pen() }, holidays: null, longWeekends: l, score: 1,
+  })
+  const rows = (): DoctorBalance[] => [make('d0', lwe(4, 2.5)), make('d1', lwe(0, 2.5)), make('d2', lwe(3, 2.5))]
+
+  it('dit le nombre de libres et la moyenne, avec la consigne (FR)', () => {
+    forced.rows = rows()
+    renderPanel()
+    expect(line('Martin', 'Longs week-ends')).toHaveTextContent('2 libres de trop → à faire travailler')
+    expect(line('Martin', 'Longs week-ends')).toHaveTextContent('4 libres · moyenne 2,5')
+    expect(line('Bernard', 'Longs week-ends')).toHaveTextContent('il lui en manque 3 → à laisser libre')
+  })
+  it('un médecin juste (écart < 1) est dans la cible ; un autre l’en sort', () => {
+    forced.rows = rows()
+    renderPanel()
+    expect(screen.getByText('✓ 1 médecin est dans la cible')).toBeInTheDocument()
+  })
+  it('en NL', () => {
+    forced.rows = rows()
+    renderPanel({}, 'nl')
+    expect(line('Martin', 'Lange weekends')).toHaveTextContent('2 vrij te veel → laten werken')
+  })
+  it('pas de ligne sans donnée', () => {
+    forced.rows = [make('d0', null)]
+    renderPanel()
+    expect(screen.queryByText('Longs week-ends')).not.toBeInTheDocument()
   })
 })

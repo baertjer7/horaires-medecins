@@ -1,6 +1,7 @@
 
 import { datesOfMonth, holidaysAround, isWeekendPost, partOf } from './calendar'
 import { countsInStats, isActiveInMonth } from './doctors'
+import { longWeekendGapWord, longWeekendShare, type LongWeekendWord } from './longWeekends'
 import { holidayGapWord, holidayShare, type HolidayWord } from './medals'
 import { coefficientFor } from './penibilite'
 import { clipToStatsStart, computeEquity, type DoctorMetrics, type Period, type Targets } from './stats'
@@ -38,11 +39,21 @@ export interface HolidayBalance {
   gap: number
   word: HolidayWord
 }
+/** Longs week-ends libres (aucun shift dans le bloc) sur 12 mois, comparés à la moyenne de l'équipe. */
+export interface LongWeekendBalance {
+  free: number
+  /** Moyenne des médecins du staff actifs ce mois-ci (pas de prorata). */
+  mean: number
+  gap: number
+  word: LongWeekendWord
+}
 export interface DoctorBalance {
   doctorId: string
   indicators: Record<BalanceIndicator, IndicatorBalance>
   /** `null` : pas de fenêtre (avant statsStart). */
   holidays: HolidayBalance | null
+  /** `null` : pas de fenêtre, ou aucun long week-end entièrement planifié sur la fenêtre. */
+  longWeekends: LongWeekendBalance | null
   score: number
 }
 
@@ -168,6 +179,8 @@ export function doctorBalances(input: {
 
   const { points, share } = holidayShare({ assignments, doctors, settings, period: afterPeriod, month: { year, month } })
 
+  const lwe = longWeekendShare({ assignments, doctors, settings, period: afterPeriod, month: { year, month } })
+
   const rows = eligible.map((d): DoctorBalance => {
     const indicators = {} as Record<BalanceIndicator, IndicatorBalance>
     let score = 0
@@ -188,7 +201,10 @@ export function doctorBalances(input: {
     const pts = points.get(d.id) ?? 0
     const holidays: HolidayBalance | null =
       share === null ? null : { points: pts, share, gap: pts - share, word: holidayGapWord(pts - share) }
-    return { doctorId: d.id, indicators, holidays, score }
+    const free = lwe.free.get(d.id) ?? 0
+    const longWeekends: LongWeekendBalance | null =
+      lwe.mean === null ? null : { free, mean: lwe.mean, gap: free - lwe.mean, word: longWeekendGapWord(free - lwe.mean) }
+    return { doctorId: d.id, indicators, holidays, longWeekends, score }
   })
   const name = new Map(eligible.map((d) => [d.id, d.displayName]))
   rows.sort((a, b) => b.score - a.score || name.get(a.doctorId)!.localeCompare(name.get(b.doctorId)!, 'fr'))

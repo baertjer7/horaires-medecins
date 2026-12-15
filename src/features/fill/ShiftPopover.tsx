@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import LateBadge from '../../components/LateBadge'
+import { isSingular } from '../../domain/format'
 import type { Candidate } from '../../domain/suggest'
 import type { Doctor, IsoDate, PostCode } from '../../domain/types'
 import { LOCALES, postLabel, useLang, useT } from '../../i18n'
@@ -31,6 +32,12 @@ export interface ShiftPopoverProps {
   doctorsById: Map<string, Doctor>
   /** Nuit : titulaire du jour correspondant (J1 → N1, J2 → N2), proposé seul en tête. */
   dayPartnerId?: string | null
+  /**
+   * Case d'un long week-end : le groupe « Hors statistiques » passe avant les médecins du staff (après l'exception
+   * 24 h) et chaque médecin du staff porte l'étiquette « N libres » (longs week-ends libres sur 12 mois).
+   * `null` ou absent : case ordinaire.
+   */
+  longWeekend?: { free: Map<string, number> } | null
   onChoose(doctorId: string | null): void
   onClose(): void
 }
@@ -41,6 +48,8 @@ interface Entry {
   /** Étiquette « desiderata · dernière minute », en ambre. */
   lateTag?: string
   reason?: string
+  /** Longs week-ends libres sur 12 mois (case de long week-end, médecin du staff). */
+  lweFree?: number
 }
 
 const itemClass =
@@ -57,6 +66,7 @@ export default function ShiftPopover({
   outOfPeriod,
   doctorsById,
   dayPartnerId = null,
+  longWeekend = null,
   onChoose,
   onClose,
 }: ShiftPopoverProps) {
@@ -76,13 +86,18 @@ export default function ShiftPopover({
         const d = doctorsById.get(c.doctorId)!
         // Le médecin du jour (24 h) n'a pas besoin de l'étiquette « déjà ce jour » : c'est voulu.
         const tags = d.id === dayPartnerId && DAY_PARTNER[post] ? { ...c, alreadyThatDay: false } : c
-        return { id: d.id, label: optionLabel(d.shortName, tags, lang), lateTag: lastMinuteTag(c, lang) ?? undefined, sortKey: d.shortName }
+        return {
+          id: d.id, label: optionLabel(d.shortName, tags, lang), lateTag: lastMinuteTag(c, lang) ?? undefined,
+          lweFree: longWeekend?.free.get(d.id), sortKey: d.shortName,
+        }
       }),
-      ...outOfPeriod.map((d) => ({ id: d.id, label: `${d.shortName}${periodSuffix(d, date, lang)}`, sortKey: d.shortName })),
+      ...outOfPeriod.map((d) => ({
+        id: d.id, label: `${d.shortName}${periodSuffix(d, date, lang)}`, lweFree: longWeekend?.free.get(d.id), sortKey: d.shortName,
+      })),
     ].sort((a, b) => a.sortKey.localeCompare(b.sortKey, LOCALES[lang]))
     const top = dayPartnerId ? all.find((e) => e.id === dayPartnerId) : undefined
     return { partner: top ? [top] : [], others: top ? all.filter((e) => e !== top) : all }
-  }, [candidates, doctorsById, outOfPeriod, date, lang, dayPartnerId, post])
+  }, [candidates, doctorsById, outOfPeriod, date, lang, dayPartnerId, post, longWeekend])
   const partnerPost = DAY_PARTNER[post]
 
   // Hors statistiques : même exception 24 h, mais seulement une fois la liste chargée (comme les autres).
@@ -203,6 +218,13 @@ export default function ShiftPopover({
             <LateBadge>{e.lateTag}</LateBadge>
           </>
         )}
+        {e.lweFree !== undefined && (
+          <>
+            {' · '}
+            <span aria-hidden="true">🏖</span>{' '}
+            {t(isSingular(e.lweFree, lang) ? 'candidates.tag.lweFree.one' : 'candidates.tag.lweFree.other', { n: e.lweFree })}
+          </>
+        )}
         {e.id === currentDoctorId && <span aria-hidden="true"> ✓</span>}
       </span>
       {e.reason && <span className="text-[12px] font-normal leading-tight text-[var(--color-text-muted)]">{e.reason}</span>}
@@ -259,10 +281,11 @@ export default function ShiftPopover({
         ) : (
           <>
             {partnerPost && group(t('candidates.sameDay', { post: postLabel(partnerPost, lang) }), partnerEntries)}
+            {longWeekend && group(t('candidates.externals'), externalEntries)}
             {group(t(partnerEntries.length > 0 ? 'candidates.others' : 'candidates.doctors'), others)}
           </>
         )}
-        {group(t('candidates.externals'), externalEntries)}
+        {(!longWeekend || candidates === null) && group(t('candidates.externals'), externalEntries)}
       </div>
     </div>,
     document.body,

@@ -28,6 +28,11 @@ Décisions de l'utilisateur :
 | Statut d'un férié sur la carte | ✓ fait · prévu · — | ✓ gedaan · gepland · — |
 | Onglet des statistiques (admins) et section des occasionnels / extérieurs | Médailles · Hors statistiques | Medailles · Buiten de statistieken |
 | Lettres des shifts dans la matrice des médailles | J · N · X | D · N · X |
+| Longs week-ends libres (aucun shift dans le bloc : week-end collé à un férié vendredi ou lundi) : ligne de « Vers où on va », colonne de l'onglet Médailles | Longs week-ends · Longs week-ends libres · à faire travailler · à laisser libre | Lange weekends · Vrije lange weekends · laten werken · vrij laten |
+| Étiquette de la bulle sur une case de long week-end (libres sur 12 mois) | 🏖 {n} libres | 🏖 {n} vrij |
+| Ligne de la carte « Mes fériés » | Longs week-ends libres : {n} · moyenne de l'équipe {mean} | Vrije lange weekends: {n} · gemiddelde van het team {mean} |
+| Repère à la validation d'un congé qui touche un long week-end | Long week-end — {name} en a déjà eu {n} libres sur 12 mois (moyenne {mean}) | Lang weekend — {name} had er al {n} vrij in 12 maanden (gemiddelde {mean}) |
+| Colonne « hors statistiques » de l'onglet Médailles | Shifts de long week-end | Shifts in lange weekends |
 | Congé / desiderata hors campagne (v1.2) | Dernière minute | Last-minute |
 | Tarif par heure d'un médecin (admins) | Tarif horaire | Uurtarief |
 | Page 2 de l'export PDF (admins) | Heures prestées · Montant à verser | Gepresteerde uren · Te betalen bedrag |

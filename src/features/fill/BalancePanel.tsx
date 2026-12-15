@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { balancePeriod, doctorBalances, penibiliteWord, windowStart } from '../../domain/balance'
-import type { BalanceIndicator, BalanceStatus, DoctorBalance, HolidayBalance, IndicatorBalance } from '../../domain/balance'
+import type {
+  BalanceIndicator, BalanceStatus, DoctorBalance, HolidayBalance, IndicatorBalance, LongWeekendBalance,
+} from '../../domain/balance'
 import { fmtPct, fmtScore, fmtShare } from '../../domain/format'
 import type { Assignment, Doctor, IsoDate, Settings } from '../../domain/types'
 import { monthNames, useLang, useT } from '../../i18n'
@@ -42,7 +44,8 @@ const isInTarget = (row: DoctorBalance, thresholds: Settings['thresholds']): boo
   isFair(row.indicators.pctNight.shiftGap) &&
   isFair(row.indicators.pctWeekend.shiftGap) &&
   penibiliteWord(row.indicators.penibilite, thresholds) === 'ok' &&
-  (row.holidays === null || row.holidays.word === 'fair')
+  (row.holidays === null || row.holidays.word === 'fair') &&
+  (row.longWeekends === null || row.longWeekends.word === 'fair')
 
 const PEN_KEY = {
   aLittleTooHeavy: 'balance.pen.aLittleTooHeavy',
@@ -138,6 +141,30 @@ function HolidayLine({ holidays }: { holidays: HolidayBalance }) {
   )
 }
 
+/** « 🏖 Longs week-ends » : longs week-ends sans aucun shift sur 12 mois, comparés à la moyenne de l'équipe. */
+function LongWeekendLine({ lwe }: { lwe: LongWeekendBalance }) {
+  const t = useT()
+  const n = Math.round(Math.abs(lwe.gap))
+  const [phrase, action] =
+    lwe.word === 'fair' ? [t('balance.fair'), null]
+    : lwe.word === 'over' ? [t(n === 1 ? 'balance.lwe.over.one' : 'balance.lwe.over.other', { n }), t('balance.lwe.action.work')]
+    : [t(n === 1 ? 'balance.lwe.under.one' : 'balance.lwe.under.other', { n }), t('balance.lwe.action.free')]
+  return (
+    <li className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5 text-[14px]">
+      <span className="min-w-[7rem] text-[var(--color-text-muted)]">
+        <span aria-hidden="true">🏖</span> {t('stats.col.longWeekends')}
+      </span>
+      <span className="min-w-0 flex-1 basis-[10rem] font-medium">
+        {phrase}
+        {action && <span className="font-normal text-[var(--color-text-muted)]"> → {action}</span>}
+      </span>
+      <span className="w-full text-[12px] tabular-nums text-[var(--color-text-muted)] sm:w-auto">
+        {t('balance.lwe.detail', { free: lwe.free, mean: fmtShare(lwe.mean) })}
+      </span>
+    </li>
+  )
+}
+
 function DoctorCard({
   row, name, thresholds, excessIndicator,
 }: { row: DoctorBalance; name: string; thresholds: Settings['thresholds']; excessIndicator: ExcessChoice }) {
@@ -179,6 +206,7 @@ function DoctorCard({
               )
             })}
             {row.holidays && <HolidayLine holidays={row.holidays} />}
+            {row.longWeekends && <LongWeekendLine lwe={row.longWeekends} />}
           </ul>
           <MonthLine row={row} />
         </>
