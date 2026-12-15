@@ -21,6 +21,13 @@ Décisions de l'utilisateur :
 | Période d'équilibrage (« Vers où on va », Excès, fériés à venir) : 12 mois glissants, mois affiché compris | 12 derniers mois : mai 2026 – avril 2027 · depuis le 01/09/2026 · {n} férié sur 12 mois | Laatste 12 maanden: mei 2026 – april 2027 · sinds 01/09/2026 · {n} feestdag in 12 maanden |
 | Cible (en petit) · Ce mois-ci | cible 42 % · Ce mois-ci : | doel 42 % · Deze maand: |
 | Cible = moyenne réelle des médecins comptés sur la période (occasionnels et extérieurs exclus) | cible | doel |
+| Médailles des fériés (Or 3 points : 24/12, 25/12, 31/12, 01/01 · Argent 2 : Pâques, 1er mai, Ascension, Pentecôte, 21/07, 15/08 · Bronze 1 : 01/11, 11/11, fériés ajoutés) | Or · Argent · Bronze | Goud · Zilver · Brons |
+| Points de fériés, part de l'équipe (moyenne du staff, 12 mois) et écart (≤ 2 points = juste) | {n} points de trop · il en manque {n} points · part | {n} punten te veel · er ontbreken er {n} punten · aandeel |
+| Carte en haut de « Mes congés » (médecins du staff) | Mes fériés | Mijn feestdagen |
+| Ligne de la carte : dernier réveillon / jour de fête travaillé (réveillons inclus) | Dernier Noël travaillé · Dernier Nouvel An travaillé · jamais | Laatste Kerstmis gewerkt · Laatste Nieuwjaar gewerkt · nooit |
+| Statut d'un férié sur la carte | ✓ fait · prévu · — | ✓ gedaan · gepland · — |
+| Onglet des statistiques (admins) et section des occasionnels / extérieurs | Médailles · Hors statistiques | Medailles · Buiten de statistieken |
+| Lettres des shifts dans la matrice des médailles | J · N · X | D · N · X |
 | Congé / desiderata hors campagne (v1.2) | Dernière minute | Last-minute |
 | Tarif par heure d'un médecin (admins) | Tarif horaire | Uurtarief |
 | Page 2 de l'export PDF (admins) | Heures prestées · Montant à verser | Gepresteerde uren · Te betalen bedrag |

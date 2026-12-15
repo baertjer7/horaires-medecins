@@ -96,30 +96,36 @@ Un petit ! rouge dans une case signale une alerte à contrôler : par exemple de
 Le statut du mois s'affiche sous le titre : « En préparation », « Publié », « Clôturé » ou « Corrigé après clôture ». Tant qu'un mois est en préparation, seuls les admins le voient : vous lisez « Ce mois n'est pas encore publié ». Il apparaît dès sa publication. Un mois publié mais pas encore rempli peut aussi paraître vide : ses cases n'ont pas encore de nom.`,
   },
   {
-    id: 'equite-penibilite',
+    id: 'equilibrage-simple',
     audience: 'all',
-    q: 'Comment l’app répartit-elle les shifts équitablement ? Qu’est-ce que la pénibilité ?',
-    a: `L'app ne fabrique pas le planning toute seule : ce sont les admins qui le remplissent. L'app les guide pour que chacun reçoive sa juste part des shifts pénibles, sur les 12 derniers mois glissants.
+    q: 'Comment l’app équilibre-t-elle les shifts entre nous ?',
+    a: `L'app ne fabrique pas le planning : ce sont les admins qui le remplissent. Elle leur montre, pour chaque médecin, s'il a eu plus ou moins que sa part de nuits, de week-ends, de shifts lourds et de fériés.
 
-Chaque heure prestée reçoit un coefficient de pénibilité, selon le moment où elle tombe :
-- jour de semaine : 1,0 le mardi et le jeudi, 1,1 le mercredi, 1,2 le vendredi, 1,3 le lundi ;
-- nuit du lundi au jeudi : 1,2 ;
-- week-end (nuit du vendredi, samedi, dimanche) : 1,5 ;
-- long week-end, c'est-à-dire le week-end collé à un jour férié qui tombe un vendredi ou un lundi : 1,75, car il empêche de partir en famille ;
-- jour férié (jour et nuit) : 2,0.
+Votre part, c'est la moyenne de vos collègues comptés : on se compare entre nous, pas à un chiffre fixe. La période, ce sont les 12 derniers mois glissants, mois après mois : il n'y a pas de remise à zéro en janvier.
+
+Par exemple, si un collègue a en moyenne 10 nuits sur 12 mois, le Dr A qui en a 13 en a 3 de trop, et le Dr B qui en a 7 en a 3 de moins. Les admins en tiennent compte en remplissant les mois suivants : A en reçoit moins, B en reçoit plus. Les médecins occasionnels et extérieurs ne sont pas comptés. Rien n'est bloquant : ce sont des repères pour décider, pas des règles.
+
+Les fériés se comptent en médailles. Chaque shift tenu un férié rapporte des points, de jour, de nuit comme au X :
+- 🥇 Or, 3 points : réveillons du 24 et du 31 décembre, Noël, Nouvel An ;
+- 🥈 Argent, 2 points : lundi de Pâques, 1er mai, Ascension, lundi de Pentecôte, 21 juillet, 15 août ;
+- 🥉 Bronze, 1 point : 1er et 11 novembre.
+Votre part de points est la moyenne de l'équipe : jusqu'à 2 points d'écart (moins d'un Or), c'est « ✓ juste ».
+
+Si vous êtes médecin compté, « Mes congés » commence par la carte « Mes fériés » : vos fériés de l'année (« ✓ fait » ou « prévu », en jour, nuit ou X), vos médailles et vos points, vos points sur 12 mois comparés à l'équipe sur une bande sans aucun nom (seulement des points, la moyenne et vous), votre dernier Noël et votre dernier Nouvel An travaillés, votre prochain férié prévu et votre pénibilité. Elle ne montre que vos propres shifts, et seulement ceux des mois publiés.`,
+  },
+  {
+    id: 'penibilite-courte',
+    audience: 'all',
+    q: 'Qu’est-ce que la pénibilité ?',
+    a: `Chaque heure prestée reçoit un coefficient selon le moment où elle tombe :
+- jour de semaine : de 1,0 (mardi, jeudi) à 1,3 (lundi) ;
+- nuit de semaine : 1,2 ;
+- week-end : 1,5 ;
+- long week-end (le week-end collé à un férié qui tombe un vendredi ou un lundi) : 1,75 ;
+- jour férié, jour et nuit : 2,0.
 Si plusieurs coefficients s'appliquent à un shift, seul le plus élevé compte. Ce sont les valeurs par défaut : les admins peuvent les ajuster.
 
-Votre pénibilité est la moyenne de ces coefficients sur toutes vos heures, présentée sur une échelle où votre part équitable vaut toujours 1,00. Au-dessus de 1, vos heures sont plus lourdes que votre part équitable ; en dessous de 1, elles sont plus légères. Par exemple, 1,08 = 8 % de plus que votre part équitable.
-
-Trois cibles décrivent la part équitable de chacun : la moyenne réelle des médecins comptés, sur les 12 derniers mois glissants, mois affiché compris (au démarrage, depuis le début des statistiques) :
-- la part des heures de nuit (par exemple 42 %) ;
-- la part des heures de week-end (par exemple 35 %) ;
-- une pénibilité de 1,00, par définition (c'est l'échelle elle-même).
-Ces chiffres varient un peu au fil des mois, à mesure que les shifts sont remplis.
-
-L'équilibre se fait sur les 12 derniers mois glissants, mois après mois : Il n'y a pas de remise à zéro en janvier : chaque férié et chaque saison sont comptés une seule fois. Si quelqu'un a eu beaucoup de nuits un mois, il en reçoit moins ensuite. Pour cela, quand ils remplissent un mois, les admins voient pour chaque médecin combien de nuits ou de week-ends il a en trop ou en moins, et des couleurs dans la grille montrent les shifts qu'il serait utile d'échanger.
-
-Les shifts des médecins occasionnels et des médecins extérieurs sont laissés de côté : l'équilibre se fait entre les collègues comptés.`,
+Votre pénibilité est la moyenne de ces coefficients sur vos heures, sur une échelle où la moyenne de vos collègues comptés vaut 1,00. Au-dessus de 1, vos heures sont plus lourdes que la moyenne ; 1,08 = 8 % plus lourd. Elle se calcule sur les 12 derniers mois glissants, sans les shifts des médecins occasionnels et extérieurs.`,
   },
   {
     id: 'echanger-pas-a-pas',
@@ -319,7 +325,19 @@ Quand vous exportez un mois publié, le PDF compte une 2e page réservée aux ad
 4. Continuez case par case. Chaque choix est enregistré tout de suite.
 5. Touchez « Terminé » pour quitter ce mode.
 
-Au-dessus de la grille, la section « Fériés à venir » aide à répartir les fériés des trois prochains mois : elle rappelle qui les a faits l'an dernier et suggère un médecin, d'après le nombre de fériés déjà faits sur les 12 derniers mois glissants, mois affiché compris (au démarrage, depuis le début des statistiques).`,
+Au-dessus de la grille, la section « Fériés à venir » aide à répartir les fériés des trois prochains mois : elle rappelle qui les a faits l'an dernier et suggère un médecin, d'après le nombre de fériés déjà faits sur les 12 derniers mois glissants, mois affiché compris (au démarrage, depuis le début des statistiques). Chaque férié y est précédé de sa médaille (Or, Argent ou Bronze).`,
+  },
+  {
+    id: 'admin-equilibrer',
+    audience: 'admin',
+    q: 'Comment équilibrer un mois, pas à pas ?',
+    a: `1. En mode « Modifier », remplissez le mois : touchez une case, choisissez un médecin dans la bulle.
+2. Sous la grille, lisez « Vers où on va » : les médecins les plus éloignés de leur part sont en haut. Commencez par le haut ; chaque ligne dit quoi faire (« lui en donner moins » ou « lui en donner plus »).
+3. Pour les nuits : quand le mois est complet, choisissez « Nuits » dans l'interrupteur « Excès ». Une case mauve est une nuit d'un médecin qui en a trop ; une case bleue est un shift d'un médecin à qui il en manque. Échangez : donnez la case mauve au médecin bleu, et une case bleue au médecin mauve.
+4. Faites de même avec « Week-ends », puis avec « Pénibilité ».
+5. Vérifiez la ligne « Ce mois-ci : » de chaque médecin : en vert, le mois le rapproche de sa cible ; en rouge, il l'en éloigne.
+
+Inutile de tout corriger en un seul mois : l'équilibre se fait sur 12 mois, un peu chaque mois. Rien n'est bloquant.`,
   },
   {
     id: 'admin-suggestions',
@@ -344,9 +362,28 @@ Les mentions (hors période), pas encore arrivé et parti concernent les dates h
 
 Pour « Pénibilité », seuls des mots : « ✓ juste », « un peu trop de shifts lourds », « beaucoup trop de shifts lourds » (« lui en donner des plus légers »), ou « pas assez de shifts lourds » (« il peut en prendre des plus lourds »). À droite, en petit, le pourcentage du médecin et la cible (par exemple 52 % · cible 42 %) ; pour la pénibilité, sa valeur et la cible 1,00 (par exemple 1,08 · cible 1,00).
 
+Une ligne « Fériés » donne les points du médecin sur 12 mois et la part de l'équipe, avec les mêmes mots (« ✓ juste » jusqu'à 2 points d'écart).
+
 Une ligne « Ce mois-ci : » dit si le mois rapproche le médecin de la cible (en vert) ou l'en éloigne (en rouge). Un médecin sans aucun shift affiche « pas encore d'historique ». Les médecins déjà dans la cible sont regroupés dans une ligne repliée (par exemple : ✓ 3 médecins sont dans la cible).
 
 Pour un mois antérieur à la date de début des statistiques, le tableau affiche « Statistiques à partir du » suivi de la date, au lieu des chiffres.`,
+  },
+  {
+    id: 'admin-feries-medailles',
+    audience: 'admin',
+    q: 'Fériés en médailles et rotation de Noël',
+    a: `Chaque férié a une médaille, qui donne des points par shift tenu (de jour, de nuit ou au X) :
+- 🥇 Or, 3 points : réveillons du 24 et du 31 décembre, Noël, Nouvel An ;
+- 🥈 Argent, 2 points : lundi de Pâques, 1er mai, Ascension, lundi de Pentecôte, 21 juillet, 15 août ;
+- 🥉 Bronze, 1 point : 1er et 11 novembre, et tout férié ajouté à la main dans « Réglages ».
+
+Dans « Vers où on va », la ligne « Fériés » compare les points de chaque médecin, sur les 12 derniers mois glissants, à la part de l'équipe : la moyenne des médecins comptés actifs dans le mois affiché. Il n'y a pas de prorata de la présence : un nouveau arrive à 0 et rattrape, c'est voulu. L'écart est « ✓ juste » jusqu'à 2 points (moins d'un Or) ; au-delà, la ligne dit combien de points en trop ou en moins. Elle compte dans le regroupement des médecins dans la cible.
+
+Dans « Fériés à venir », chaque férié porte sa médaille. Pour un férié Or (24/12, 25/12, 31/12, 01/01), la suggestion suit la rotation : d'abord celui qui ne l'a jamais fait ce jour-là, puis celui dont le dernier shift ce jour-là est le plus ancien, puis, à égalité, celui qui a le moins de points sur 12 mois. L'historique remonte avant le début des statistiques (seules les dates Or sont relues).
+
+Dans « Statistiques », l'onglet « Médailles » montre, pour l'année choisie, chaque médecin et chaque férié (la médaille et J, N ou X dans la case), ses points de l'année et des 12 mois, la part et l'écart, et son dernier Noël et dernier Nouvel An. Les médecins « Hors statistiques » ont leur section à part : jamais classés, leurs points n'entrent pas dans la part. Une ligne en bas dit combien de shifts de férié ils ont pris.
+
+Chaque médecin compté voit pour lui seul la carte « Mes fériés » : voir la question sur l'équilibre entre nous.`,
   },
   {
     id: 'admin-cibles',
@@ -357,7 +394,7 @@ Pour un mois antérieur à la date de début des statistiques, le tableau affich
 Par exemple :
 - « Nuits » : 42 % des heures des médecins comptés sont des heures de nuit ;
 - « Week-ends » : 35 % de leurs heures tombent un week-end ;
-- « Pénibilité » : 1,00, toujours. La pénibilité est le coefficient moyen de vos heures divisé par celui d'une répartition parfaitement égale de la période : au-dessus de 1, vos heures sont plus lourdes que votre part équitable ; 1,08 = 8 % de plus.
+- « Pénibilité » : 1,00, toujours. La pénibilité est le coefficient moyen de vos heures divisé par le coefficient moyen des médecins comptés sur la période : au-dessus de 1, vos heures sont plus lourdes que la moyenne ; 1,08 = 8 % de plus.
 
 Un médecin qui reçoit sa part équitable se retrouve donc près de ces trois chiffres. Ils varient un peu au fil des shifts remplis ; les chiffres du moment sont affichés dans le titre du tableau.
 
@@ -440,9 +477,10 @@ Touchez « Voir dans le planning » pour corriger la case, ou « Retirer » (ave
     id: 'admin-stats',
     audience: 'admin',
     q: 'Que montrent les statistiques ?',
-    a: `« Gestion » › « Statistiques » compte les mois publiés et clôturés, en heures prestées. Trois onglets :
+    a: `« Gestion » › « Statistiques » compte les mois publiés et clôturés, en heures prestées. Quatre onglets :
 - « Équité » : pour chaque médecin, « Nuits », « Week-ends », « Fériés » et « Pénibilité » comparés au « Groupe », avec le choix de l'« Année » et de la « Vue » (« Année en cours », « Moyenne par mois », « Comparaison année précédente ») ; touchez un médecin pour sa fiche ;
 - « Congés » : congés validés, vacances scolaires et demandes refusées ;
+- « Médailles » : les fériés de l'année, médecin par médecin (voir la question sur les médailles) ;
 - « Fériés à venir ».
 
 Les médecins occasionnels et extérieurs (« Hors statistiques ») n'y figurent pas et n'entrent dans aucune moyenne.\n\nLes couleurs sont des indicateurs : elles ne bloquent rien.`,

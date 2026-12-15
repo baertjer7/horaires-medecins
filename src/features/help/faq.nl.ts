@@ -91,30 +91,36 @@ Een klein rood uitroepteken ! in een vakje wijst op een melding om te controlere
 De status van de maand staat onder de titel: "In voorbereiding", "Gepubliceerd", "Afgesloten" of "Gecorrigeerd na afsluiting". Zolang een maand in voorbereiding is, zien alleen admins ze: u leest dan "Deze maand is nog niet gepubliceerd". Ze verschijnt zodra ze gepubliceerd is. Ook een gepubliceerde maand die nog niet ingevuld is, kan leeg lijken: de vakjes hebben dan nog geen naam.`,
   },
   {
-    id: 'equite-penibilite',
+    id: 'equilibrage-simple',
     audience: 'all',
-    q: 'Hoe verdeelt de app de shifts eerlijk? Wat is zwaarte?',
-    a: `De app maakt de planning niet zelf: de admins vullen ze in. De app helpt hen zodat iedereen over de laatste 12 maanden zijn eerlijk deel van de zware shifts krijgt.
+    q: 'Hoe zorgt de app voor evenwicht in de shifts tussen ons?',
+    a: `De app maakt de planning niet zelf: de admins vullen ze in. Ze toont hun, per arts, of hij meer of minder dan zijn deel van nachten, weekends, zware shifts en feestdagen heeft gehad.
 
-Elk gepresteerd uur krijgt een zwaarte-coëfficiënt, volgens het moment waarop het valt:
-- weekdag: 1,0 op dinsdag en donderdag, 1,1 op woensdag, 1,2 op vrijdag, 1,3 op maandag;
-- nacht van maandag tot donderdag: 1,2;
-- weekend (vrijdagnacht, zaterdag, zondag): 1,5;
-- lang weekend, dus het weekend naast een feestdag op vrijdag of maandag: 1,75, omdat je dan niet met het gezin weg kunt;
-- feestdag (dag en nacht): 2,0.
+Uw deel is het gemiddelde van uw getelde collega's: we vergelijken ons onder elkaar, niet met een vast cijfer. De periode zijn de laatste 12 rollende maanden, maand na maand: er is geen herstart in januari.
+
+Bijvoorbeeld: als een collega gemiddeld 10 nachten over 12 maanden heeft, heeft dr. A met 13 nachten er 3 te veel, en dr. B met 7 er 3 te weinig. De admins houden daar rekening mee bij het invullen van de volgende maanden: A krijgt er minder, B meer. Occasionele en externe artsen worden niet geteld. Niets is bindend: het zijn ijkpunten om te beslissen, geen regels.
+
+Feestdagen tellen in medailles. Elke shift op een feestdag levert punten op, overdag, 's nachts en als X:
+- 🥇 Goud, 3 punten: de avonden van 24 en 31 december, Kerstmis, Nieuwjaar;
+- 🥈 Zilver, 2 punten: Paasmaandag, 1 mei, O.L.H.-Hemelvaart, Pinkstermaandag, 21 juli, 15 augustus;
+- 🥉 Brons, 1 punt: 1 en 11 november.
+Uw deel van de punten is het gemiddelde van het team: tot 2 punten verschil (minder dan één Goud) is het "✓ juist".
+
+Als u een getelde arts bent, begint "Mijn verlof" met de kaart "Mijn feestdagen": uw feestdagen van het jaar ("✓ gedaan" of "gepland", dag, nacht of X), uw medailles en punten, uw punten over 12 maanden vergeleken met het team op een strook zonder enige naam (alleen punten, het gemiddelde en uzelf), uw laatste gewerkte Kerstmis en Nieuwjaar, uw volgende geplande feestdag en uw zwaarte. Ze toont alleen uw eigen shifts, en alleen die van gepubliceerde maanden.`,
+  },
+  {
+    id: 'penibilite-courte',
+    audience: 'all',
+    q: 'Wat is zwaarte?',
+    a: `Elk gepresteerd uur krijgt een coëfficiënt volgens het moment waarop het valt:
+- weekdag: van 1,0 (dinsdag, donderdag) tot 1,3 (maandag);
+- nacht in de week: 1,2;
+- weekend: 1,5;
+- lang weekend (het weekend naast een feestdag op vrijdag of maandag): 1,75;
+- feestdag, dag en nacht: 2,0.
 Als meerdere coëfficiënten gelden voor een shift, telt alleen de hoogste. Dit zijn de standaardwaarden: de admins kunnen ze aanpassen.
 
-Uw zwaarte is het gemiddelde van die coëfficiënten over al uw uren, weergegeven op een schaal waar uw eerlijk deel altijd 1,00 is. Boven 1 zijn uw uren zwaarder dan uw eerlijk deel; onder 1 zijn ze lichter. Bijvoorbeeld: 1,08 = 8 % meer dan uw eerlijk deel.
-
-Drie doelen beschrijven ieders eerlijk deel: het werkelijke gemiddelde van de getelde artsen over de laatste 12 rollende maanden, getoonde maand inbegrepen (bij de start: sinds het begin van de statistieken):
-- het aandeel nachturen (bijvoorbeeld 42 %);
-- het aandeel weekenduren (bijvoorbeeld 35 %);
-- een zwaarte van 1,00, per definitie (dat is de schaal zelf).
-Die cijfers veranderen wat in de loop van de maanden, naarmate er shifts worden ingevuld.
-
-Het evenwicht wordt gezocht over de laatste 12 rollende maanden, maand na maand. Er is geen herstart in januari: elke feestdag en elk seizoen telt maar één keer mee. Wie een maand veel nachten had, krijgt er daarna minder. Daarvoor zien de admins bij het invullen van een maand per arts hoeveel nachten of weekends hij te veel of te weinig heeft, en kleuren in het rooster tonen welke shifts nuttig zijn om te ruilen.
-
-De shifts van occasionele en externe artsen worden buiten beschouwing gelaten: het evenwicht wordt gezocht tussen de getelde collega's.`,
+Uw zwaarte is het gemiddelde van die coëfficiënten over uw uren, op een schaal waar het gemiddelde van uw getelde collega's 1,00 is. Boven 1 zijn uw uren zwaarder dan het gemiddelde; 1,08 = 8 % zwaarder. Ze wordt berekend over de laatste 12 rollende maanden, zonder de shifts van occasionele en externe artsen.`,
   },
   {
     id: 'echanger-pas-a-pas',
@@ -314,7 +320,19 @@ Exporteert u een gepubliceerde maand, dan heeft de PDF een 2e pagina die enkel v
 4. Ga zo verder, vakje per vakje. Elke keuze wordt meteen opgeslagen.
 5. Tik op "Klaar" om deze modus te verlaten.
 
-Boven het rooster helpt de sectie "Komende feestdagen" om de feestdagen van de komende drie maanden te verdelen: ze toont wie ze vorig jaar deed en stelt een arts voor, op basis van het aantal feestdagen dat al gedaan is over de laatste 12 rollende maanden, getoonde maand inbegrepen (bij de start: sinds het begin van de statistieken).`,
+Boven het rooster helpt de sectie "Komende feestdagen" om de feestdagen van de komende drie maanden te verdelen: ze toont wie ze vorig jaar deed en stelt een arts voor, op basis van het aantal feestdagen dat al gedaan is over de laatste 12 rollende maanden, getoonde maand inbegrepen (bij de start: sinds het begin van de statistieken). Elke feestdag staat er met zijn medaille (Goud, Zilver of Brons).`,
+  },
+  {
+    id: 'admin-equilibrer',
+    audience: 'admin',
+    q: 'Hoe breng ik een maand stap voor stap in evenwicht?',
+    a: `1. Vul de maand in in de modus "Bewerken": tik op een vakje, kies een arts in het keuzevenster.
+2. Lees onder het rooster "Waar gaan we naartoe": de artsen die het verst van hun deel zitten, staan bovenaan. Begin bovenaan; elke regel zegt wat te doen ("geef hem er minder" of "geef hem er meer").
+3. Voor de nachten: kies, als de maand volledig is, "Nachten" in de schakelaar "Teveel". Een paars vakje is een nacht van een arts die er te veel heeft; een blauw vakje is een shift van een arts die er te weinig heeft. Ruil: geef het paarse vakje aan de blauwe arts, en een blauw vakje aan de paarse arts.
+4. Doe hetzelfde met "Weekends" en daarna met "Zwaarte".
+5. Controleer de regel "Deze maand:" van elke arts: groen brengt de maand hem dichter bij zijn doel; rood brengt hem er verder van.
+
+U hoeft niet alles in één maand recht te zetten: het evenwicht komt over 12 maanden, elke maand een beetje. Niets is bindend.`,
   },
   {
     id: 'admin-suggestions',
@@ -339,9 +357,28 @@ De vermeldingen (buiten periode), nog niet in dienst en vertrokken gaan over dat
 
 Voor "Zwaarte" alleen woorden: "✓ juist", "een beetje te veel zware shifts" of "veel te veel zware shifts" ("geef hem lichtere"), of "te weinig zware shifts" ("hij kan zwaardere nemen"). Rechts, klein, staat het percentage van de arts en het doel (bijvoorbeeld 52 % · doel 42 %); voor de zwaarte zijn dat zijn waarde en het doel 1,00 (bijvoorbeeld 1,08 · doel 1,00).
 
+Een regel "Feestdagen" geeft de punten van de arts over 12 maanden en het deel van het team, met dezelfde woorden ("✓ juist" tot 2 punten verschil).
+
 Een regel "Deze maand:" zegt of de maand de arts dichter bij het doel brengt (groen) of verder weg (rood). Een arts zonder enige shift toont "nog geen historiek". Artsen die al binnen het doel zitten, staan samen in een ingeklapte regel (bijvoorbeeld: ✓ 3 artsen zitten binnen het doel).
 
 Voor een maand vóór de startdatum van de statistieken staat er "Statistieken vanaf" gevolgd door de datum, in plaats van cijfers.`,
+  },
+  {
+    id: 'admin-feries-medailles',
+    audience: 'admin',
+    q: 'Feestdagen in medailles en rotatie van Kerstmis',
+    a: `Elke feestdag heeft een medaille, die punten geeft per gewerkte shift (overdag, 's nachts of als X):
+- 🥇 Goud, 3 punten: de avonden van 24 en 31 december, Kerstmis, Nieuwjaar;
+- 🥈 Zilver, 2 punten: Paasmaandag, 1 mei, O.L.H.-Hemelvaart, Pinkstermaandag, 21 juli, 15 augustus;
+- 🥉 Brons, 1 punt: 1 en 11 november, en elke met de hand toegevoegde feestdag in "Instellingen".
+
+In "Waar gaan we naartoe" vergelijkt de regel "Feestdagen" de punten van elke arts, over de laatste 12 rollende maanden, met het deel van het team: het gemiddelde van de getelde artsen die actief zijn in de getoonde maand. Er is geen proratering van de aanwezigheid: een nieuwe arts begint op 0 en haalt in, dat is bedoeld. Het verschil is "✓ juist" tot 2 punten (minder dan één Goud); daarboven zegt de regel hoeveel punten te veel of te weinig. Ze telt mee in de groepering van de artsen binnen het doel.
+
+In "Komende feestdagen" draagt elke feestdag zijn medaille. Voor een Goud-feestdag (24/12, 25/12, 31/12, 01/01) volgt de suggestie de rotatie: eerst wie die dag nooit heeft gewerkt, dan wie zijn laatste shift die dag het langst geleden heeft, en bij gelijkstand wie de minste punten over 12 maanden heeft. De historiek reikt tot vóór het begin van de statistieken (alleen de Goud-data worden herlezen).
+
+In "Statistieken" toont het tabblad "Medailles", voor het gekozen jaar, elke arts en elke feestdag (de medaille en D, N of X in het vakje), zijn punten van het jaar en van de 12 maanden, het deel en het verschil, en zijn laatste Kerstmis en Nieuwjaar. De artsen "Buiten de statistieken" hebben hun eigen sectie: ze worden nooit gerangschikt en hun punten tellen niet mee in het deel. Een regel onderaan zegt hoeveel feestdagshifts ze hebben gewerkt.
+
+Elke getelde arts ziet voor zichzelf de kaart "Mijn feestdagen": zie de vraag over het evenwicht tussen ons.`,
   },
   {
     id: 'admin-cibles',
@@ -352,7 +389,7 @@ Voor een maand vóór de startdatum van de statistieken staat er "Statistieken v
 Bijvoorbeeld:
 - "Nachten": 42 % van de uren van de getelde artsen zijn nachturen;
 - "Weekends": 35 % van hun uren valt in een weekend;
-- "Zwaarte": altijd 1,00. De zwaarte is de gemiddelde coëfficiënt van uw uren gedeeld door die van een perfect gelijke verdeling van de periode: boven 1 zijn uw uren zwaarder dan uw eerlijk deel; 1,08 = 8 % meer.
+- "Zwaarte": altijd 1,00. De zwaarte is de gemiddelde coëfficiënt van uw uren gedeeld door de gemiddelde coëfficiënt van de getelde artsen over de periode: boven 1 zijn uw uren zwaarder dan het gemiddelde; 1,08 = 8 % meer.
 
 Een arts die zijn billijk deel krijgt, zit dus dicht bij die drie cijfers. Ze veranderen wat naarmate er shifts worden ingevuld; de cijfers van het moment staan in de titel van de tabel.
 
@@ -435,9 +472,10 @@ Tik op "Bekijken in de planning" om het vakje te corrigeren, of op "Melding wegn
     id: 'admin-stats',
     audience: 'admin',
     q: 'Wat tonen de statistieken?',
-    a: `"Beheer" › "Statistieken" telt de gepubliceerde en afgesloten maanden, in gepresteerde uren. Drie tabbladen:
+    a: `"Beheer" › "Statistieken" telt de gepubliceerde en afgesloten maanden, in gepresteerde uren. Vier tabbladen:
 - "Verdeling": per arts "Nachten", "Weekends", "Feestdagen" en "Zwaarte" vergeleken met de "Groep", met de keuze van het "Jaar" en de "Weergave" ("Lopend jaar", "Gemiddelde per maand", "Vergelijking vorig jaar"); tik op een arts voor zijn overzicht;
 - "Verlof": goedgekeurd verlof, schoolvakanties en geweigerde aanvragen;
+- "Medailles": de feestdagen van het jaar, arts per arts (zie de vraag over de medailles);
 - "Komende feestdagen".
 
 Occasionele en toegelaten artsen ("Buiten de statistieken") komen er niet in voor en tellen in geen enkel gemiddelde mee.\n\nDe kleuren zijn indicatoren: ze blokkeren niets.`,
