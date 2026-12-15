@@ -11,6 +11,8 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Morceaux optionnels de jsPDF jamais chargés par l'export : inutile de les mettre en cache.
+      workbox: { globIgnores: ['**/html2canvas*.js', '**/purify.es*.js', '**/index.es*.js'] },
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Wacht',
