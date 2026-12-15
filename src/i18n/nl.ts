@@ -610,6 +610,7 @@ export const nl: Dictionary = {
   'settings.coef.hint': 'De hoogste toepasselijke coëfficiënt voor een shift wordt gebruikt.',
   'settings.coef.ferie': 'Feestdag',
   'settings.coef.weekend': 'Weekend',
+  'settings.coef.long_weekend': 'Lang weekend',
   'settings.coef.day': '{day} (dag)',
   'settings.coef.nuit_semaine': 'Nacht van maandag tot donderdag',
   'settings.holidays.title': 'Feestdagen',

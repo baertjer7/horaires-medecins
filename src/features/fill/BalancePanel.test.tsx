@@ -69,14 +69,14 @@ describe('BalancePanel', () => {
   it('affiche l’en-tête avec les cibles (FR)', () => {
     renderPanel()
     expect(
-      screen.getByRole('heading', { name: nbsp('Vers où on va · cible : nuits 42 % · week-ends 37 % · pénibilité 1,29') }),
+      screen.getByRole('heading', { name: nbsp('Vers où on va · cible : nuits 42 % · week-ends 37 % · pénibilité 1,30') }),
     ).toBeInTheDocument()
   })
 
   it('affiche l’en-tête avec les cibles (NL)', () => {
     renderPanel({}, 'nl')
     expect(
-      screen.getByRole('heading', { name: nbsp('Waar gaan we naartoe · doel: nachten 42 % · weekends 37 % · zwaarte 1,29') }),
+      screen.getByRole('heading', { name: nbsp('Waar gaan we naartoe · doel: nachten 42 % · weekends 37 % · zwaarte 1,30') }),
     ).toBeInTheDocument()
   })
 

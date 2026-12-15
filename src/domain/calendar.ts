@@ -71,6 +71,19 @@ export function belgianHolidays(
   return map
 }
 
+/** Fériés des années `from`…`to` plus les deux années voisines (un long week-end peut chevaucher le 1er janvier). */
+export function holidaysAround(
+  from: number,
+  to: number,
+  overrides: Settings['holidayOverrides'],
+): Map<IsoDate, string> {
+  const map = new Map<IsoDate, string>()
+  for (let y = from - 1; y <= to + 1; y++) {
+    for (const [d, label] of belgianHolidays(y, overrides)) map.set(d, label)
+  }
+  return map
+}
+
 export function partOf(post: PostCode): Part {
   return post.startsWith('N') ? 'nuit' : 'jour'
 }
@@ -85,6 +98,19 @@ export function weekday(date: IsoDate): 1 | 2 | 3 | 4 | 5 | 6 | 7 {
 export function isWeekendPost(date: IsoDate, post: PostCode): boolean {
   const wd = weekday(date)
   return wd >= 6 || (wd === 5 && partOf(post) === 'nuit')
+}
+
+/**
+ * Long week-end : week-end adjacent à un férié tombant un vendredi (→ samedi et dimanche suivants)
+ * ou un lundi (→ vendredi nuit, samedi et dimanche précédents). `holidays` doit couvrir l'année voisine.
+ */
+export function isLongWeekendPost(date: IsoDate, post: PostCode, holidays: Map<IsoDate, string>): boolean {
+  if (!isWeekendPost(date, post)) return false
+  const wd = weekday(date)
+  // Le vendredi (nuit) est déjà férié lui-même ; seul un lundi férié le concerne.
+  if (wd === 5) return holidays.has(addDays(date, 3))
+  if (wd === 6) return holidays.has(addDays(date, -1)) || holidays.has(addDays(date, 2))
+  return holidays.has(addDays(date, -2)) || holidays.has(addDays(date, 1))
 }
 
 /** Férié : jour et nuit de la date (la nuit d'une date D commence le soir de D). */

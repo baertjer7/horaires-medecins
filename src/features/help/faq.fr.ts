@@ -96,6 +96,32 @@ Un petit ! rouge dans une case signale une alerte à contrôler : par exemple de
 Le statut du mois s'affiche sous le titre : « En préparation », « Publié », « Clôturé » ou « Corrigé après clôture ». Tant qu'un mois est en préparation, seuls les admins le voient : vous lisez « Ce mois n'est pas encore publié ». Il apparaît dès sa publication. Un mois publié mais pas encore rempli peut aussi paraître vide : ses cases n'ont pas encore de nom.`,
   },
   {
+    id: 'equite-penibilite',
+    audience: 'all',
+    q: 'Comment l’app répartit-elle les shifts équitablement ? Qu’est-ce que la pénibilité ?',
+    a: `L'app ne fabrique pas le planning toute seule : ce sont les admins qui le remplissent. L'app les guide pour que chacun reçoive sa juste part des shifts pénibles, sur l'année.
+
+Chaque heure prestée reçoit un coefficient de pénibilité, selon le moment où elle tombe :
+- jour de semaine : 1,0 le mardi et le jeudi, 1,1 le mercredi, 1,2 le vendredi, 1,3 le lundi ;
+- nuit du lundi au jeudi : 1,2 ;
+- week-end (nuit du vendredi, samedi, dimanche) : 1,5 ;
+- long week-end, c'est-à-dire le week-end collé à un jour férié qui tombe un vendredi ou un lundi : 1,75, car il empêche de partir en famille ;
+- jour férié (jour et nuit) : 2,0.
+Si plusieurs coefficients s'appliquent à un shift, seul le plus élevé compte. Ce sont les valeurs par défaut : les admins peuvent les ajuster.
+
+Votre pénibilité est la moyenne de ces coefficients sur toutes vos heures. Une pénibilité de 1,40 veut dire que vos heures sont en moyenne plus lourdes que celles du groupe.
+
+Trois cibles décrivent la part équitable de chacun, calculées sur tous les shifts de la période (cinq shifts par jour, week-ends et fériés compris) :
+- environ 42 % de vos heures la nuit ;
+- environ 35 % de vos heures le week-end ;
+- une pénibilité moyenne d'environ 1,30.
+Les chiffres exacts varient un peu selon le calendrier de l'année.
+
+L'équilibre se fait depuis le 1er janvier, mois après mois : si quelqu'un a eu beaucoup de nuits un mois, il en reçoit moins ensuite. Pour cela, quand ils remplissent un mois, les admins voient pour chaque médecin combien de nuits ou de week-ends il a en trop ou en moins, et des couleurs dans la grille montrent les shifts qu'il serait utile d'échanger.
+
+Les médecins occasionnels et les médecins extérieurs ne sont pas comptés dans ces calculs.`,
+  },
+  {
     id: 'echanger-pas-a-pas',
     audience: 'all',
     q: 'Comment échanger ou céder un de mes shifts ?',
@@ -325,13 +351,13 @@ Pour un mois antérieur à la date de début des statistiques, le tableau affich
   {
     id: 'admin-cibles',
     audience: 'admin',
-    q: 'D’où viennent les cibles (42 %, 35 %, 1,29) ?',
+    q: 'D’où viennent les cibles (42 %, 35 %, 1,30) ?',
     a: `Une cible est la valeur qu'aurait chaque médecin si tous les shifts de la période étaient répartis à parts égales. Elle se calcule sur toutes les heures théoriques (cinq shifts chaque jour, week-ends et fériés compris), avec les durées et les coefficients de « Réglages ».
 
 Avec les réglages actuels, sur une année :
 - « Nuits » : environ 42 % des heures sont des heures de nuit ;
 - « Week-ends » : environ 35 % des heures tombent un week-end ;
-- « Pénibilité » : environ 1,29 en moyenne (coefficient moyen d'une heure prestée).
+- « Pénibilité » : environ 1,30 en moyenne (coefficient moyen d'une heure prestée).
 
 Un médecin à temps plein qui reçoit sa part équitable se retrouve donc près de ces trois chiffres. Les chiffres exacts changent avec les durées des shifts, les coefficients et le calendrier de l'année ; ils sont affichés dans le titre du tableau.
 
@@ -435,7 +461,7 @@ Pour un mois antérieur à cette date, le tableau « Vers où on va » n'a pas d
     q: 'Que contiennent les réglages ?',
     a: `« Gestion » › « Réglages » :
 - « Durées des shifts » : les heures de chaque shift, utilisées par toutes les statistiques ;
-- « Coefficients de pénibilité » : le plus élevé des coefficients applicables à un shift est retenu ;
+- « Coefficients de pénibilité » : le plus élevé des coefficients applicables à un shift est retenu. « Long week-end » (1,75 par défaut) s'applique au week-end collé à un jour férié tombant un vendredi ou un lundi : le vendredi soir, le samedi et le dimanche pour un lundi férié ; le samedi et le dimanche pour un vendredi férié. Le jour férié lui-même garde son coefficient « Jour férié » ;
 - « Jours fériés » : retirer ou ajouter une date ;
 - « Vacances scolaires » : pour les statistiques de congés ;
 - « Seuils de couleur » : à partir de quel écart une valeur est colorée en orange ou en rouge ;

@@ -221,6 +221,7 @@ function coefficientFields(t: TFunction, lang: Lang): FieldSpec[] {
   const labels: [keyof Settings['coefficients'], string][] = [
     ['ferie', t('settings.coef.ferie')],
     ['weekend', t('settings.coef.weekend')],
+    ['long_weekend', t('settings.coef.long_weekend')],
     ['lundi', day(0)],
     ['vendredi', day(4)],
     ['nuit_semaine', t('settings.coef.nuit_semaine')],
