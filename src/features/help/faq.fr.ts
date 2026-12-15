@@ -107,13 +107,13 @@ Par exemple, si un collègue a en moyenne 10 nuits sur 12 mois, le Dr A qui en a
 
 Les week-ends se comptent en heures réelles, pas en nombre de shifts : un X (9 h) pèse 9 h, une nuit du dimanche 11 h, une nuit du vendredi 13 h. Votre part de week-ends est proportionnelle à votre temps de travail, jusqu'à un temps plein (14 shifts de 12 h, soit 168 h par mois) : travailler au-delà d'un temps plein ne donne pas de week-ends en plus, et un mi-temps a la moitié de la part d'un temps plein. Jusqu'à 12 h d'écart (un shift), c'est « ✓ juste ».
 
-Les fériés se comptent en médailles. Chaque shift tenu un férié rapporte des points, de jour, de nuit comme au X :
-- 🥇 Or, 3 points : réveillons du 24 et du 31 décembre, Noël, Nouvel An ;
-- 🥈 Argent, 2 points : lundi de Pâques, 1er mai, Ascension, lundi de Pentecôte, 21 juillet, 15 août ;
+Les fériés se comptent en médailles. Chaque shift tenu un férié rapporte des points, de jour, de nuit comme au X (le X est un shift de jour). La valeur de la médaille correspond à 24 h de présence ; un shift rapporte cette valeur au prorata de ses heures réelles : 24 h = tous les points, 12 h = la moitié (un shift de jour de 12 h le 25 décembre vaut 1,5 point, le jour et la nuit ensemble 3 points) :
+- 🥇 Or, 3 points : Noël et Nouvel An, de jour comme de nuit, et la nuit des réveillons du 24 et du 31 décembre ;
+- 🥈 Argent, 2 points : le jour des réveillons du 24 et du 31 décembre, lundi de Pâques, 1er mai, Ascension, lundi de Pentecôte, 21 juillet, 15 août ;
 - 🥉 Bronze, 1 point : 1er et 11 novembre.
-Votre part de points est la moyenne de l'équipe : jusqu'à 2 points d'écart (moins d'un Or), c'est « ✓ juste ».
+Conséquence : celles et ceux qui ne font que des shifts de 12 h doivent faire des fériés plus souvent que ceux qui prennent le jour et la nuit d'affilée (24 h), pour arriver au même total. Votre part de points est la moyenne de l'équipe : jusqu'à 2 points d'écart (moins d'un Or), c'est « ✓ juste ».
 
-Si vous êtes médecin compté, « Mes congés » commence par la carte « Mes fériés » : vos fériés de l'année (« ✓ fait » ou « prévu », en jour, nuit ou X), vos médailles et vos points, vos points sur 12 mois comparés à l'équipe sur une bande sans aucun nom (seulement des points, la moyenne et vous), votre dernier Noël et votre dernier Nouvel An travaillés, votre prochain férié prévu et votre pénibilité. Elle ne montre que vos propres shifts, et seulement ceux des mois publiés.
+Si vous êtes médecin compté, « Mes congés » commence par la carte « Mes fériés » : vos fériés de l'année (« ✓ fait » ou « prévu », en jour, nuit ou X), vos médailles (une par shift de férié tenu : le 24/12 de jour compte Argent, sa nuit Or) et vos points, vos points sur 12 mois comparés à l'équipe sur une bande sans aucun nom (seulement des points, la moyenne et vous), votre dernier Noël et votre dernier Nouvel An travaillés, votre prochain férié prévu et votre pénibilité. Elle ne montre que vos propres shifts, et seulement ceux des mois publiés.
 
 Les longs week-ends ont aussi leur repère. Un long week-end est un week-end collé à un férié qui tombe un vendredi ou un lundi. Vous êtes libre d'un long week-end si vous n'avez aucun shift dans tout le bloc, quelle qu'en soit la raison : congé, échange ou simple hasard du planning. Sur la carte « Mes fériés », la ligne « Longs week-ends libres » donne votre nombre sur 12 mois et la moyenne de l'équipe. Seuls comptent les longs week-ends dont tous les shifts sont déjà planifiés, dans les mois publiés. Un écart de moins de 1 reste « ✓ juste » : ce sont des repères, jamais des règles.`,
   },
@@ -420,14 +420,16 @@ Pour un mois antérieur à la date de début des statistiques, le tableau affich
     id: 'admin-feries-medailles',
     audience: 'admin',
     q: 'Fériés en médailles et rotation de Noël',
-    a: `Chaque férié a une médaille, qui donne des points par shift tenu (de jour, de nuit ou au X) :
-- 🥇 Or, 3 points : réveillons du 24 et du 31 décembre, Noël, Nouvel An ;
-- 🥈 Argent, 2 points : lundi de Pâques, 1er mai, Ascension, lundi de Pentecôte, 21 juillet, 15 août ;
+    a: `Chaque férié a une médaille, qui dépend de la date et de la partie (jour ou nuit). Elle donne des points par shift tenu (de jour, de nuit ou au X, qui est un shift de jour) :
+- 🥇 Or, 3 points : Noël (25/12) et Nouvel An (01/01), de jour comme de nuit, et la nuit des réveillons du 24 et du 31 décembre ;
+- 🥈 Argent, 2 points : le jour des réveillons du 24 et du 31 décembre, lundi de Pâques, 1er mai, Ascension, lundi de Pentecôte, 21 juillet, 15 août ;
 - 🥉 Bronze, 1 point : 1er et 11 novembre, et tout férié ajouté à la main dans « Réglages ».
+
+Les points se calculent au prorata des heures réelles du shift : la valeur de la médaille correspond à 24 h, donc un shift rapporte valeur × heures ÷ 24. Un shift de jour de 12 h le 25 décembre vaut 1,5 point, le jour et la nuit ensemble environ 3 points ; un X de 9 h le 1er mai vaut 0,75 point ; le 24 décembre, un jour (Argent, 12 h) et une nuit (Or, 13 h) font 2,6 points. Les durées sont les vraies (les nuits font 11 ou 13 h selon le jour), d'où des totaux avec décimales. Un médecin qui ne fait que des shifts de 12 h doit donc faire des fériés plus souvent que celui qui prend le jour et la nuit : c'est voulu. L'écart « ✓ juste » reste de 2 points.
 
 Dans « Vers où on va », la ligne « Fériés » compare les points de chaque médecin, sur les 12 derniers mois glissants, à la part de l'équipe : la moyenne des médecins comptés actifs dans le mois affiché. Il n'y a pas de prorata de la présence : un nouveau arrive à 0 et rattrape, c'est voulu. L'écart est « ✓ juste » jusqu'à 2 points (moins d'un Or) ; au-delà, la ligne dit combien de points en trop ou en moins. Elle compte dans le regroupement des médecins dans la cible.
 
-Dans « Fériés à venir », chaque férié porte sa médaille. Pour un férié Or (24/12, 25/12, 31/12, 01/01), la suggestion suit la rotation : d'abord celui qui ne l'a jamais fait ce jour-là, puis celui dont le dernier shift ce jour-là est le plus ancien, puis, à égalité, celui qui a le moins de points sur 12 mois. L'historique remonte avant le début des statistiques (seules les dates Or sont relues).
+Dans « Fériés à venir », chaque férié porte sa médaille. Pour les 24/12, 25/12, 31/12 et 01/01, la suggestion est la même pour le jour et la nuit, avec la mention « idéalement en 24 h » : mieux vaut un seul médecin pour les deux. Cette suggestion suit la rotation : d'abord celui qui ne l'a jamais fait ce jour-là, puis celui dont le dernier shift ce jour-là est le plus ancien, puis, à égalité, celui qui a le moins de points sur 12 mois. L'historique remonte avant le début des statistiques (seules les dates Or sont relues).
 
 Dans « Statistiques », l'onglet « Médailles » montre, pour l'année choisie, chaque médecin et chaque férié (la médaille et J, N ou X dans la case), ses points de l'année et des 12 mois, la part et l'écart, et son dernier Noël et dernier Nouvel An. Les médecins « Hors statistiques » ont leur section à part : jamais classés, leurs points n'entrent pas dans la part. Une ligne en bas dit combien de shifts de férié ils ont pris. La colonne « Longs week-ends libres » donne, pour chaque médecin compté, ses longs week-ends libres sur 12 mois (la moyenne est en tête de colonne) ; pour les « Hors statistiques », la colonne « Shifts de long week-end » dit combien de shifts de long week-end ils ont pris.
 

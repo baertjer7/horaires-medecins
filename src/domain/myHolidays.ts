@@ -51,7 +51,7 @@ export function myHolidaysCard(input: {
   const month = Number(today.slice(5, 7))
   const overrides = settings.holidayOverrides
 
-  const y = myHolidaysYear({ assignments, doctorId, year, today, overrides })
+  const y = myHolidaysYear({ assignments, doctorId, year, today, settings })
   const period = balancePeriod(year, month, settings.statsStart)
   const { points, staffIds, share } = holidayShare({ assignments, doctors, settings, period, month: { year, month } })
   const points12 = points.get(doctorId) ?? 0

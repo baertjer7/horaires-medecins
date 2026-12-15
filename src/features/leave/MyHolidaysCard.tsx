@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import Medal from '../../components/Medal'
+import Medal, { HolidayMedal } from '../../components/Medal'
 import { useAuth } from '../../auth/AuthProvider'
 import { countsInStats, todayIso } from '../../domain/doctors'
 import { fmtScore, fmtShare } from '../../domain/format'
@@ -59,10 +59,10 @@ function Strip({ card }: { card: MyHolidaysCard }) {
   const min = Math.min(...all, 0)
   const at = (v: number) => `${((v - min) / (max - min)) * 100}%`
   const label = t('myHolidays.strip.label', {
-    min: Math.min(...card.strip.points, card.strip.me),
-    max: Math.max(...card.strip.points, card.strip.me),
+    min: fmtShare(Math.min(...card.strip.points, card.strip.me)),
+    max: fmtShare(Math.max(...card.strip.points, card.strip.me)),
     share: fmtShare(card.share),
-    me: card.strip.me,
+    me: fmtShare(card.strip.me),
   })
   return (
     <div className="mt-2">
@@ -127,13 +127,13 @@ function Body({ card, lang }: { card: MyHolidaysCard; lang: Lang }) {
           </span>
         ))}
       </p>
-      <p className="text-[13px] text-[var(--color-text-muted)]">{t('myHolidays.summary', { points: card.yearPoints })}</p>
+      <p className="text-[13px] text-[var(--color-text-muted)]">{t('myHolidays.summary', { points: fmtShare(card.yearPoints) })}</p>
 
       <ul className="mt-3 divide-y divide-[var(--color-separator)]">
         {card.rows.map((r) => (
           <li key={r.date} className="flex items-baseline justify-between gap-3 py-1.5 text-[14px]">
             <span className="min-w-0">
-              <Medal medal={r.medal} /> {holidayName(r.label, lang)}{' '}
+              <HolidayMedal medal={r.medal} dayMedal={r.dayMedal} nightMedal={r.nightMedal} /> {holidayName(r.label, lang)}{' '}
               <span className="whitespace-nowrap text-[13px] text-[var(--color-text-muted)]">· {shortDate(r.date, lang)}</span>
             </span>
             <span className={`shrink-0 text-right text-[13px] ${r.status === 'none' ? 'text-[var(--color-text-muted)]' : 'font-medium'}`}>
@@ -149,7 +149,7 @@ function Body({ card, lang }: { card: MyHolidaysCard; lang: Lang }) {
       ) : (
         <>
           <p className="text-[14px]">
-            {t('myHolidays.share.mine', { points: card.points12, share: fmtShare(card.share) })}
+            {t('myHolidays.share.mine', { points: fmtShare(card.points12), share: fmtShare(card.share) })}
             {word && <span className="font-medium"> · {word}</span>}
           </p>
           <Strip card={card} />

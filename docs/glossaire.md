@@ -48,6 +48,8 @@ Décisions de l'utilisateur :
 | Synthèse d'une campagne de desiderata (Gestion › Congés et campagnes) | {n} médecins sur {m} ont répondu · pas encore : … · Desiderata respectés dans le planning : {a} sur {b} | {n} van de {m} artsen hebben geantwoord · nog niet: … · Gerespecteerde desiderata in de planning: {a} op {b} |
 | Résultat d'un desiderata dans « Mes congés » (mois publié ou clôturé) | ✓ respecté · non respecté | ✓ gerespecteerd · niet gerespecteerd |
 | Titre de la bulle du planning pour un shift déjà passé (seul le don est possible) | Donner des heures | Uren schenken |
+| Médailles des fériés selon la partie : 25/12 et 01/01 Or jour et nuit ; 24/12 et 31/12 Argent le jour, Or la nuit (X = jour) ; points = valeur × heures réelles / 24 (24 h = points entiers), affichés avec une décimale | Argent le jour, Or la nuit · 1,5 point (12 h) | Zilver overdag, Goud 's nachts · 1,5 punt (12 u) |
+| Mention de « Fériés à venir » pour 24/12, 25/12, 31/12, 01/01 (même médecin jour et nuit) | idéalement en 24 h | bij voorkeur in 24 u |
 
 Les autres termes reprennent la proposition initiale (Ruil, Overdracht, Open aanvraag, Aanbod, Verlof,
 Aanvraagronde, Logboek, Beheer…) sauf correction ultérieure.

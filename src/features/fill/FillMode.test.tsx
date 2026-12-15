@@ -156,6 +156,14 @@ describe('mode « Modifier » du Planning', () => {
     expect(easter).not.toHaveTextContent('jamais ce férié')
   })
 
+  it('« Fériés à venir » : « idéalement en 24 h » pour le Nouvel An, pas pour Pâques', async () => {
+    renderPage()
+    await enterEditMode()
+    const upcoming = (await screen.findByText('Fériés à venir')).closest('details')!
+    expect(within(upcoming).getByText(/Jour de l.An/).closest('li')).toHaveTextContent('idéalement en 24 h')
+    expect(within(upcoming).getByText('Lundi de Pâques').closest('li')).not.toHaveTextContent('idéalement en 24 h')
+  })
+
   it('toucher un samedi vide → bulle : médecins par ordre alphabétique, extérieurs à part', async () => {
     renderPage()
     await enterEditMode()

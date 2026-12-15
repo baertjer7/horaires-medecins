@@ -1,6 +1,6 @@
 import { addDays, belgianHolidays, isHolidayPost, isWeekendPost, partOf } from './calendar'
 import { countsInStats } from './doctors'
-import { compareRotation, holidayPointsByDoctor, holidaysOfPeriod, medalOf, orLastYearsOnDay, type Medal } from './medals'
+import { compareRotation, holidayPointsByDoctor, holidaysOfPeriod, isOrDate, medalOf, orLastYearsOnDay, type Medal } from './medals'
 import { computeEquity, type DoctorMetrics, type Period } from './stats'
 import type {
   Assignment, Desideratum, Doctor, IsoDate, LeaveRequest, PostCode, Settings,
@@ -98,7 +98,7 @@ export function rankCandidates(input: {
     ? orLastYearsOnDay(input.orHistory, date)
     : null
   const points = holidayPointsByDoctor({
-    assignments, holidays: holidaysOfPeriod(yearPeriod ?? { from: date, to: date }, settings.holidayOverrides), period: yearPeriod,
+    assignments, holidays: holidaysOfPeriod(yearPeriod ?? { from: date, to: date }, settings.holidayOverrides), period: yearPeriod, settings,
   })
 
   const current = computeEquity({ assignments, doctors, settings, period: yearPeriod })
@@ -182,7 +182,13 @@ export function upcomingHolidays(input: {
 }): Array<{
   date: IsoDate
   label: string
+  /** Meilleure médaille de la journée (Or aux réveillons). */
   medal: Medal | null
+  /** Médailles du shift de jour et de nuit (différentes aux réveillons du 24 et du 31 décembre). */
+  dayMedal: Medal | null
+  nightMedal: Medal | null
+  /** 24/12, 25/12, 31/12, 01/01 : un seul médecin suggéré pour le jour et la nuit, idéalement en 24 h. */
+  ideal24h: boolean
   /** Férié Or avec rotation : année du dernier shift du médecin suggéré (`null` : jamais) ; sinon `undefined`. */
   suggestedLastYear?: number | null
   lastYearDoctorIds: string[]
@@ -194,12 +200,14 @@ export function upcomingHolidays(input: {
 
   const list: Array<[IsoDate, string]> = []
   const medals = new Map<IsoDate, Medal | null>()
+  const parts = new Map<IsoDate, [Medal | null, Medal | null]>()
   for (let y = Number(from.slice(0, 4)); y <= Number(addDays(end, -1).slice(0, 4)); y++) {
     const yearHolidays = holidaysOfYear(y, settings)
     for (const [d, label] of yearHolidays) {
       if (d >= from && d < end) {
         list.push([d, label])
         medals.set(d, medalOf(d, yearHolidays))
+        parts.set(d, [medalOf(d, yearHolidays, 'jour'), medalOf(d, yearHolidays, 'nuit')])
       }
     }
   }
@@ -213,6 +221,7 @@ export function upcomingHolidays(input: {
     assignments: input.assignments,
     holidays: holidaysOfPeriod(yearPeriod ?? { from, to: from }, settings.holidayOverrides),
     period: yearPeriod,
+    settings,
   })
 
   return list.map(([date, label]) => {
@@ -246,6 +255,9 @@ export function upcomingHolidays(input: {
       date,
       label,
       medal,
+      dayMedal: parts.get(date)?.[0] ?? null,
+      nightMedal: parts.get(date)?.[1] ?? null,
+      ideal24h: isOrDate(date),
       ...(rotation ? { suggestedLastYear: best ? (rotation.get(best.id) ?? null) : null } : {}),
       lastYearDoctorIds: [...holders].sort(),
       holidaysThisYear: counts,

@@ -412,8 +412,16 @@ describe('ligne Fériés (points)', () => {
       ...forDates(['2026-12-25'], ['J1', 'N1', 'J3'], 'B'), // Noël dans la fenêtre : 9
     ]
     const r = doctorBalances({ assignments: a, doctors: docs, settings: S, year: 2027, month: 3 })
-    expect(rowOf(r, 'A').holidays).toEqual({ points: 4, share: 13 / 3, gap: 4 - 13 / 3, word: 'fair' })
-    expect(rowOf(r, 'B').holidays).toMatchObject({ points: 9, word: 'over' })
+    // Pâques (lundi, Argent) : jour 12 h = 1, nuit 11 h = 11/12 ; Noël 2026 (Or) : 1,5 + 1,5 + X 9 h = 1,125.
+    const pa = 1 + 11 / 12
+    const share = (pa + 4.125) / 3
+    const ha = rowOf(r, 'A').holidays!
+    expect(ha.points).toBeCloseTo(pa)
+    expect(ha.share).toBeCloseTo(share)
+    expect(ha.gap).toBeCloseTo(pa - share)
+    expect(ha.word).toBe('fair')
+    expect(rowOf(r, 'B').holidays!.points).toBeCloseTo(4.125)
+    expect(rowOf(r, 'B').holidays!.word).toBe('over')
     expect(rowOf(r, 'C').holidays).toMatchObject({ points: 0, word: 'under' })
   })
   it('un médecin hors statistiques n’entre pas dans la part', () => {
@@ -422,7 +430,7 @@ describe('ligne Fériés (points)', () => {
       assignments: a, doctors: [doc('A'), doc('Ext', { isExternal: true })], settings: S, year: 2027, month: 3,
     })
     expect(r.rows.map((x) => x.doctorId)).toEqual(['A'])
-    expect(rowOf(r, 'A').holidays!.share).toBe(4)
+    expect(rowOf(r, 'A').holidays!.share).toBeCloseTo(1 + 11 / 12)
   })
   it('pas de fenêtre (avant statsStart) : pas de ligne', () => {
     const r = doctorBalances({ assignments: [], doctors: [doc('A')], settings: S, year: 2026, month: 11 })

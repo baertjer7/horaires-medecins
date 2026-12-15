@@ -102,13 +102,13 @@ Bijvoorbeeld: als een collega gemiddeld 10 nachten over 12 maanden heeft, heeft 
 
 Weekends worden in werkelijke uren geteld, niet in aantal shifts: een X (9 u) weegt 9 u, een zondagnacht 11 u, een vrijdagnacht 13 u. Uw deel van de weekends is evenredig met uw werktijd, tot een voltijds (14 shifts van 12 u, dus 168 u per maand): wie meer dan voltijds werkt, krijgt er geen weekends bij, en een halftijdse heeft de helft van het deel van een voltijdse. Tot 12 u verschil (één shift) is het "✓ juist".
 
-Feestdagen tellen in medailles. Elke shift op een feestdag levert punten op, overdag, 's nachts en als X:
-- 🥇 Goud, 3 punten: de avonden van 24 en 31 december, Kerstmis, Nieuwjaar;
-- 🥈 Zilver, 2 punten: Paasmaandag, 1 mei, O.L.H.-Hemelvaart, Pinkstermaandag, 21 juli, 15 augustus;
+Feestdagen tellen in medailles. Elke shift op een feestdag levert punten op, overdag, 's nachts en als X (de X is een dagshift). De waarde van de medaille komt overeen met 24 u aanwezigheid; een shift levert die waarde naar verhouding van zijn werkelijke uren: 24 u = alle punten, 12 u = de helft (een dagshift van 12 u op 25 december is 1,5 punt waard, dag en nacht samen 3 punten):
+- 🥇 Goud, 3 punten: Kerstmis en Nieuwjaar, overdag en 's nachts, en de nacht van de avonden van 24 en 31 december;
+- 🥈 Zilver, 2 punten: de dag van de avonden van 24 en 31 december, Paasmaandag, 1 mei, O.L.H.-Hemelvaart, Pinkstermaandag, 21 juli, 15 augustus;
 - 🥉 Brons, 1 punt: 1 en 11 november.
-Uw deel van de punten is het gemiddelde van het team: tot 2 punten verschil (minder dan één Goud) is het "✓ juist".
+Gevolg: wie enkel shifts van 12 u doet, moet vaker feestdagen doen dan wie dag en nacht na elkaar neemt (24 u), om aan hetzelfde totaal te komen. Uw deel van de punten is het gemiddelde van het team: tot 2 punten verschil (minder dan één Goud) is het "✓ juist".
 
-Als u een getelde arts bent, begint "Mijn verlof" met de kaart "Mijn feestdagen": uw feestdagen van het jaar ("✓ gedaan" of "gepland", dag, nacht of X), uw medailles en punten, uw punten over 12 maanden vergeleken met het team op een strook zonder enige naam (alleen punten, het gemiddelde en uzelf), uw laatste gewerkte Kerstmis en Nieuwjaar, uw volgende geplande feestdag en uw zwaarte. Ze toont alleen uw eigen shifts, en alleen die van gepubliceerde maanden.
+Als u een getelde arts bent, begint "Mijn verlof" met de kaart "Mijn feestdagen": uw feestdagen van het jaar ("✓ gedaan" of "gepland", dag, nacht of X), uw medailles (een per gewerkte feestdagshift: 24/12 overdag telt Zilver, de nacht Goud) en punten, uw punten over 12 maanden vergeleken met het team op een strook zonder enige naam (alleen punten, het gemiddelde en uzelf), uw laatste gewerkte Kerstmis en Nieuwjaar, uw volgende geplande feestdag en uw zwaarte. Ze toont alleen uw eigen shifts, en alleen die van gepubliceerde maanden.
 
 Ook de lange weekends hebben hun ijkpunt. Een lang weekend is een weekend dat aan een feestdag vastzit die op een vrijdag of een maandag valt. U bent vrij van een lang weekend als u geen enkele shift hebt in het hele blok, om welke reden ook: verlof, ruil of gewoon het toeval van de planning. Op de kaart "Mijn feestdagen" geeft de regel "Vrije lange weekends" uw aantal over 12 maanden en het gemiddelde van het team. Alleen lange weekends waarvan alle shifts al gepland zijn, in gepubliceerde maanden, tellen mee. Een verschil van minder dan 1 blijft "✓ juist": het zijn ijkpunten, nooit regels.`,
   },
@@ -415,14 +415,16 @@ Voor een maand vóór de startdatum van de statistieken staat er "Statistieken v
     id: 'admin-feries-medailles',
     audience: 'admin',
     q: 'Feestdagen in medailles en rotatie van Kerstmis',
-    a: `Elke feestdag heeft een medaille, die punten geeft per gewerkte shift (overdag, 's nachts of als X):
-- 🥇 Goud, 3 punten: de avonden van 24 en 31 december, Kerstmis, Nieuwjaar;
-- 🥈 Zilver, 2 punten: Paasmaandag, 1 mei, O.L.H.-Hemelvaart, Pinkstermaandag, 21 juli, 15 augustus;
+    a: `Elke feestdag heeft een medaille, die afhangt van de datum en het deel van de dag (dag of nacht). Ze geeft punten per gewerkte shift (overdag, 's nachts of als X, een dagshift):
+- 🥇 Goud, 3 punten: Kerstmis (25/12) en Nieuwjaar (01/01), overdag en 's nachts, en de nacht van de avonden van 24 en 31 december;
+- 🥈 Zilver, 2 punten: de dag van de avonden van 24 en 31 december, Paasmaandag, 1 mei, O.L.H.-Hemelvaart, Pinkstermaandag, 21 juli, 15 augustus;
 - 🥉 Brons, 1 punt: 1 en 11 november, en elke met de hand toegevoegde feestdag in "Instellingen".
+
+De punten worden berekend naar verhouding van de werkelijke uren van de shift: de waarde van de medaille komt overeen met 24 u, dus een shift levert waarde × uren ÷ 24. Een dagshift van 12 u op 25 december is 1,5 punt waard, dag en nacht samen ongeveer 3 punten; een X van 9 u op 1 mei is 0,75 punt waard; op 24 december geven een dag (Zilver, 12 u) en een nacht (Goud, 13 u) samen 2,6 punten. De duur is de echte (nachten duren 11 of 13 u naargelang de dag), vandaar totalen met decimalen. Een arts die enkel shifts van 12 u doet, moet dus vaker feestdagen doen dan wie dag en nacht neemt: dat is de bedoeling. Het verschil blijft "✓ juist" tot 2 punten.
 
 In "Waar gaan we naartoe" vergelijkt de regel "Feestdagen" de punten van elke arts, over de laatste 12 rollende maanden, met het deel van het team: het gemiddelde van de getelde artsen die actief zijn in de getoonde maand. Er is geen proratering van de aanwezigheid: een nieuwe arts begint op 0 en haalt in, dat is bedoeld. Het verschil is "✓ juist" tot 2 punten (minder dan één Goud); daarboven zegt de regel hoeveel punten te veel of te weinig. Ze telt mee in de groepering van de artsen binnen het doel.
 
-In "Komende feestdagen" draagt elke feestdag zijn medaille. Voor een Goud-feestdag (24/12, 25/12, 31/12, 01/01) volgt de suggestie de rotatie: eerst wie die dag nooit heeft gewerkt, dan wie zijn laatste shift die dag het langst geleden heeft, en bij gelijkstand wie de minste punten over 12 maanden heeft. De historiek reikt tot vóór het begin van de statistieken (alleen de Goud-data worden herlezen).
+In "Komende feestdagen" draagt elke feestdag zijn medaille. Voor 24/12, 25/12, 31/12 en 01/01 is de suggestie dezelfde voor dag en nacht, met de vermelding "bij voorkeur in 24 u": liever één arts voor beide. Die suggestie volgt de rotatie: eerst wie die dag nooit heeft gewerkt, dan wie zijn laatste shift die dag het langst geleden heeft, en bij gelijkstand wie de minste punten over 12 maanden heeft. De historiek reikt tot vóór het begin van de statistieken (alleen de Goud-data worden herlezen).
 
 In "Statistieken" toont het tabblad "Medailles", voor het gekozen jaar, elke arts en elke feestdag (de medaille en D, N of X in het vakje), zijn punten van het jaar en van de 12 maanden, het deel en het verschil, en zijn laatste Kerstmis en Nieuwjaar. De artsen "Buiten de statistieken" hebben hun eigen sectie: ze worden nooit gerangschikt en hun punten tellen niet mee in het deel. Een regel onderaan zegt hoeveel feestdagshifts ze hebben gewerkt. De kolom "Vrije lange weekends" geeft, voor elke getelde arts, zijn vrije lange weekends over 12 maanden (het gemiddelde staat bovenaan de kolom); voor de artsen "Buiten de statistieken" zegt de kolom "Shifts in lange weekends" hoeveel shifts in lange weekends ze hebben gewerkt.
 

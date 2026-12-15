@@ -1,6 +1,6 @@
 import { balancePeriod } from './balance'
 import { countsInStats } from './doctors'
-import { holidayGapWord, holidayShare, lastWorkedYear, MEDAL_POINTS, medalOf, shiftLetters, yearHolidays } from './medals'
+import { holidayGapWord, holidayShare, lastWorkedYear, shiftLetters, shiftPoints, yearHolidays } from './medals'
 import type { HolidayWord, ShiftLetter, YearHoliday } from './medals'
 import { holidaysAround } from './calendar'
 import { longWeekends, longWeekendShare, longWeekendShiftCount } from './longWeekends'
@@ -69,7 +69,7 @@ export function medalsReport(input: {
       const posts = inYear.filter((a) => a.doctorId === d.id && a.date === h.date).map((a) => a.post)
       if (posts.length === 0) continue
       cells.set(h.date, shiftLetters(posts))
-      yearPoints += MEDAL_POINTS[medalOf(h.date, yearMap)!] * posts.length
+      for (const post of posts) yearPoints += shiftPoints(h.date, post, yearMap, settings)
     }
     const staff = countsInStats(d)
     const p12 = points.get(d.id) ?? 0

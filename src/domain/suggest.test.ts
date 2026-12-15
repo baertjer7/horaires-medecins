@@ -209,6 +209,29 @@ describe('upcomingHolidays', () => {
     r.forEach((h) => expect(h.suggestedDoctorId).not.toBeNull())
   })
 
+  it('réveillons, Noël et Nouvel An : un seul médecin suggéré pour le jour et la nuit, « idéalement en 24 h »', () => {
+    const r = upcomingHolidays({
+      from: '2027-12-01', months: 2, assignments: [], lastYearAssignments: [], orHistory: [],
+      doctors: [doc('A'), doc('B')], settings: S, yearPeriod: year,
+    })
+    const by = (d: string) => r.find((h) => h.date === d)!
+    for (const d of ['2027-12-24', '2027-12-25', '2027-12-31', '2028-01-01']) {
+      expect(by(d).ideal24h, d).toBe(true)
+      expect(by(d).suggestedDoctorId, d).not.toBeNull() // une seule suggestion par date : même médecin de jour et de nuit
+    }
+    expect(r.filter((h) => !h.ideal24h)).toEqual([]) // décembre-janvier : pas d'autre férié
+    expect(by('2027-12-24')).toMatchObject({ medal: 'or', dayMedal: 'argent', nightMedal: 'or' })
+    expect(by('2027-12-25')).toMatchObject({ dayMedal: 'or', nightMedal: 'or' })
+  })
+
+  it('un autre férié n’est pas « idéalement en 24 h »', () => {
+    const r = upcomingHolidays({
+      from: '2027-11-01', months: 1, assignments: [], lastYearAssignments: [],
+      doctors: [doc('A')], settings: S, yearPeriod: year,
+    })
+    expect(r.map((h) => [h.date, h.ideal24h])).toEqual([['2027-11-01', false], ['2027-11-11', false]])
+  })
+
   it('null sans candidat', () => {
     const r = upcomingHolidays({
       from: '2027-12-01', months: 1, assignments: [], lastYearAssignments: [],

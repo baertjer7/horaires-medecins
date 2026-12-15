@@ -13,9 +13,9 @@ const asg = (date: string, post: PostCode, doctorId: string | null): Assignment 
 describe('myHolidaysCard', () => {
   const doctors = [doc('A'), doc('B'), doc('C'), doc('Z', { isOccasional: true })]
   const list = [
-    asg('2027-01-01', 'J1', 'A'), asg('2027-01-01', 'N1', 'A'), // 6
-    asg('2026-12-25', 'J1', 'A'), // 3 : dans la fenêtre de 12 mois (mars 2027), pas dans l'année 2027
-    asg('2026-07-21', 'J1', 'B'), // 2
+    asg('2027-01-01', 'J1', 'A'), asg('2027-01-01', 'N1', 'A'), // 1,5 + 1,5
+    asg('2026-12-25', 'J1', 'A'), // 1,5 : dans la fenêtre de 12 mois (mars 2027), pas dans l'année 2027
+    asg('2026-07-21', 'J1', 'B'), // 1 (Argent, 12 h)
     asg('2026-07-21', 'J2', 'Z'), // hors stats : ni part ni point
     asg('2027-02-02', 'J1', 'A'), // pas férié
   ]
@@ -24,16 +24,18 @@ describe('myHolidaysCard', () => {
   })!
   it('année civile, points de l’année', () => {
     expect(card.year).toBe(2027)
-    expect(card.yearPoints).toBe(6)
-    expect(card.counts).toEqual({ or: 1, argent: 0, bronze: 0 })
+    expect(card.yearPoints).toBeCloseTo(3)
+    expect(card.counts).toEqual({ or: 2, argent: 0, bronze: 0 }) // par shift : jour + nuit du 1er janvier
   })
   it('part sur 12 mois : mes points, moyenne du staff, écart, mot, bande anonyme', () => {
-    expect(card.points12).toBe(9)
-    expect(card.share).toBe(11 / 3)
+    expect(card.points12).toBeCloseTo(4.5)
+    expect(card.share).toBeCloseTo(5.5 / 3)
     expect(card.word).toBe('over')
-    expect(card.gap).toBeCloseTo(9 - 11 / 3)
-    expect(card.strip.points.sort((a, b) => a - b)).toEqual([0, 2, 9]) // pas de nom, pas de hors-stat
-    expect(card.strip.me).toBe(9)
+    expect(card.gap).toBeCloseTo(4.5 - 5.5 / 3)
+    const points = card.strip.points.sort((a, b) => a - b) // pas de nom, pas de hors-stat
+    expect(points).toHaveLength(3)
+    ;[0, 1, 4.5].forEach((v, i) => expect(points[i]).toBeCloseTo(v))
+    expect(card.strip.me).toBeCloseTo(4.5)
   })
   it('dernier Noël / Nouvel An, prochain férié prévu', () => {
     expect(card.lastNoel).toBe(2026)

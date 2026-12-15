@@ -14,7 +14,7 @@ import type { MonthInfo, MonthStatus } from '../../lib/api/months'
 import { getAssignments, getAssignmentsOnDates, setAssignment } from '../../lib/api/planning'
 import { holidayName, monthNames, useLang, useT, weekdayNames } from '../../i18n'
 import type { Lang, MessageKey } from '../../i18n'
-import Medal from '../../components/Medal'
+import { HolidayMedal } from '../../components/Medal'
 import MonthGrid from '../planning/MonthGrid'
 import type { EmptyPost } from '../planning/MonthGrid'
 import BalancePanel from './BalancePanel'
@@ -371,9 +371,14 @@ export default function FillMode({
                   return (
                     <li key={h.date} className="py-2 text-[13px]">
                       <p className="font-medium">
-                        {h.medal && <><Medal medal={h.medal} />{' '}</>}
+                        {h.medal && h.dayMedal && h.nightMedal && (
+                          <><HolidayMedal medal={h.medal} dayMedal={h.dayMedal} nightMedal={h.nightMedal} />{' '}</>
+                        )}
                         {holidayName(h.label, lang)}{' '}
                         <span className="font-normal text-[var(--color-text-muted)]">· {shortDate(h.date, lang)}</span>
+                        {h.ideal24h && (
+                          <span className="font-normal text-[var(--color-text-muted)]"> · {t('fill.ideal24h')}</span>
+                        )}
                       </p>
                       <p className="text-[var(--color-text-muted)]">
                         {t('fill.lastYear', {

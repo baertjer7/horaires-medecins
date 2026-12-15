@@ -1,16 +1,24 @@
-import { addDays, easterSunday, holidaysAround } from './calendar'
+import { addDays, easterSunday, holidaysAround, partOf, shiftHours } from './calendar'
 import { countsInStats, isActiveInMonth } from './doctors'
 import type { Period } from './stats'
-import type { Assignment, Doctor, IsoDate, PostCode, Settings } from './types'
+import type { Assignment, Doctor, IsoDate, Part, PostCode, Settings } from './types'
 
-/** Médaille d'un férié : Or (3 points par shift), Argent (2), Bronze (1). */
+/**
+ * Médaille d'un férié : Or (3 points), Argent (2), Bronze (1). La valeur correspond à 24 h de présence : un shift
+ * rapporte `valeur × heures réelles / 24` (voir `shiftPoints`). La médaille dépend de la date et de la partie
+ * (jour / nuit) : aux réveillons, le jour est Argent et la nuit Or.
+ */
 export type Medal = 'or' | 'argent' | 'bronze'
 
 export const MEDAL_POINTS: Record<Medal, number> = { or: 3, argent: 2, bronze: 1 }
 export const MEDAL_EMOJI: Record<Medal, string> = { or: '🥇', argent: '🥈', bronze: '🥉' }
 
-/** Jours-mois des fériés Or : réveillons du 24 et du 31 décembre, Noël, Nouvel An. */
+/** Jours-mois des dates Or : réveillons du 24 et du 31 décembre, Noël, Nouvel An (rotation, « dernier Noël »…). */
 const OR_DAYS = ['12-24', '12-25', '12-31', '01-01']
+/** Noël et Nouvel An : Or de jour comme de nuit. */
+const OR_ALL_DAY = ['12-25', '01-01']
+/** Réveillons : Argent de jour, Or de nuit. */
+const EVE_DAYS = ['12-24', '12-31']
 const ARGENT_FIXED = ['05-01', '07-21', '08-15']
 
 /** Un « Noël » comprend le réveillon, un « Nouvel An » aussi (affichage « dernier … travaillé »). */
@@ -20,18 +28,36 @@ export const OR_KEYS: Record<OrKey, string[]> = { noel: ['12-24', '12-25'], 'nou
 /** Écart (en points) en deçà duquel on est « juste » : moins d'un Or. */
 export const FAIR_POINTS_GAP = 2
 
-/** Médaille d'une date (par jour-mois ; lundis de Pâques, Ascension, Pentecôte via le dimanche de Pâques) ; `null` si pas férié. */
-export function medalOf(date: IsoDate, holidays: Map<IsoDate, string>): Medal | null {
+/**
+ * Médaille d'une date et d'une partie (par jour-mois ; lundis de Pâques, Ascension, Pentecôte via le dimanche de Pâques) ;
+ * `null` si pas férié. Sans `part` : la meilleure médaille de la journée (Or aux réveillons).
+ * 25/12 et 01/01 : Or jour et nuit ; 24/12 et 31/12 : Argent le jour, Or la nuit ; le X (J3) est un shift de jour.
+ */
+export function medalOf(date: IsoDate, holidays: Map<IsoDate, string>, part?: Part): Medal | null {
   if (!holidays.has(date)) return null
   const md = date.slice(5)
-  if (OR_DAYS.includes(md)) return 'or'
+  if (OR_ALL_DAY.includes(md)) return 'or'
+  if (EVE_DAYS.includes(md)) return part === 'jour' ? 'argent' : 'or'
   if (ARGENT_FIXED.includes(md)) return 'argent'
   const easter = easterSunday(Number(date.slice(0, 4)))
   if ([1, 39, 50].some((n) => addDays(easter, n) === date)) return 'argent'
   return 'bronze'
 }
 
-export interface YearHoliday { date: IsoDate; label: string; medal: Medal }
+/** Points d'un shift tenu un férié : médaille du shift × heures réelles / 24 ; 0 hors férié. */
+export function shiftPoints(date: IsoDate, post: PostCode, holidays: Map<IsoDate, string>, settings: Settings): number {
+  const medal = medalOf(date, holidays, partOf(post))
+  return medal ? (MEDAL_POINTS[medal] * shiftHours(date, post, settings)) / 24 : 0
+}
+
+export interface YearHoliday {
+  date: IsoDate
+  label: string
+  /** La meilleure médaille de la journée. */
+  medal: Medal
+  dayMedal: Medal
+  nightMedal: Medal
+}
 
 /** Fériés d'une année civile, dans l'ordre, chacun avec sa médaille. */
 export function yearHolidays(year: number, overrides: Settings['holidayOverrides']): YearHoliday[] {
@@ -39,7 +65,9 @@ export function yearHolidays(year: number, overrides: Settings['holidayOverrides
   return [...map]
     .filter(([d]) => d.startsWith(`${year}-`))
     .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([date, label]) => ({ date, label, medal: medalOf(date, map)! }))
+    .map(([date, label]) => ({
+      date, label, medal: medalOf(date, map)!, dayMedal: medalOf(date, map, 'jour')!, nightMedal: medalOf(date, map, 'nuit')!,
+    }))
 }
 
 /** Fériés couvrant une période (et l'année voisine). */
@@ -47,19 +75,23 @@ export function holidaysOfPeriod(period: Period, overrides: Settings['holidayOve
   return holidaysAround(Number(period.from.slice(0, 4)), Number(period.to.slice(0, 4)), overrides)
 }
 
-/** Points par médecin : chaque shift tenu un férié (tous les postes, nuit et X compris) vaut les points de la médaille. */
+/**
+ * Points par médecin : chaque shift tenu un férié (tous les postes, nuit et X compris) vaut les points de sa médaille
+ * au prorata de sa durée réelle (24 h = points entiers, 12 h = la moitié).
+ */
 export function holidayPointsByDoctor(input: {
   assignments: Assignment[]
   holidays: Map<IsoDate, string>
   period: Period | null
+  settings: Settings
 }): Map<string, number> {
-  const { assignments, holidays, period } = input
+  const { assignments, holidays, period, settings } = input
   const points = new Map<string, number>()
   if (!period) return points
   for (const a of assignments) {
     if (a.doctorId === null || a.date < period.from || a.date > period.to) continue
-    const medal = medalOf(a.date, holidays)
-    if (medal) points.set(a.doctorId, (points.get(a.doctorId) ?? 0) + MEDAL_POINTS[medal])
+    const p = shiftPoints(a.date, a.post, holidays, settings)
+    if (p > 0) points.set(a.doctorId, (points.get(a.doctorId) ?? 0) + p)
   }
   return points
 }
@@ -92,7 +124,7 @@ export function holidayShare(input: {
 }): HolidayShare {
   const { assignments, doctors, settings, period, month } = input
   const points = period
-    ? holidayPointsByDoctor({ assignments, holidays: holidaysOfPeriod(period, settings.holidayOverrides), period })
+    ? holidayPointsByDoctor({ assignments, holidays: holidaysOfPeriod(period, settings.holidayOverrides), period, settings })
     : new Map<string, number>()
   const staff = doctors.filter((d) => countsInStats(d) && isActiveInMonth(d, month.year, month.month))
   const staffIds = staff.map((d) => d.id)
@@ -173,9 +205,9 @@ export interface MyHolidayRow extends YearHoliday { status: HolidayStatus; lette
 
 export interface MyHolidaysYear {
   rows: MyHolidayRow[]
-  /** Nombre de fériés tenus (faits ou prévus), par médaille. */
+  /** Nombre de shifts de férié tenus (faits ou prévus), par médaille du shift : un 24/12 de jour est Argent, sa nuit Or. */
   counts: Record<Medal, number>
-  /** Points de l'année civile, shifts prévus compris. */
+  /** Points de l'année civile (au prorata des heures), shifts prévus compris. */
   yearPoints: number
 }
 
@@ -188,17 +220,21 @@ export function myHolidaysYear(input: {
   doctorId: string
   year: number
   today: IsoDate
-  overrides: Settings['holidayOverrides']
+  settings: Settings
 }): MyHolidaysYear {
-  const { assignments, doctorId, year, today, overrides } = input
+  const { assignments, doctorId, year, today, settings } = input
+  const overrides = settings.holidayOverrides
+  const map = holidaysAround(year, year, overrides)
   const mine = assignments.filter((a) => a.doctorId === doctorId)
   const counts: Record<Medal, number> = { or: 0, argent: 0, bronze: 0 }
   let yearPoints = 0
   const rows = yearHolidays(year, overrides).map((h): MyHolidayRow => {
     const posts = mine.filter((a) => a.date === h.date).map((a) => a.post)
     if (posts.length === 0) return { ...h, status: 'none', letters: [] }
-    counts[h.medal] += 1
-    yearPoints += MEDAL_POINTS[h.medal] * posts.length
+    for (const post of posts) {
+      counts[medalOf(h.date, map, partOf(post))!] += 1
+      yearPoints += shiftPoints(h.date, post, map, settings)
+    }
     return { ...h, status: h.date < today ? 'fait' : 'prevu', letters: shiftLetters(posts) }
   })
   return { rows, counts, yearPoints }

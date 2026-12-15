@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import Medal from '../../components/Medal'
+import { HolidayMedal } from '../../components/Medal'
 import { fmtShare } from '../../domain/format'
 import { MEDAL_EMOJI } from '../../domain/medals'
 import type { Medal as MedalKind, ShiftLetter } from '../../domain/medals'
@@ -36,8 +36,16 @@ function Row({
         return (
           <td key={h.date} className={`${td} text-center`}>
             {letters ? (
-              <span aria-label={`${t(`medal.${h.medal}`)}, ${letters.map((l) => t(SHIFT_KEY[l])).join(', ')}`}>
-                <span aria-hidden="true">{MEDAL_EMOJI[h.medal as MedalKind]}</span>
+              <span
+                aria-label={`${
+                  h.dayMedal === h.nightMedal
+                    ? t(`medal.${h.medal}`)
+                    : t('medal.split', { day: t(`medal.${h.dayMedal}`), night: t(`medal.${h.nightMedal}`) })
+                }, ${letters.map((l) => t(SHIFT_KEY[l])).join(', ')}`}
+              >
+                <span aria-hidden="true">
+                  {h.dayMedal === h.nightMedal ? MEDAL_EMOJI[h.medal as MedalKind] : `${MEDAL_EMOJI[h.dayMedal]}${MEDAL_EMOJI[h.nightMedal]}`}
+                </span>
                 <span aria-hidden="true" className="ml-0.5 font-semibold">{letters.map((l) => t(LETTER_KEY[l])).join('')}</span>
               </span>
             ) : (
@@ -46,10 +54,10 @@ function Row({
           </td>
         )
       })}
-      <td className={`${td} text-right font-semibold`} data-year={year}>{row.yearPoints}</td>
+      <td className={`${td} text-right font-semibold`} data-year={year}>{fmtShare(row.yearPoints)}</td>
       {staff && (
         <>
-          <td className={`${td} text-right`}>{row.points12}</td>
+          <td className={`${td} text-right`}>{fmtShare(row.points12)}</td>
           <td className={`${td} text-right`}>{fmtShare(report.share)}</td>
           <td className={`${td} whitespace-nowrap`}>{gapText(row, t)}</td>
         </>
@@ -76,11 +84,11 @@ function Cards({
             <h3 className="text-[15px] font-semibold">{doctors.get(row.doctorId)?.shortName ?? t('common.unknownDoctor')}</h3>
             <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[14px]">
               <dt className="text-[var(--color-text-muted)]">{t('medals.col.year', { year })}</dt>
-              <dd className="text-right font-semibold tabular-nums">{row.yearPoints}</dd>
+              <dd className="text-right font-semibold tabular-nums">{fmtShare(row.yearPoints)}</dd>
               {staff && (
                 <>
                   <dt className="text-[var(--color-text-muted)]">{t('medals.col.months12')}</dt>
-                  <dd className="text-right tabular-nums">{row.points12}</dd>
+                  <dd className="text-right tabular-nums">{fmtShare(row.points12)}</dd>
                   <dt className="text-[var(--color-text-muted)]">{t('medals.col.share')}</dt>
                   <dd className="text-right tabular-nums">{fmtShare(report.share)}</dd>
                   <dt className="text-[var(--color-text-muted)]">{t('medals.col.gap')}</dt>
@@ -106,7 +114,7 @@ function Cards({
                       <Fragment key={h.date}>
                         {i > 0 && ' · '}
                         <span className="whitespace-nowrap">
-                          <Medal medal={h.medal} /> {h.date.slice(8)}/{h.date.slice(5, 7)}{' '}
+                          <HolidayMedal medal={h.medal} dayMedal={h.dayMedal} nightMedal={h.nightMedal} /> {h.date.slice(8)}/{h.date.slice(5, 7)}{' '}
                           <span className="font-semibold">{letters.map((l) => t(LETTER_KEY[l])).join('')}</span>
                         </span>
                       </Fragment>
@@ -134,7 +142,7 @@ function Matrix({
             <th scope="col" className={`${th} sticky left-0 z-[1] bg-[var(--color-surface)]`}>{t('stats.doctor')}</th>
             {report.holidays.map((h) => (
               <th key={h.date} scope="col" className={`${th} min-w-[3.5rem] text-center`}>
-                <span className="block"><Medal medal={h.medal} /></span>
+                <span className="block"><HolidayMedal medal={h.medal} dayMedal={h.dayMedal} nightMedal={h.nightMedal} /></span>
                 <span className="block tabular-nums">{h.date.slice(8)}/{h.date.slice(5, 7)}</span>
                 <span className="block max-w-[4.5rem] break-words font-normal">{holidayName(h.label, lang)}</span>
               </th>

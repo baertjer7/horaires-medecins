@@ -150,7 +150,7 @@ function HolidayLine({ holidays }: { holidays: HolidayBalance }) {
         {action && <span className="font-normal text-[var(--color-text-muted)]"> → {action}</span>}
       </span>
       <span className="w-full text-[12px] tabular-nums text-[var(--color-text-muted)] sm:w-auto">
-        {t('balance.holidays.detail', { points: holidays.points, share: fmtShare(holidays.share) })}
+        {t('balance.holidays.detail', { points: fmtShare(holidays.points), share: fmtShare(holidays.share) })}
       </span>
     </li>
   )

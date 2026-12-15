@@ -1,5 +1,5 @@
 import { weekday } from '../../domain/calendar'
-import { fmtScore } from '../../domain/format'
+import { fmtScore, fmtShare } from '../../domain/format'
 import { candidateGap, type Candidate } from '../../domain/suggest'
 import type { Doctor, IsoDate, PostCode } from '../../domain/types'
 import { monthNames, postName, translate, weekdayNames } from '../../i18n'
@@ -35,7 +35,7 @@ function orReason(c: Candidate, lang: Lang): string {
   const rotation = c.orLastYear === null || c.orLastYear === undefined
     ? translate(lang, 'reason.orNever')
     : translate(lang, 'reason.orLast', { year: c.orLastYear })
-  return `${rotation} · ${translate(lang, 'reason.holidayPoints', { n: c.holidayPoints ?? 0 })}`
+  return `${rotation} · ${translate(lang, 'reason.holidayPoints', { n: fmtShare(c.holidayPoints ?? 0) })}`
 }
 
 function holidayReason(c: Candidate, lang: Lang): string {
