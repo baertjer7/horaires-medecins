@@ -125,10 +125,10 @@ describe('BalancePanel', () => {
       make('d2', ind(), ind(), pen()),
     ] satisfies DoctorBalance[]
     renderPanel()
-    const red = within(card('Martin')).getByText('nuits s’éloigne de la cible')
+    const red = within(card('Martin')).getByText('ça s’éloigne de la cible (nuits)')
     expect(red).toHaveClass('text-[var(--color-danger)]')
     expect(within(card('Martin')).getByText(/Ce mois-ci/)).toBeInTheDocument()
-    const green = within(card('Bernard')).getByText('nuits, week-ends se rapprochent de la cible')
+    const green = within(card('Bernard')).getByText('ça se rapproche de la cible (nuits, week-ends)')
     expect(green).toHaveClass('text-[var(--color-success)]')
     expect(within(card('Leroy')).queryByText(/Ce mois-ci/)).not.toBeInTheDocument()
   })
@@ -142,7 +142,7 @@ describe('BalancePanel', () => {
     expect(line('Martin', 'Nachten')).toHaveTextContent('2 te veel → geef hem er minder')
     expect(line('Martin', 'Weekends')).toHaveTextContent('er ontbreken er 4 → geef hem er meer')
     expect(line('Martin', 'Zwaarte')).toHaveTextContent('veel te veel zware shifts → geef hem lichtere')
-    expect(within(card('Martin')).getByText('nachten gaat verder van het doel')).toBeInTheDocument()
+    expect(within(card('Martin')).getByText('verder van het doel (nachten)')).toBeInTheDocument()
     expect(screen.getByText('✓ 1 arts zit binnen het doel')).toBeInTheDocument()
   })
 
