@@ -100,6 +100,8 @@ Uw deel is het gemiddelde van uw getelde collega's: we vergelijken ons onder elk
 
 Bijvoorbeeld: als een collega gemiddeld 10 nachten over 12 maanden heeft, heeft dr. A met 13 nachten er 3 te veel, en dr. B met 7 er 3 te weinig. De admins houden daar rekening mee bij het invullen van de volgende maanden: A krijgt er minder, B meer. Occasionele en externe artsen worden niet geteld. Niets is bindend: het zijn ijkpunten om te beslissen, geen regels.
 
+Weekends worden in werkelijke uren geteld, niet in aantal shifts: een X (9 u) weegt 9 u, een zondagnacht 11 u, een vrijdagnacht 13 u. Uw deel van de weekends is evenredig met uw werktijd, tot een voltijds (14 shifts van 12 u, dus 168 u per maand): wie meer dan voltijds werkt, krijgt er geen weekends bij, en een halftijdse heeft de helft van het deel van een voltijdse. Tot 12 u verschil (één shift) is het "✓ juist".
+
 Feestdagen tellen in medailles. Elke shift op een feestdag levert punten op, overdag, 's nachts en als X:
 - 🥇 Goud, 3 punten: de avonden van 24 en 31 december, Kerstmis, Nieuwjaar;
 - 🥈 Zilver, 2 punten: Paasmaandag, 1 mei, O.L.H.-Hemelvaart, Pinkstermaandag, 21 juli, 15 augustus;
@@ -361,7 +363,7 @@ Boven het rooster helpt de sectie "Komende feestdagen" om de feestdagen van de k
     a: `1. Vul de maand in in de modus "Bewerken": tik op een vakje, kies een arts in het keuzevenster.
 2. Lees onder het rooster "Waar gaan we naartoe": de artsen die het verst van hun deel zitten, staan bovenaan. Begin bovenaan; elke regel zegt wat te doen ("geef hem er minder" of "geef hem er meer").
 3. Voor de nachten: kies, als de maand volledig is, "Nachten" in de schakelaar "Teveel". Een paars vakje is een nacht van een arts die er te veel heeft; een blauw vakje is een shift van een arts die er te weinig heeft. Ruil: geef het paarse vakje aan de blauwe arts, en een blauw vakje aan de paarse arts.
-4. Doe hetzelfde met "Weekends" en daarna met "Zwaarte".
+4. Doe hetzelfde met "Weekends" (verschil in werkelijke uren, begrensd tot voltijds) en daarna met "Zwaarte".
 5. Controleer de regel "Deze maand:" van elke arts: groen brengt de maand hem dichter bij zijn doel; rood brengt hem er verder van.
 
 U hoeft niet alles in één maand recht te zetten: het evenwicht komt over 12 maanden, elke maand een beetje. Niets is bindend.`,
@@ -384,12 +386,18 @@ De vermeldingen (buiten periode), nog niet in dienst en vertrokken gaan over dat
     id: 'admin-vers-ou-on-va',
     audience: 'admin',
     q: 'Wat toont de tabel "Waar gaan we naartoe"?',
-    a: `Onder het rooster, in de modus "Bewerken", zegt ze per arts wat je moet doen, in aantal shifts. Ze telt over de laatste 12 rollende maanden, getoonde maand inbegrepen; bij de start sinds het begin van de statistieken. Er is geen herstart in januari: elke feestdag en elk seizoen telt maar één keer mee. Voor "Nachten" en "Weekends" geeft een zin het verschil:
+    a: `Onder het rooster, in de modus "Bewerken", zegt ze per arts wat je moet doen, in aantal shifts. Ze telt over de laatste 12 rollende maanden, getoonde maand inbegrepen; bij de start sinds het begin van de statistieken. Er is geen herstart in januari: elke feestdag en elk seizoen telt maar één keer mee. Voor "Nachten" geeft een zin het verschil:
 - "✓ juist": het verschil is niet meer dan 1 shift;
 - 2 te veel (bijvoorbeeld), met "geef hem er minder";
 - er ontbreken er 4 (bijvoorbeeld), met "geef hem er meer".
 
-Voor "Zwaarte" alleen woorden: "✓ juist", "een beetje te veel zware shifts" of "veel te veel zware shifts" ("geef hem lichtere"), of "te weinig zware shifts" ("hij kan zwaardere nemen"). Rechts, klein, staat het percentage van de arts en het doel (bijvoorbeeld 52 % · doel 42 %); voor de zwaarte zijn dat zijn waarde en het doel 1,00 (bijvoorbeeld 1,08 · doel 1,00).
+"Weekends" wordt in werkelijke uren geteld (een X is 9 u, de zondagnacht 11 u, de vrijdagnacht 13 u; geschonken uren tellen niet mee). Het doel van een arts is zijn deel van de weekenduren van het team, evenredig met zijn gewerkte uren over de 12 maanden, begrensd tot een voltijds van 168 u per aanwezigheidsmaand (een arts die onderweg is gestart telt maar voor zijn aanwezigheidsmaanden): wie meer dan voltijds werkt, krijgt er geen weekends bij. De zin geeft het verschil in uren:
+- "✓ juist": het verschil is niet meer dan 12 u (één shift);
+- 24 u te veel (≈ 2 shifts), met "geef hem er minder";
+- er ontbreken 36 u (≈ 3 shifts), met "geef hem er meer".
+Rechts, klein, staan de gedane weekenduren en het doel (bijvoorbeeld 96 u · doel 72 u), zonder percentage.
+
+Voor "Zwaarte" alleen woorden: "✓ juist", "een beetje te veel zware shifts" of "veel te veel zware shifts" ("geef hem lichtere"), of "te weinig zware shifts" ("hij kan zwaardere nemen"). Voor "Nachten" staat rechts, klein, het percentage van de arts en het doel (bijvoorbeeld 52 % · doel 42 %); voor de zwaarte zijn dat zijn waarde en het doel 1,00 (bijvoorbeeld 1,08 · doel 1,00).
 
 Een regel "Feestdagen" geeft de punten van de arts over 12 maanden en het deel van het team, met dezelfde woorden ("✓ juist" tot 2 punten verschil).
 
@@ -442,7 +450,7 @@ Waar u het ziet:
 
 Bijvoorbeeld:
 - "Nachten": 42 % van de uren van de getelde artsen zijn nachturen;
-- "Weekends": 35 % van hun uren valt in een weekend;
+- "Weekends": in werkelijke uren is het deel van elke arts evenredig met zijn werktijd, tot een voltijds van 168 u per aanwezigheidsmaand. Bijvoorbeeld: bij 600 weekenduren te verdelen over drie artsen met dezelfde voltijd is het doel 200 u per arts; een halftijdse heeft de helft van het doel van een voltijdse, en een arts met 210 u per maand hetzelfde als die met 168 u;
 - "Zwaarte": altijd 1,00. De zwaarte is de gemiddelde coëfficiënt van uw uren gedeeld door de gemiddelde coëfficiënt van de getelde artsen over de periode: boven 1 zijn uw uren zwaarder dan het gemiddelde; 1,08 = 8 % meer.
 
 Een arts die zijn billijk deel krijgt, zit dus dicht bij die drie cijfers. Ze veranderen wat naarmate er shifts worden ingevuld; de cijfers van het moment staan in de titel van de tabel.
@@ -453,7 +461,7 @@ De kleurdrempels ("Kleurdrempels" in "Instellingen") bepalen vanaf welk verschil
     id: 'admin-exces',
     audience: 'admin',
     q: 'Waarvoor dient de schakelaar "Teveel"?',
-    a: `Boven het rooster, in de modus "Bewerken", kleurt "Teveel" de vakjes in een verloop. Kies een indicator: "Geen", "Weekends", "Nachten" of "Zwaarte". De kleuren zijn voor alle drie dezelfde: paars / bordeaux als een arts er te veel heeft (hoe donkerder, hoe meer te veel), blauw als hij er te weinig heeft (hoe donkerder, hoe meer er ontbreken). Een arts binnen het doel krijgt geen kleur. Voor weekends en nachten volgt het niveau het verschil in shifts, hetzelfde als in "Waar gaan we naartoe": 2 verschil = bleek, 3 of 4 = middel, 5 of meer = donker; voor de zwaarte volgt het de drempels voor zwaarte ("Kleurdrempels" in "Instellingen"), op de schaal waar 1,00 het eerlijke deel is (0,05 = 5 % verschil).
+    a: `Boven het rooster, in de modus "Bewerken", kleurt "Teveel" de vakjes in een verloop. Kies een indicator: "Geen", "Weekends", "Nachten" of "Zwaarte". De kleuren zijn voor alle drie dezelfde: paars / bordeaux als een arts er te veel heeft (hoe donkerder, hoe meer te veel), blauw als hij er te weinig heeft (hoe donkerder, hoe meer er ontbreken). Een arts binnen het doel krijgt geen kleur. Voor nachten volgt het niveau het verschil in shifts, hetzelfde als in "Waar gaan we naartoe": 2 verschil = bleek, 3 of 4 = middel, 5 of meer = donker; voor weekends volgt het het verschil in werkelijke uren (doel begrensd tot voltijds): meer dan 12 u verschil = bleek, 36 u of meer = middel, 60 u of meer = donker; voor de zwaarte volgt het de drempels voor zwaarte ("Kleurdrempels" in "Instellingen"), op de schaal waar 1,00 het eerlijke deel is (0,05 = 5 % verschil).
 
 Gekleurd zijn de vakjes die je zou kunnen ruilen: in paars de shifts van de maand die onder de indicator vallen (weekend, nacht, zware shift) van een arts die er te veel heeft; in blauw de andere shifts van de maand (weekdag, dag, lichte shift) van een arts die er te weinig heeft. Occasionele en externe artsen worden nooit gekleurd. De niveaus worden berekend over de laatste 12 rollende maanden, getoonde maand inbegrepen (bij de start: sinds het begin van de statistieken), zoals in "Waar gaan we naartoe"; alleen de vakjes van de getoonde maand worden gekleurd. Zodra een indicator gekozen is, komen in "Waar gaan we naartoe" de drie artsen met het meeste teveel bovenaan, met een rondje in hun kleur naast de naam. Onder de schakelaar staat een legende.
 

@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, type Assignment, type Doctor, type PostCode } from '.
 import { datesOfMonth, isWeekendPost, shiftHours } from './calendar'
 import {
   BALANCE_INDICATORS, balancePeriod, doctorBalances, excessCells, isMonthComplete, penibiliteExcessLevel, shiftExcessLevel,
-  penibiliteWord, previousBalancePeriod,
+  penibiliteWord, previousBalancePeriod, weekendBalances, weekendExcessLevel, weekendGapShifts,
 } from './balance'
 
 const S = DEFAULT_SETTINGS
@@ -112,7 +112,7 @@ describe('pénibilité normalisée dans doctorBalances', () => {
   })
 
   it('seuils sur l’échelle normalisée : 1,05 / 1,10 / 1,20 → niveaux 1 / 2 / 3 et mots', () => {
-    const ib = (after: number) => ({ before: 1, after, target: 1, gap: after - 1, shiftGap: null, status: 'same' as const, level: 0 as const })
+    const ib = (after: number) => ({ before: 1, after, target: 1, gap: after - 1, shiftGap: null, hourGap: null, status: 'same' as const, level: 0 as const })
     expect(penibiliteExcessLevel(1.04 - 1, T)).toBe(0)
     expect(penibiliteExcessLevel(1.05 - 1, T)).toBe(1)
     expect(penibiliteExcessLevel(1.1 - 1, T)).toBe(2)
@@ -126,7 +126,7 @@ describe('pénibilité normalisée dans doctorBalances', () => {
 })
 
 describe('niveaux d’excès signés', () => {
-  it('nuits / week-ends : sur l’écart en shifts, symétrique', () => {
+  it('nuits : sur l’écart en shifts, symétrique', () => {
     const lv = (g: number | null) => shiftExcessLevel(g)
     expect([0, 1, -1].map(lv)).toEqual([0, 0, 0])
     expect([2, 3, 4, 5, 9].map(lv)).toEqual([1, 2, 2, 3, 3])
@@ -154,68 +154,6 @@ describe('niveaux d’excès signés', () => {
 })
 
 describe('doctorBalances', () => {
-  const febWeekend = ['2027-02-06'] // samedi
-  const febWeek = ['2027-02-02'] // mardi
-  const base = [...forDates(febWeekend, ['J1', 'J2'], 'A'), ...forDates(febWeek, ['J1', 'J2'], 'A')] // 50 % week-end
-
-  it('closer : moins de week-ends en mars', () => {
-    const a = withRest([...base, ...forDates(['2027-03-02', '2027-03-09'], ['J1', 'J2'], 'A')], 3)
-    const r = doctorBalances({ assignments: a, doctors: [doc('A'), R], settings: S, year: 2027, month: 3 })
-    const w = rowOf(r, 'A').indicators.pctWeekend
-    expect(w.before).toBe(50)
-    expect(w.after).toBe(25)
-    expect(w.status).toBe('closer')
-  })
-
-  it('further : plus de week-ends en mars', () => {
-    const a = withRest([...base, ...forDates(['2027-03-06', '2027-03-13'], ['J1', 'J2'], 'A')], 3)
-    const r = doctorBalances({ assignments: a, doctors: [doc('A'), R], settings: S, year: 2027, month: 3 })
-    const w = rowOf(r, 'A').indicators.pctWeekend
-    expect(w.after).toBe(75)
-    expect(w.status).toBe('further')
-    expect(w.level).toBe(shiftExcessLevel(w.shiftGap)) // écart en shifts, plus en points
-    expect(w.level).toBeGreaterThan(0)
-  })
-
-  // janvier à mars 2027 : heures théoriques = somme des durées réelles (nuits de 11 à 13 h)
-  const fullQuarter = (skipWeekendJ1: number): Assignment[] => {
-    const dates = [1, 2, 3].flatMap((m) => datesOfMonth(2027, m))
-    const skipped = dates.filter((d) => isWeekendPost(d, 'J1')).slice(0, skipWeekendJ1)
-    return dates.flatMap((d) => POSTS
-      .filter((p) => !(p === 'J1' && skipped.includes(d)))
-      .map((p) => asg(d, p, 'A')))
-  }
-  const quarterGap = (settings = S) => {
-    const r = doctorBalances({ assignments: withRest(fullQuarter(8), 3), doctors: [doc('A'), R], settings, year: 2027, month: 3 })
-    return rowOf(r, 'A').indicators.pctWeekend
-  }
-
-  it('ok : écart de moins de 3 points', () => {
-    const w = quarterGap()
-    const total = [1, 2, 3].flatMap((m) => datesOfMonth(2027, m))
-      .reduce((sum, d) => sum + POSTS.reduce((x, p) => x + shiftHours(d, p, S), 0), 0)
-    const W = (w.target! / 100) * total // le pool couvre tout le calendrier : cible = part des heures de week-end
-    const expected = ((W - 96) / (total - 96) - W / total) * 100
-    expect(w.gap).toBeCloseTo(expected, 9)
-    expect(Math.abs(expected)).toBeLessThan(3)
-    expect(w.status).toBe('ok')
-  })
-
-  it('un écart exactement égal au seuil orange n\'est pas « ok »', () => {
-    const gap = Math.abs(quarterGap().gap!)
-    const w = quarterGap({ ...S, thresholds: { ...S.thresholds, pct_orange: gap } })
-    expect(w.status).not.toBe('ok')
-  })
-
-  it('same : médecin sans shift ce mois-ci, écart inchangé', () => {
-    const a = [...base, ...forDates(['2027-03-02'], ['J1'], 'B')]
-    const r = doctorBalances({ assignments: a, doctors: [doc('A'), doc('B')], settings: S, year: 2027, month: 3 })
-    const w = rowOf(r, 'A').indicators.pctWeekend
-    expect(w.before).toBe(50)
-    expect(w.after).toBe(50)
-    expect(w.status).toBe('same')
-  })
-
   it('unknown : premier mois de la période (décembre 2026)', () => {
     const a = forDates(['2026-12-05', '2026-12-08'], ['J1', 'J2', 'N1'], 'A')
     const r = doctorBalances({ assignments: a, doctors: [doc('A')], settings: S, year: 2026, month: 12 })
@@ -255,7 +193,7 @@ describe('doctorBalances', () => {
 
   it('tri par score décroissant, puis par nom ; externes et inactifs exclus', () => {
     const a = [
-      ...forDates(['2027-03-06', '2027-03-07'], ['J1', 'J2'], 'Zoe'), // beaucoup de week-end
+      ...forDates(['2027-03-06', '2027-03-07', '2027-03-13', '2027-03-14', '2027-03-20', '2027-03-21'], ['J1', 'J2'], 'Zoe'), // beaucoup de week-end
       ...forDates(['2027-03-02'], ['J1', 'J2'], 'Alice'),
       ...forDates(['2027-03-03'], ['J1', 'J2'], 'Bob'),
       ...forDates(['2027-03-02'], ['J3'], 'Ext'),
@@ -341,19 +279,19 @@ describe('excessCells', () => {
     }
   })
 
-  it('seuils exacts en shifts : 2 → 1, 3 → 2, 5 → 3, et −2 → −1', () => {
+  it('seuils exacts en heures : 13 h → 1, 36 h → 2, 60 h → 3, et −13 h → −1', () => {
     const base = rowOf({ targets, rows }, 'A')
-    const withShiftGap = (shiftGap: number) => [{
+    const withHourGap = (hourGap: number) => [{
       ...base,
-      indicators: { ...base.indicators, pctWeekend: { ...base.indicators.pctWeekend, shiftGap, level: shiftExcessLevel(shiftGap) } },
+      indicators: { ...base.indicators, pctWeekend: { ...base.indicators.pctWeekend, hourGap, level: weekendExcessLevel(hourGap) } },
     }]
-    const levels = (g: number) => new Set(cells('pctWeekend', withShiftGap(g)).values())
-    expect(levels(1).size).toBe(0)
-    expect([...levels(2)]).toEqual([1])
-    expect([...levels(4)]).toEqual([2])
-    expect([...levels(5)]).toEqual([3])
-    expect([...levels(-2)]).toEqual([-1])
-    expect([...levels(-5)]).toEqual([-3])
+    const levels = (g: number) => new Set(cells('pctWeekend', withHourGap(g)).values())
+    expect(levels(12).size).toBe(0)
+    expect([...levels(13)]).toEqual([1])
+    expect([...levels(36)]).toEqual([2])
+    expect([...levels(60)]).toEqual([3])
+    expect([...levels(-13)]).toEqual([-1])
+    expect([...levels(-60)]).toEqual([-3])
   })
 
   it('pénibilité : trop = coefficient au-dessus de la cible (samedi), pas assez = coefficient ≤ cible (mardi)', () => {
@@ -396,22 +334,17 @@ describe('écart en shifts et pénibilité en mots', () => {
     expect(rowOf(run(a, ['A']), 'A').indicators.pctNight.shiftGap).toBe(-4)
   })
 
-  it('shiftGap week-ends : compte les shifts de week-end', () => {
-    const a = [...jan([2, 3, 9, 10], 'J1', 'A'), ...jan([4, 5], 'J1', 'A')] // 4 week-ends sur 6
-    const w = rowOf(run(a, ['A']), 'A').indicators.pctWeekend
-    expect(w.shiftGap).toBe(4 - Math.round((w.target! / 100) * 6))
-  })
-
   it('shiftGap : null pour la pénibilité et pour un médecin sans shift', () => {
     const r = run(jan([4], 'J1', 'A'), ['A', 'B'])
     expect(rowOf(r, 'A').indicators.penibilite.shiftGap).toBeNull()
     expect(rowOf(r, 'B').indicators.pctNight.shiftGap).toBeNull()
-    expect(rowOf(r, 'B').indicators.pctWeekend.shiftGap).toBeNull()
+    expect(rowOf(r, 'B').indicators.pctWeekend.hourGap).toBeNull()
+    expect(rowOf(r, 'B').weekend).toBeNull()
   })
 
   it('penibiliteWord', () => {
     const ib = (gap: number | null) => ({
-      before: null, after: null, target: null, gap, shiftGap: null, status: 'unknown' as const, level: 0 as const,
+      before: null, after: null, target: null, gap, shiftGap: null, hourGap: null, status: 'unknown' as const, level: 0 as const,
     })
     expect(penibiliteWord(ib(0.03), T)).toBe('ok')
     expect(penibiliteWord(ib(0.06), T)).toBe('aLittleTooHeavy')
@@ -536,5 +469,171 @@ describe('penibiliteCardWord', () => {
     expect(penibiliteCardWord(1.12, T)).toBe('heavy2')
     expect(penibiliteCardWord(0.94, T)).toBe('light1')
     expect(penibiliteCardWord(0.85, T)).toBe('light2')
+  })
+})
+
+describe('week-ends en heures réelles, plafonnées au temps plein', () => {
+  const FULL = 168
+  const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i)
+  const dec = (days: number[]) => days.map((d) => `2026-12-${String(d).padStart(2, '0')}`)
+  const febD = (days: number[]) => days.map((d) => `2027-02-${String(d).padStart(2, '0')}`)
+  const hoursOf = (a: Assignment[], id: string, weekendOnly = false) =>
+    a.filter((x) => x.doctorId === id && (!weekendOnly || isWeekendPost(x.date, x.post)))
+      .reduce((sum, x) => sum + shiftHours(x.date, x.post, S), 0)
+  const balances = (a: Assignment[], doctors: Doctor[], year: number, month: number) =>
+    doctorBalances({ assignments: a, doctors, settings: S, year, month })
+
+  // Décembre 2026 (fenêtre d'un seul mois : statsStart = 1er décembre) : plafond = 168 h.
+  const F = [...forDates(dec(range(1, 14)), ['J1'], 'F')] // 168 h
+  const O = [...forDates(dec(range(1, 16)), ['J2'], 'O'), ...forDates(dec([1, 2]), ['J3'], 'O')] // 210 h
+
+  it('plein temps et sur-plein-temps (210 h) ont la même cible ; la somme des cibles vaut W', () => {
+    expect(hoursOf(F, 'F')).toBe(168)
+    expect(hoursOf(O, 'O')).toBe(210)
+    const a = [...F, ...O]
+    const r = balances(a, [doc('F'), doc('O')], 2026, 12)
+    const wF = rowOf(r, 'F').weekend!
+    const wO = rowOf(r, 'O').weekend!
+    expect(wO.target).toBeCloseTo(wF.target, 9)
+    const W = hoursOf(a, 'F', true) + hoursOf(a, 'O', true)
+    expect(wF.target + wO.target).toBeCloseTo(W, 9)
+    expect(wF.target).toBeCloseTo(W / 2, 9)
+    expect(wO.done).toBe(hoursOf(a, 'O', true))
+    expect(wO.gap).toBeCloseTo(wO.done - W / 2, 9)
+  })
+
+  it('mi-temps (84 h) : moitié de la cible du plein temps', () => {
+    const half = forDates(dec(range(1, 7)), ['J1'], 'M') // 84 h
+    const a = [...F, ...half]
+    const r = balances(a, [doc('F'), doc('M')], 2026, 12)
+    const W = hoursOf(a, 'F', true) + hoursOf(a, 'M', true)
+    expect(rowOf(r, 'M').weekend!.target).toBeCloseTo(rowOf(r, 'F').weekend!.target / 2, 9)
+    expect(rowOf(r, 'F').weekend!.target + rowOf(r, 'M').weekend!.target).toBeCloseTo(W, 9)
+    expect(rowOf(r, 'F').weekend!.target).toBeCloseTo((W * 168) / 252, 9)
+  })
+
+  it('un médecin qui ne fait que des X (J3) le week-end : 9 h par shift ; vendredi et dimanche nuit en durée réelle', () => {
+    const x = forDates(['2026-12-05', '2026-12-06'], ['J3'], 'X') // samedi + dimanche
+    const other = forDates(['2026-12-01', '2026-12-02'], ['J1'], 'Y') // 24 h de semaine
+    const r = balances([...x, ...other], [doc('X'), doc('Y')], 2026, 12)
+    const w = rowOf(r, 'X').weekend!
+    expect(w.done).toBe(18)
+    expect(w.target).toBeCloseTo((18 * 18) / (18 + 24), 9) // plafonnés à leurs heures réelles
+    expect(rowOf(r, 'Y').weekend!.done).toBe(0)
+    const nights = [asg('2026-12-04', 'N1', 'X'), asg('2026-12-06', 'N1', 'X')] // vendredi nuit, dimanche nuit
+    const rn = balances(nights, [doc('X')], 2026, 12)
+    expect(rowOf(rn, 'X').weekend!.done).toBe(shiftHours('2026-12-04', 'N1', S) + shiftHours('2026-12-06', 'N1', S))
+    expect(rowOf(rn, 'X').weekend!.done).toBeGreaterThan(22)
+  })
+
+  it('les externes et occasionnels n’entrent ni dans W ni dans les plafonds', () => {
+    const occ = forDates(dec([5, 6]), ['J1', 'J2'], 'O1')
+    const a = [...F, ...occ]
+    const r = balances(a, [doc('F'), doc('O1', { isOccasional: true })], 2026, 12)
+    expect(rowOf(r, 'F').weekend!.target).toBeCloseTo(hoursOf(F, 'F', true), 9)
+    expect(rowOf(r, 'F').weekend!.gap).toBeCloseTo(0, 9)
+  })
+
+  it('mois de présence : un arrivant en février est plafonné à 168 h, pas à 3 × 168 h', () => {
+    // Fenêtre déc. 2026 – fév. 2027 : l'ancien V (3 mois, 540 h → plafond 504 h) et la nouvelle N (1 mois, 399 h → 168 h)
+    const V = forDates([...dec(range(1, 31)), ...range(1, 14).map((d) => `2027-01-${String(d).padStart(2, '0')}`)], ['J1'], 'V')
+    const N = forDates(febD(range(10, 28)), ['J2', 'J3'], 'N')
+    expect(hoursOf(V, 'V')).toBe(540)
+    expect(hoursOf(N, 'N')).toBe(19 * 21)
+    const r = balances([...V, ...N], [doc('V'), doc('N', { startDate: '2027-02-10' })], 2027, 2)
+    const ratio = rowOf(r, 'V').weekend!.target / rowOf(r, 'N').weekend!.target
+    expect(ratio).toBeCloseTo(504 / 168, 9)
+    expect(FULL * 3).toBe(504)
+  })
+
+  it('un départ en cours de fenêtre compte au moins un mois de présence (fin le 5 décembre : 1 mois)', () => {
+    const L = forDates(dec(range(1, 5)), ['J1', 'J2', 'J3'], 'L') // 165 h
+    const G = forDates(dec(range(1, 31)), ['J1'], 'G') // 372 h, plafonné à 168 h
+    const a = [...L, ...G]
+    const r = balances(a, [doc('L', { endDate: '2026-12-05' }), doc('G')], 2026, 12)
+    const W = hoursOf(a, 'L', true) + hoursOf(a, 'G', true)
+    // L n'est plus actif ce mois-ci mais il fait partie du pool (même règle que les cibles de pourcentage)
+    expect(rowOf(r, 'G').weekend!.target).toBeCloseTo((W * 168) / (165 + 168), 9)
+  })
+
+  it('personne sans shift : pas de données ; aucune heure : pas de cible', () => {
+    const r = balances(F, [doc('F'), doc('Z')], 2026, 12)
+    expect(rowOf(r, 'Z').weekend).toBeNull()
+    expect(rowOf(r, 'Z').indicators.pctWeekend.level).toBe(0)
+    const none = balances([], [doc('F')], 2026, 12)
+    expect(rowOf(none, 'F').weekend).toBeNull()
+  })
+
+  it('seuils d’excès en heures : ≤ 12 h juste, > 12 h : 1, ≥ 36 h : 2, ≥ 60 h : 3, symétrique', () => {
+    const lv = weekendExcessLevel
+    expect([0, 11.9, 12, -12].map(lv)).toEqual([0, 0, 0, 0])
+    expect([12.1, 20, 35.9].map(lv)).toEqual([1, 1, 1])
+    expect([36, 48, 59.9].map(lv)).toEqual([2, 2, 2])
+    expect([60, 100].map(lv)).toEqual([3, 3])
+    expect([-12.1, -35.9].map(lv)).toEqual([-1, -1])
+    expect([-36, -59.9].map(lv)).toEqual([-2, -2])
+    expect([-60, -300].map(lv)).toEqual([-3, -3])
+    expect(lv(null)).toBe(0)
+  })
+
+  it('équivalent en shifts : arrondi(|écart| ÷ 12)', () => {
+    expect([13, 17.9, 18, 30, -30, -42].map(weekendGapShifts)).toEqual([1, 1, 2, 3, 3, 4])
+  })
+
+  it('weekendBalances : null sans heure', () => {
+    expect(weekendBalances([])).toBeNull()
+  })
+
+  it('doctorBalances : level et niveau vont avec l’écart en heures', () => {
+    const wk = forDates(dec([5, 6, 12, 13]), ['J1', 'J2'], 'A') // 96 h de week-end sur 96 h
+    const rest = forDates(dec(range(14, 27)).filter((d) => !['2026-12-19', '2026-12-20', '2026-12-26', '2026-12-27'].includes(d)), ['J1'], 'B')
+    const r = balances([...wk, ...rest], [doc('A'), doc('B')], 2026, 12)
+    const A = rowOf(r, 'A')
+    expect(A.indicators.pctWeekend.hourGap).toBeCloseTo(A.weekend!.gap, 9)
+    expect(A.indicators.pctWeekend.level).toBe(weekendExcessLevel(A.weekend!.gap))
+    expect(A.indicators.pctWeekend.level).toBeGreaterThan(0)
+    expect(rowOf(r, 'B').indicators.pctWeekend.level).toBeLessThan(0)
+    expect(r.rows[0].doctorId).toBeDefined()
+  })
+
+  describe('statut « Ce mois-ci » avec la même méthode sur la fenêtre précédente', () => {
+    // Février 2027 : B tient le week-end (48 h) et 96 h de semaine ; A 96 h de semaine. Fenêtre déc.–fév.
+    const febBase = [
+      ...forDates(febD([2, 3, 4, 9]), ['J1', 'J2'], 'A'),
+      ...forDates(febD([10, 11, 16, 17]), ['J1', 'J2'], 'B'),
+      ...forDates(febD([6, 7]), ['J1', 'J2'], 'B'),
+    ]
+    const wk = (a: Assignment[], id: string, m: number) =>
+      rowOf(balances(a, [doc('A'), doc('B')], 2027, m), id)
+    it('février : A a 19,2 h de moins que sa cible, B 19,2 h de trop', () => {
+      expect(wk(febBase, 'A', 2).weekend!.gap).toBeCloseTo(-19.2, 9)
+      expect(wk(febBase, 'B', 2).weekend!.gap).toBeCloseTo(19.2, 9)
+    })
+    it('closer : A prend un shift de week-end en mars', () => {
+      const a = [...febBase, asg('2027-03-06', 'J1', 'A')]
+      const A = wk(a, 'A', 3)
+      expect(Math.abs(A.weekend!.gap)).toBeGreaterThan(12)
+      expect(Math.abs(A.weekend!.gap)).toBeLessThan(19.2)
+      expect(A.indicators.pctWeekend.status).toBe('closer')
+    })
+    it('further : A ne prend que des jours de semaine en mars (sa cible monte)', () => {
+      const a = [...febBase, ...forDates(['2027-03-02'], ['J1', 'J2'], 'A')]
+      const A = wk(a, 'A', 3)
+      expect(A.weekend!.gap).toBeLessThan(-19.2)
+      expect(A.indicators.pctWeekend.status).toBe('further')
+    })
+    it('same : rien en mars, écart inchangé', () => {
+      expect(wk(febBase, 'A', 3).indicators.pctWeekend.status).toBe('same')
+    })
+    it('ok : écart dans les 12 h', () => {
+      const a = [...febBase, ...forDates(['2027-03-06'], ['J1', 'J2'], 'A')]
+      const A = wk(a, 'A', 3)
+      expect(Math.abs(A.weekend!.gap)).toBeLessThanOrEqual(12)
+      expect(A.indicators.pctWeekend.status).toBe('ok')
+    })
+    it('unknown : pas de « avant » (premier mois)', () => {
+      const a = forDates(dec([5]), ['J1'], 'A')
+      expect(rowOf(balances(a, [doc('A')], 2026, 12), 'A').indicators.pctWeekend.status).toBe('unknown')
+    })
   })
 })

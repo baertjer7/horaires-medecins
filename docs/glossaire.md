@@ -16,6 +16,7 @@ Décisions de l'utilisateur :
 | Pénibilité (échelle normalisée : 1,00 = part équitable ; 1,08 = 8 % plus lourd) | Pénibilité | Zwaarte |
 | Coefficient « Long week-end » (week-end collé à un férié un vendredi ou un lundi) | Long week-end | Lang weekend |
 | Écart « Vers où on va » (en shifts) | juste · {n} de trop · il en manque {n} · lui en donner moins / plus | juist · {n} te veel · er ontbreken er {n} · geef hem er minder / meer |
+| Écart week-ends « Vers où on va » (en heures réelles, cible plafonnée au temps plein de 168 h par mois ; juste jusqu'à 12 h) | juste · {h} h de trop (≈ {n} shifts) · il en manque {h} h (≈ {n} shifts) · {done} h · cible {target} h | juist · {h} u te veel (≈ {n} shifts) · er ontbreken {h} u (≈ {n} shifts) · {done} u · doel {target} u |
 | Pénibilité en mots (« Vers où on va ») | un peu / beaucoup trop de shifts lourds · pas assez de shifts lourds | een beetje / veel te veel zware shifts · te weinig zware shifts |
 | Excès, sens (nom d'une case colorée) | · trop, niveau {n} · pas assez, niveau {n} | · te veel, niveau {n} · te weinig, niveau {n} |
 | Période d'équilibrage (« Vers où on va », Excès, fériés à venir) : 12 mois glissants, mois affiché compris | 12 derniers mois : mai 2026 – avril 2027 · depuis le 01/09/2026 · {n} férié sur 12 mois | Laatste 12 maanden: mei 2026 – april 2027 · sinds 01/09/2026 · {n} feestdag in 12 maanden |

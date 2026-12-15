@@ -1,3 +1,5 @@
+import { weekendBalances, weekendExcessLevel } from '../../domain/balance'
+import type { WeekendBalance } from '../../domain/balance'
 import { countsInStats } from '../../domain/doctors'
 import { fmtDelta, fmtHours, fmtPct, fmtScore } from '../../domain/format'
 import { deviationLevel } from '../../domain/stats'
@@ -75,11 +77,17 @@ function buildCell(
   thresholds: Thresholds,
   t: TFunction,
   lang: Lang,
+  weekend: WeekendBalance | undefined,
 ): Cell {
   const perMonth = view === 'moyenne'
   const v = col.value(row, group)
   const g = col.groupValue(group)
-  const level = v === null || g === null ? 'neutre' : deviationLevel(v - g, col.kind, thresholds)
+  let level: Cell['level'] = v === null || g === null ? 'neutre' : deviationLevel(v - g, col.kind, thresholds)
+  if (col.key === 'weekends') {
+    // Week-ends : teinte d'après l'écart en heures à la cible (plafonnée au temps plein), comme « Vers où on va ».
+    const lv = Math.abs(weekendExcessLevel(weekend?.gap ?? null))
+    level = lv === 0 ? 'neutre' : lv === 1 ? 'orange' : 'rouge'
+  }
   const main = col.format(v)
   let small: string | null = null
   if (col.hours && v !== null) {
@@ -139,6 +147,9 @@ export default function EquityTable({ doctors, data, previous, view, thresholds,
     .sort((a, b) => byId.get(a.doctorId)!.shortName.localeCompare(byId.get(b.doctorId)!.shortName, LOCALES[lang]))
   const prevRows = new Map(previous.rows.map((r) => [r.doctorId, r]))
   const narrow = useNarrowScreen()
+  const weekendByDoctor = weekendBalances(data.rows)
+  const buildFor = (c: Column, r: DoctorMetrics): Cell =>
+    buildCell(c, r, data.group, { row: prevRows.get(r.doctorId), group: previous.group }, view, thresholds, t, lang, weekendByDoctor?.get(r.doctorId))
 
   if (narrow) {
     return (
@@ -159,7 +170,7 @@ export default function EquityTable({ doctors, data, previous, view, thresholds,
                   <CardRow
                     key={c.key}
                     label={t(c.label)}
-                    cell={buildCell(c, r, data.group, { row: prevRows.get(r.doctorId), group: previous.group }, view, thresholds, t, lang)}
+                    cell={buildFor(c, r)}
                   />
                 ))}
               </dl>
@@ -212,7 +223,7 @@ export default function EquityTable({ doctors, data, previous, view, thresholds,
                 {COLUMNS.map((c) => (
                   <CellView
                     key={c.key}
-                    cell={buildCell(c, r, data.group, { row: prevRows.get(r.doctorId), group: previous.group }, view, thresholds, t, lang)}
+                    cell={buildFor(c, r)}
                   />
                 ))}
               </tr>

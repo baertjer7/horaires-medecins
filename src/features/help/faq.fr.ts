@@ -105,6 +105,8 @@ Votre part, c'est la moyenne de vos collègues comptés : on se compare entre no
 
 Par exemple, si un collègue a en moyenne 10 nuits sur 12 mois, le Dr A qui en a 13 en a 3 de trop, et le Dr B qui en a 7 en a 3 de moins. Les admins en tiennent compte en remplissant les mois suivants : A en reçoit moins, B en reçoit plus. Les médecins occasionnels et extérieurs ne sont pas comptés. Rien n'est bloquant : ce sont des repères pour décider, pas des règles.
 
+Les week-ends se comptent en heures réelles, pas en nombre de shifts : un X (9 h) pèse 9 h, une nuit du dimanche 11 h, une nuit du vendredi 13 h. Votre part de week-ends est proportionnelle à votre temps de travail, jusqu'à un temps plein (14 shifts de 12 h, soit 168 h par mois) : travailler au-delà d'un temps plein ne donne pas de week-ends en plus, et un mi-temps a la moitié de la part d'un temps plein. Jusqu'à 12 h d'écart (un shift), c'est « ✓ juste ».
+
 Les fériés se comptent en médailles. Chaque shift tenu un férié rapporte des points, de jour, de nuit comme au X :
 - 🥇 Or, 3 points : réveillons du 24 et du 31 décembre, Noël, Nouvel An ;
 - 🥈 Argent, 2 points : lundi de Pâques, 1er mai, Ascension, lundi de Pentecôte, 21 juillet, 15 août ;
@@ -366,7 +368,7 @@ Au-dessus de la grille, la section « Fériés à venir » aide à répartir les
     a: `1. En mode « Modifier », remplissez le mois : touchez une case, choisissez un médecin dans la bulle.
 2. Sous la grille, lisez « Vers où on va » : les médecins les plus éloignés de leur part sont en haut. Commencez par le haut ; chaque ligne dit quoi faire (« lui en donner moins » ou « lui en donner plus »).
 3. Pour les nuits : quand le mois est complet, choisissez « Nuits » dans l'interrupteur « Excès ». Une case mauve est une nuit d'un médecin qui en a trop ; une case bleue est un shift d'un médecin à qui il en manque. Échangez : donnez la case mauve au médecin bleu, et une case bleue au médecin mauve.
-4. Faites de même avec « Week-ends », puis avec « Pénibilité ».
+4. Faites de même avec « Week-ends » (écart en heures réelles, plafonnées au temps plein), puis avec « Pénibilité ».
 5. Vérifiez la ligne « Ce mois-ci : » de chaque médecin : en vert, le mois le rapproche de sa cible ; en rouge, il l'en éloigne.
 
 Inutile de tout corriger en un seul mois : l'équilibre se fait sur 12 mois, un peu chaque mois. Rien n'est bloquant.`,
@@ -389,12 +391,18 @@ Les mentions (hors période), pas encore arrivé et parti concernent les dates h
     id: 'admin-vers-ou-on-va',
     audience: 'admin',
     q: 'Que montre le tableau « Vers où on va » ?',
-    a: `Sous la grille, en mode « Modifier », il dit pour chaque médecin quoi faire, en nombre de shifts. Il compte sur les 12 derniers mois glissants, mois affiché compris ; au démarrage, depuis le début des statistiques. Il n'y a pas de remise à zéro en janvier : chaque férié et chaque saison sont comptés une seule fois. Pour « Nuits » et « Week-ends », une phrase donne l'écart :
+    a: `Sous la grille, en mode « Modifier », il dit pour chaque médecin quoi faire, en nombre de shifts. Il compte sur les 12 derniers mois glissants, mois affiché compris ; au démarrage, depuis le début des statistiques. Il n'y a pas de remise à zéro en janvier : chaque férié et chaque saison sont comptés une seule fois. Pour « Nuits », une phrase donne l'écart :
 - « ✓ juste » : l'écart ne dépasse pas 1 shift ;
 - 2 de trop (par exemple), avec « lui en donner moins » ;
 - il en manque 4 (par exemple), avec « lui en donner plus ».
 
-Pour « Pénibilité », seuls des mots : « ✓ juste », « un peu trop de shifts lourds », « beaucoup trop de shifts lourds » (« lui en donner des plus légers »), ou « pas assez de shifts lourds » (« il peut en prendre des plus lourds »). À droite, en petit, le pourcentage du médecin et la cible (par exemple 52 % · cible 42 %) ; pour la pénibilité, sa valeur et la cible 1,00 (par exemple 1,08 · cible 1,00).
+« Week-ends » se compte en heures réelles (un X vaut 9 h, la nuit du dimanche 11 h, celle du vendredi 13 h ; les dons d'heures ne comptent pas). La cible d'un médecin est sa part des heures de week-end de l'équipe, proportionnelle à ses heures travaillées sur les 12 mois, plafonnées à un temps plein de 168 h par mois de présence (un médecin arrivé en cours de route n'est compté que pour ses mois de présence) : travailler au-delà d'un temps plein ne donne pas de week-ends en plus. La phrase donne l'écart en heures :
+- « ✓ juste » : l'écart ne dépasse pas 12 h (un shift) ;
+- 24 h de trop (≈ 2 shifts), avec « lui en donner moins » ;
+- il en manque 36 h (≈ 3 shifts), avec « lui en donner plus ».
+À droite, en petit, les heures de week-end faites et la cible (par exemple 96 h · cible 72 h), sans pourcentage.
+
+Pour « Pénibilité », seuls des mots : « ✓ juste », « un peu trop de shifts lourds », « beaucoup trop de shifts lourds » (« lui en donner des plus légers »), ou « pas assez de shifts lourds » (« il peut en prendre des plus lourds »). Pour « Nuits », à droite, en petit, le pourcentage du médecin et la cible (par exemple 52 % · cible 42 %) ; pour la pénibilité, sa valeur et la cible 1,00 (par exemple 1,08 · cible 1,00).
 
 Une ligne « Fériés » donne les points du médecin sur 12 mois et la part de l'équipe, avec les mêmes mots (« ✓ juste » jusqu'à 2 points d'écart).
 
@@ -447,7 +455,7 @@ Où le voir :
 
 Par exemple :
 - « Nuits » : 42 % des heures des médecins comptés sont des heures de nuit ;
-- « Week-ends » : 35 % de leurs heures tombent un week-end ;
+- « Week-ends » : en heures réelles, la part de chacun est proportionnelle à son temps de travail, jusqu'à un temps plein de 168 h par mois de présence. Par exemple, avec 600 h de week-end à répartir entre trois médecins de même temps plein, la cible est de 200 h chacun ; un mi-temps a la moitié de la cible d'un temps plein, et un médecin à 210 h par mois la même que celui à 168 h ;
 - « Pénibilité » : 1,00, toujours. La pénibilité est le coefficient moyen de vos heures divisé par le coefficient moyen des médecins comptés sur la période : au-dessus de 1, vos heures sont plus lourdes que la moyenne ; 1,08 = 8 % de plus.
 
 Un médecin qui reçoit sa part équitable se retrouve donc près de ces trois chiffres. Ils varient un peu au fil des shifts remplis ; les chiffres du moment sont affichés dans le titre du tableau.
@@ -458,7 +466,7 @@ Les seuils de couleur (« Seuils de couleur » dans « Réglages ») fixent l'é
     id: 'admin-exces',
     audience: 'admin',
     q: 'À quoi sert l’interrupteur « Excès » ?',
-    a: `Au-dessus de la grille, en mode « Modifier », « Excès » colore les cases en dégradé. Choisissez un indicateur : « Aucun », « Week-ends », « Nuits » ou « Pénibilité ». Les couleurs sont les mêmes pour les trois : du mauve / bordeaux quand un médecin en a trop (plus c'est foncé, plus il en a trop), du bleu quand il lui en manque (plus c'est foncé, plus il en manque). Un médecin dans la cible n'a aucune couleur. Pour les week-ends et les nuits, le niveau suit l'écart en shifts, le même que dans « Vers où on va » : 2 d'écart = pâle, 3 ou 4 = moyen, 5 ou plus = foncé ; pour la pénibilité, il suit les seuils de pénibilité (« Seuils de couleur » dans « Réglages »), sur l'échelle où 1,00 est la part équitable (0,05 = 5 % d'écart).
+    a: `Au-dessus de la grille, en mode « Modifier », « Excès » colore les cases en dégradé. Choisissez un indicateur : « Aucun », « Week-ends », « Nuits » ou « Pénibilité ». Les couleurs sont les mêmes pour les trois : du mauve / bordeaux quand un médecin en a trop (plus c'est foncé, plus il en a trop), du bleu quand il lui en manque (plus c'est foncé, plus il en manque). Un médecin dans la cible n'a aucune couleur. Pour les nuits, le niveau suit l'écart en shifts, le même que dans « Vers où on va » : 2 d'écart = pâle, 3 ou 4 = moyen, 5 ou plus = foncé ; pour les week-ends, il suit l'écart en heures réelles (cible plafonnée au temps plein) : plus de 12 h d'écart = pâle, 36 h ou plus = moyen, 60 h ou plus = foncé ; pour la pénibilité, il suit les seuils de pénibilité (« Seuils de couleur » dans « Réglages »), sur l'échelle où 1,00 est la part équitable (0,05 = 5 % d'écart).
 
 Sont colorées les cases qu'on pourrait échanger : en mauve, les shifts du mois concernés par l'indicateur (week-end, nuit, shift lourd) d'un médecin qui en a trop ; en bleu, les autres shifts du mois (semaine, jour, shift léger) d'un médecin à qui il en manque. Les médecins occasionnels et extérieurs ne sont jamais colorés. Les niveaux se calculent sur les 12 derniers mois glissants, mois affiché compris (au démarrage, depuis le début des statistiques), comme dans « Vers où on va » ; seules les cases du mois affiché sont colorées. Quand un indicateur est choisi, dans « Vers où on va », les trois médecins les plus en trop passent en tête, et un petit rond de la couleur du médecin s'affiche à côté de son nom. Une légende s'affiche sous l'interrupteur.
 

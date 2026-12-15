@@ -81,25 +81,27 @@ describe('BalancePanel', () => {
   })
 
   const ind = (over: Partial<IndicatorBalance> = {}): IndicatorBalance => ({
-    before: 40, after: 52, target: 42, gap: 10, shiftGap: 2, status: 'same', level: 0, ...over,
+    before: 40, after: 52, target: 42, gap: 10, shiftGap: 2, hourGap: null, status: 'same', level: 0, ...over,
   })
   const pen = (over: Partial<IndicatorBalance> = {}): IndicatorBalance =>
     ind({ before: 1.03, after: 1.08, target: 1, gap: 0.08, shiftGap: null, ...over })
   const make = (id: string, nights: IndicatorBalance, weekends: IndicatorBalance, p: IndicatorBalance): DoctorBalance => ({
     doctorId: id, indicators: { pctNight: nights, pctWeekend: weekends, penibilite: p }, holidays: null, longWeekends: null, score: 1,
+    weekend: weekends.hourGap === null ? null : { done: 50 + weekends.hourGap, target: 50, gap: weekends.hourGap },
   })
 
   it('dit les écarts en shifts, la pénibilité en mots et la cible en petit (FR)', () => {
     forced.rows = [
-      make('d0', ind({ shiftGap: 2 }), ind({ shiftGap: -4, after: 20, target: 35, gap: -15 }), pen()),
-      make('d1', ind({ shiftGap: -1 }), ind({ shiftGap: 1 }), pen({ gap: 0.12 })),
-      make('d2', ind({ shiftGap: -2 }), ind({ shiftGap: 0 }), pen({ gap: -0.07, after: 0.93 })),
+      make('d0', ind({ shiftGap: 2 }), ind({ hourGap: -50, after: 20, target: 35, gap: -15 }), pen()),
+      make('d1', ind({ shiftGap: -1 }), ind({ hourGap: 12 }), pen({ gap: 0.12 })),
+      make('d2', ind({ shiftGap: -2 }), ind({ hourGap: 0 }), pen({ gap: -0.07, after: 0.93 })),
     ] satisfies DoctorBalance[]
     renderPanel()
     const n = line('Martin', 'Nuits')
     expect(n).toHaveTextContent('2 de trop → lui en donner moins')
     expect(n).toHaveTextContent('52 % · cible 42 %')
-    expect(line('Martin', 'Week-ends')).toHaveTextContent('il en manque 4 → lui en donner plus')
+    expect(line('Martin', 'Week-ends')).toHaveTextContent('il en manque 50 h (≈ 4 shifts) → lui en donner plus')
+    expect(line('Martin', 'Week-ends')).toHaveTextContent('0 h · cible 50 h')
     expect(line('Martin', 'Pénibilité')).toHaveTextContent('un peu trop de shifts lourds → lui en donner des plus légers')
     expect(line('Martin', 'Pénibilité')).toHaveTextContent('1,08 · cible 1,00')
     expect(line('Bernard', 'Nuits')).toHaveTextContent('✓ juste')
@@ -110,12 +112,39 @@ describe('BalancePanel', () => {
     expect(screen.queryByText(/il en manque 1/)).not.toBeInTheDocument()
   })
 
-  it('singulier : « 1 de trop » n’existe pas (écart ±1 = juste), « il en manque 1 » non plus', () => {
-    forced.rows = [make('d0', ind({ shiftGap: 3 }), ind({ shiftGap: -1 }), pen({ gap: 0 }))] satisfies DoctorBalance[]
+  it('singulier : « 1 de trop » n’existe pas (nuits, écart ±1 = juste)', () => {
+    forced.rows = [make('d0', ind({ shiftGap: 3 }), ind({ hourGap: -12 }), pen({ gap: 0 }))] satisfies DoctorBalance[]
     renderPanel()
     expect(line('Martin', 'Nuits')).toHaveTextContent('3 de trop')
     expect(line('Martin', 'Week-ends')).toHaveTextContent('✓ juste')
-    expect(screen.queryByText(/il en manque 1/)).not.toBeInTheDocument()
+  })
+
+  it('week-ends en heures : juste jusqu’à 12 h, puis « {h} h de trop / il en manque {h} h (≈ n shifts) »', () => {
+    forced.rows = [
+      make('d0', ind({ shiftGap: 0 }), ind({ hourGap: 12 }), pen({ gap: 0 })),
+      make('d1', ind({ shiftGap: 0 }), ind({ hourGap: 12.4 }), pen({ gap: 0 })),
+      make('d2', ind({ shiftGap: 0 }), ind({ hourGap: -13 }), pen({ gap: 0 })),
+      make('d3', ind({ shiftGap: 0 }), ind({ hourGap: 18 }), pen({ gap: 0 })),
+      make('d4', ind({ shiftGap: 0 }), ind({ hourGap: 100 }), pen({ gap: 0 })),
+    ] satisfies DoctorBalance[]
+    renderPanel()
+    expect(line('Martin', 'Week-ends')).toHaveTextContent('✓ juste')
+    expect(line('Bernard', 'Week-ends')).toHaveTextContent('12 h de trop (≈ 1 shift) → lui en donner moins')
+    expect(line('Leroy', 'Week-ends')).toHaveTextContent('il en manque 13 h (≈ 1 shift) → lui en donner plus')
+    expect(line('Petit', 'Week-ends')).toHaveTextContent('18 h de trop (≈ 2 shifts)')
+    expect(line('Dupont', 'Week-ends')).toHaveTextContent('100 h de trop (≈ 8 shifts)')
+    expect(line('Dupont', 'Week-ends')).toHaveTextContent('150 h · cible 50 h')
+  })
+
+  it('week-ends en heures (NL)', () => {
+    forced.rows = [
+      make('d0', ind({ shiftGap: 0 }), ind({ hourGap: 30 }), pen({ gap: 0 })),
+      make('d1', ind({ shiftGap: 0 }), ind({ hourGap: -13 }), pen({ gap: 0 })),
+    ] satisfies DoctorBalance[]
+    renderPanel({}, 'nl')
+    expect(line('Martin', 'Weekends')).toHaveTextContent('30 u te veel (≈ 3 shifts) → geef hem er minder')
+    expect(line('Martin', 'Weekends')).toHaveTextContent('80 u · doel 50 u')
+    expect(line('Bernard', 'Weekends')).toHaveTextContent('er ontbreken 13 u (≈ 1 shift) → geef hem er meer')
   })
 
   it('ligne « Ce mois-ci » : rouge si ça s’éloigne, verte si ça se rapproche seulement, absente sinon', () => {
@@ -135,12 +164,12 @@ describe('BalancePanel', () => {
 
   it('dit la même chose en NL', () => {
     forced.rows = [
-      make('d0', ind({ shiftGap: 2, status: 'further' }), ind({ shiftGap: -4 }), pen({ gap: 0.12 })),
-      make('d1', ind({ shiftGap: 0 }), ind({ shiftGap: 0 }), pen({ gap: 0 })),
+      make('d0', ind({ shiftGap: 2, status: 'further' }), ind({ hourGap: -50 }), pen({ gap: 0.12 })),
+      make('d1', ind({ shiftGap: 0 }), ind({ hourGap: 0 }), pen({ gap: 0 })),
     ] satisfies DoctorBalance[]
     renderPanel({}, 'nl')
     expect(line('Martin', 'Nachten')).toHaveTextContent('2 te veel → geef hem er minder')
-    expect(line('Martin', 'Weekends')).toHaveTextContent('er ontbreken er 4 → geef hem er meer')
+    expect(line('Martin', 'Weekends')).toHaveTextContent('er ontbreken 50 u (≈ 4 shifts) → geef hem er meer')
     expect(line('Martin', 'Zwaarte')).toHaveTextContent('veel te veel zware shifts → geef hem lichtere')
     expect(within(card('Martin')).getByText('verder van het doel (nachten)')).toBeInTheDocument()
     expect(screen.getByText('✓ 1 arts zit binnen het doel')).toBeInTheDocument()
@@ -156,7 +185,7 @@ describe('BalancePanel', () => {
   it('suit l’ordre de rows (les plus éloignés d’abord)', () => {
     renderPanel()
     const names = screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)
-    expect(names).toEqual(['Dupont', 'Petit', 'Bernard', 'Remy', 'Martin', 'Leroy'])
+    expect(names).toEqual(['Bernard', 'Dupont', 'Petit', 'Remy', 'Leroy', 'Martin'])
   })
 
   it('un médecin sans aucun shift : « pas encore d’historique », aucune phrase d’écart', () => {
@@ -197,12 +226,12 @@ describe('BalancePanel', () => {
   })
 
   describe('médecins dans la cible', () => {
-    const fair = () => make('x', ind({ shiftGap: 0, after: 42 }), ind({ shiftGap: 1 }), pen({ gap: 0.01 }))
+    const fair = () => make('x', ind({ shiftGap: 0, after: 42 }), ind({ hourGap: 6 }), pen({ gap: 0.01 }))
     const fairRow = (id: string): DoctorBalance => ({ ...fair(), doctorId: id, score: 0 })
 
     it('regroupe sous « ✓ n médecins sont dans la cible » ceux dont tout est juste', () => {
       forced.rows = [
-        make('d0', ind({ shiftGap: 2 }), ind({ shiftGap: 0 }), pen({ gap: 0 })),
+        make('d0', ind({ shiftGap: 2 }), ind({ hourGap: 0 }), pen({ gap: 0 })),
         fairRow('d1'), fairRow('d2'), fairRow('d3'),
       ] satisfies DoctorBalance[]
       renderPanel()
@@ -219,11 +248,11 @@ describe('BalancePanel', () => {
       expect(screen.getByText('✓ 1 médecin est dans la cible')).toBeInTheDocument()
     })
 
-    it('un écart de 2 shifts, une pénibilité hors seuil ou un médecin sans historique ne sont pas repliés', () => {
+    it('un écart de 2 shifts (nuits) ou de 13 h (week-ends), une pénibilité hors seuil ou un médecin sans historique ne sont pas repliés', () => {
       forced.rows = [
-        make('d0', ind({ shiftGap: 0 }), ind({ shiftGap: -2 }), pen({ gap: 0 })),
-        make('d1', ind({ shiftGap: 0 }), ind({ shiftGap: 0 }), pen({ gap: 0.06 })),
-        make('d2', ind({ shiftGap: null }), ind({ shiftGap: null }), pen({ gap: null })),
+        make('d0', ind({ shiftGap: 0 }), ind({ hourGap: -13 }), pen({ gap: 0 })),
+        make('d1', ind({ shiftGap: 0 }), ind({ hourGap: 0 }), pen({ gap: 0.06 })),
+        make('d2', ind({ shiftGap: null }), ind({ hourGap: null }), pen({ gap: null })),
       ] satisfies DoctorBalance[]
       renderPanel()
       expect(document.querySelector('details')).toBeNull()
@@ -233,14 +262,15 @@ describe('BalancePanel', () => {
 
   describe('indicateur d’excès actif', () => {
     const lvl = (shiftGap: number, level: balance.ExcessLevel) => ind({ shiftGap, level })
+    const lvh = (hourGap: number, level: balance.ExcessLevel) => ind({ hourGap, level })
     const names = () => screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)
     const rows = (): DoctorBalance[] => [
       // ordre « actuel » : d0, d1, d2, d3, d4 (scores décroissants)
-      { ...make('d0', lvl(2, 1), lvl(0, 0), pen({ gap: 0, level: 0 })), score: 5 },
-      { ...make('d1', lvl(-3, -2), lvl(0, 0), pen({ gap: 0, level: 0 })), score: 4 },
-      { ...make('d2', lvl(6, 3), lvl(0, 0), pen({ gap: 0, level: 0 })), score: 3 },
-      { ...make('d3', lvl(3, 2), lvl(0, 0), pen({ gap: 0, level: 0 })), score: 2 },
-      { ...make('d4', lvl(5, 3), lvl(0, 0), pen({ gap: 0, level: 0 })), score: 1 },
+      { ...make('d0', lvl(2, 1), lvh(0, 0), pen({ gap: 0, level: 0 })), score: 5 },
+      { ...make('d1', lvl(-3, -2), lvh(0, 0), pen({ gap: 0, level: 0 })), score: 4 },
+      { ...make('d2', lvl(6, 3), lvh(0, 0), pen({ gap: 0, level: 0 })), score: 3 },
+      { ...make('d3', lvl(3, 2), lvh(0, 0), pen({ gap: 0, level: 0 })), score: 2 },
+      { ...make('d4', lvl(5, 3), lvh(0, 0), pen({ gap: 0, level: 0 })), score: 1 },
     ]
 
     it('« Aucun » ou pas d’indicateur : ordre inchangé, aucun rond', () => {
@@ -253,6 +283,18 @@ describe('BalancePanel', () => {
     it('Nuits : les 3 plus en trop (écart en shifts) passent en tête, puis le reste dans l’ordre actuel', () => {
       forced.rows = rows()
       renderPanel({ excessIndicator: 'pctNight' })
+      expect(names()).toEqual(['Leroy', 'Dupont', 'Petit', 'Martin', 'Bernard'])
+    })
+
+    it('Week-ends : les 3 plus en trop (écart en heures) passent en tête', () => {
+      forced.rows = [
+        { ...make('d0', lvl(0, 0), lvh(20, 1), pen({ gap: 0, level: 0 })), score: 5 },
+        { ...make('d1', lvl(0, 0), lvh(-80, -3), pen({ gap: 0, level: 0 })), score: 4 },
+        { ...make('d2', lvl(0, 0), lvh(100, 3), pen({ gap: 0, level: 0 })), score: 3 },
+        { ...make('d3', lvl(0, 0), lvh(40, 2), pen({ gap: 0, level: 0 })), score: 2 },
+        { ...make('d4', lvl(0, 0), lvh(64, 3), pen({ gap: 0, level: 0 })), score: 1 },
+      ]
+      renderPanel({ excessIndicator: 'pctWeekend' })
       expect(names()).toEqual(['Leroy', 'Dupont', 'Petit', 'Martin', 'Bernard'])
     })
 
@@ -288,8 +330,8 @@ describe('BalancePanel', () => {
 
     it('pas de rond pour un médecin juste ; les médecins dans la cible restent repliés', () => {
       forced.rows = [
-        { ...make('d0', lvl(2, 1), lvl(0, 0), pen({ gap: 0, level: 0 })), score: 2 },
-        { ...make('d1', lvl(0, 0), lvl(0, 0), pen({ gap: 0, level: 0 })), score: 0 },
+        { ...make('d0', lvl(2, 1), lvh(0, 0), pen({ gap: 0, level: 0 })), score: 2 },
+        { ...make('d1', lvl(0, 0), lvh(0, 0), pen({ gap: 0, level: 0 })), score: 0 },
       ] satisfies DoctorBalance[]
       renderPanel({ excessIndicator: 'pctNight' })
       const details = screen.getByText('✓ 1 médecin est dans la cible').closest('details')!
@@ -320,17 +362,18 @@ describe('ligne Fériés', () => {
     points, share, gap: points - share, word: Math.abs(points - share) <= 2 ? 'fair' : points > share ? 'over' : 'under',
   })
   const rows = (): DoctorBalance[] => [
-    { ...make('d0', ind({ shiftGap: 0 }), ind({ shiftGap: 0 }), pen({ gap: 0 })), holidays: hol(12, 4.5) },
-    { ...make('d1', ind({ shiftGap: 0 }), ind({ shiftGap: 0 }), pen({ gap: 0 })), holidays: hol(0, 4.5) },
-    { ...make('d2', ind({ shiftGap: 0 }), ind({ shiftGap: 0 }), pen({ gap: 0 })), holidays: hol(5, 4.5) },
+    { ...make('d0', ind({ shiftGap: 0 }), ind({ hourGap: 0 }), pen({ gap: 0 })), holidays: hol(12, 4.5) },
+    { ...make('d1', ind({ shiftGap: 0 }), ind({ hourGap: 0 }), pen({ gap: 0 })), holidays: hol(0, 4.5) },
+    { ...make('d2', ind({ shiftGap: 0 }), ind({ hourGap: 0 }), pen({ gap: 0 })), holidays: hol(5, 4.5) },
   ]
   const ind = (over: Partial<IndicatorBalance> = {}): IndicatorBalance => ({
-    before: 40, after: 40, target: 40, gap: 0, shiftGap: 0, status: 'same', level: 0, ...over,
+    before: 40, after: 40, target: 40, gap: 0, shiftGap: 0, hourGap: null, status: 'same', level: 0, ...over,
   })
   const pen = (over: Partial<IndicatorBalance> = {}): IndicatorBalance =>
     ind({ before: 1, after: 1, target: 1, gap: 0, shiftGap: null, ...over })
   const make = (id: string, nights: IndicatorBalance, weekends: IndicatorBalance, p: IndicatorBalance): DoctorBalance => ({
     doctorId: id, indicators: { pctNight: nights, pctWeekend: weekends, penibilite: p }, holidays: null, longWeekends: null, score: 1,
+    weekend: weekends.hourGap === null ? null : { done: 50 + weekends.hourGap, target: 50, gap: weekends.hourGap },
   })
 
   it('dit les points et la part, avec les mêmes mots (FR)', () => {
@@ -356,10 +399,11 @@ describe('ligne Longs week-ends', () => {
   const lwe = (free: number, mean: number): balance.LongWeekendBalance => ({
     free, mean, gap: free - mean, word: Math.abs(free - mean) < 1 ? 'fair' : free > mean ? 'over' : 'under',
   })
-  const ind = (): IndicatorBalance => ({ before: 40, after: 40, target: 40, gap: 0, shiftGap: 0, status: 'same', level: 0 })
+  const ind = (): IndicatorBalance => ({ before: 40, after: 40, target: 40, gap: 0, shiftGap: 0, hourGap: 0, status: 'same', level: 0 })
   const pen = (): IndicatorBalance => ({ ...ind(), before: 1, after: 1, target: 1, shiftGap: null })
   const make = (id: string, l: balance.LongWeekendBalance | null): DoctorBalance => ({
     doctorId: id, indicators: { pctNight: ind(), pctWeekend: ind(), penibilite: pen() }, holidays: null, longWeekends: l, score: 1,
+    weekend: { done: 0, target: 0, gap: 0 },
   })
   const rows = (): DoctorBalance[] => [make('d0', lwe(4, 2.5)), make('d1', lwe(0, 2.5)), make('d2', lwe(3, 2.5))]
 

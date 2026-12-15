@@ -25,8 +25,10 @@ export interface IndicatorBalance {
   after: number | null
   target: number | null
   gap: number | null
-  /** Écart en shifts (nuits / week-ends) : faits − arrondi(cible × shifts faits). `null` : pénibilité ou pas de données. */
+  /** Écart en shifts (nuits seulement ; week-ends : voir hourGap) : faits − arrondi(cible × shifts faits). `null` : pénibilité ou pas de données. */
   shiftGap: number | null
+  /** Week-ends seulement : écart en heures réelles (faites − cible plafonnée au temps plein). `null` : pas de données. */
+  hourGap: number | null
   status: BalanceStatus
   /** Niveau d'excès signé : positif = trop, négatif = pas assez, 0 = juste (ou pas de données). */
   level: ExcessLevel
@@ -47,9 +49,17 @@ export interface LongWeekendBalance {
   gap: number
   word: LongWeekendWord
 }
+/** Week-ends en heures réelles : faites, cible (part du pool au prorata du temps travaillé, plafonné au temps plein), écart. */
+export interface WeekendBalance {
+  done: number
+  target: number
+  gap: number
+}
 export interface DoctorBalance {
   doctorId: string
   indicators: Record<BalanceIndicator, IndicatorBalance>
+  /** `null` : pas de fenêtre ou aucun shift dans la fenêtre (même cas que l'indicateur week-ends). */
+  weekend: WeekendBalance | null
   /** `null` : pas de fenêtre (avant statsStart). */
   holidays: HolidayBalance | null
   /** `null` : pas de fenêtre, ou aucun long week-end entièrement planifié sur la fenêtre. */
@@ -85,6 +95,11 @@ export function windowStart(year: number, month: number): IsoDate {
   return `${Math.floor(idx / 12)}-${pad((idx % 12) + 1)}-01`
 }
 
+/** Temps plein : 14 shifts × 12 h par mois. */
+export const FULL_TIME_MONTHLY_HOURS = 168
+/** Week-ends : jusqu'à cet écart (en heures, soit un shift) c'est « juste ». */
+export const WEEKEND_FAIR_HOURS = 12
+
 /** Tolérance d'arrondi flottant : 1,20 − 1 doit atteindre le seuil de 0,20. */
 const EPS = 1e-9
 
@@ -99,12 +114,53 @@ export function shiftExcessLevel(shiftGap: number | null): ExcessLevel {
   return signed(a >= 5 ? 3 : a >= 3 ? 2 : a >= 2 ? 1 : 0, shiftGap < 0)
 }
 
+/** Week-ends, d'après l'écart en heures : |écart| ≤ 12 h : juste, > 12 h : 1, ≥ 36 h : 2, ≥ 60 h : 3. */
+export function weekendExcessLevel(gapHours: number | null): ExcessLevel {
+  if (gapHours === null) return 0
+  const a = Math.abs(gapHours) + EPS
+  return signed(a >= 60 ? 3 : a >= 36 ? 2 : a > WEEKEND_FAIR_HOURS + 2 * EPS ? 1 : 0, gapHours < 0)
+}
+
+/** Nombre de shifts équivalents à un écart en heures : arrondi(|écart| ÷ 12). */
+export const weekendGapShifts = (gapHours: number): number => Math.round(Math.abs(gapHours) / WEEKEND_FAIR_HOURS)
+
+/**
+ * Week-ends en heures réelles. Heures plafonnées = min(heures faites, 168 h × mois de présence) ; la cible de chacun est
+ * sa part du total W des heures de week-end, au prorata des heures plafonnées (la somme des cibles vaut W) : travailler
+ * au-delà du temps plein ne donne pas de week-ends en plus. `null` : aucune heure sur la période. Les médecins sans
+ * aucun shift sur la période ne sont pas dans la table (pas de données).
+ */
+export function weekendBalances(rows: DoctorMetrics[]): Map<string, WeekendBalance> | null {
+  const capped = new Map(
+    rows.map((r) => [r.doctorId, Math.min(r.totalHours, FULL_TIME_MONTHLY_HOURS * r.activeMonths)] as const),
+  )
+  const c = [...capped.values()].reduce((a, b) => a + b, 0)
+  if (c <= 0) return null
+  const w = rows.reduce((a, r) => a + r.weekendHours, 0)
+  const out = new Map<string, WeekendBalance>()
+  for (const r of rows) {
+    if (r.posts === 0) continue
+    const target = (w * capped.get(r.doctorId)!) / c
+    out.set(r.doctorId, { done: r.weekendHours, target, gap: r.weekendHours - target })
+  }
+  return out
+}
+
 /** Pénibilité (échelle normalisée, 1 = part équitable ; 0,05 = 5 %) : d'après l'écart « avec ce mois » − cible ; pen_orange : 1, pen_rouge : 2, 2 × pen_rouge : 3. */
 export function penibiliteExcessLevel(gap: number | null, t: Thresholds): ExcessLevel {
   if (gap === null) return 0
   const a = Math.abs(gap) + EPS
   const { pen_orange: orange, pen_rouge: rouge } = t
   return signed(a >= 2 * rouge ? 3 : a >= rouge ? 2 : a >= orange ? 1 : 0, gap < 0)
+}
+
+function weekendStatus(before: number | null, after: number | null): BalanceStatus {
+  if (before === null || after === null) return 'unknown'
+  const distAfter = Math.abs(after)
+  if (distAfter <= WEEKEND_FAIR_HOURS + EPS) return 'ok'
+  const distBefore = Math.abs(before)
+  if (Math.abs(distAfter - distBefore) < 1e-9) return 'same'
+  return distAfter < distBefore ? 'closer' : 'further'
 }
 
 function indicatorBalance(
@@ -114,6 +170,7 @@ function indicatorBalance(
   target: number | null,
   t: Thresholds,
   shiftGap: number | null = null,
+  hourGap: number | null = null,
 ): IndicatorBalance {
   const gap = after !== null && target !== null ? after - target : null
   let status: BalanceStatus = 'unknown'
@@ -125,7 +182,13 @@ function indicatorBalance(
     else if (Math.abs(distAfter - distBefore) < 1e-9) status = 'same'
     else status = distAfter < distBefore ? 'closer' : 'further'
   }
-  return { before, after, target, gap, shiftGap, status, level: indicator === 'penibilite' ? penibiliteExcessLevel(gap, t) : shiftExcessLevel(shiftGap) }
+  return {
+    before, after, target, gap, shiftGap, hourGap, status,
+    level:
+      indicator === 'penibilite' ? penibiliteExcessLevel(gap, t)
+      : indicator === 'pctWeekend' ? weekendExcessLevel(hourGap)
+      : shiftExcessLevel(shiftGap),
+  }
 }
 
 export type PenibiliteWord = 'ok' | 'aLittleTooHeavy' | 'muchTooHeavy' | 'tooLight' | 'unknown'
@@ -172,10 +235,12 @@ export function doctorBalances(input: {
   // les externes et occasionnels en sont exclus ; les cibles sont donc la moyenne réelle des médecins comptés.
   const metricsOf = (period: Period | null) => {
     const eq = computeEquity({ assignments, doctors, settings, period })
-    return { metrics: new Map<string, DoctorMetrics>(eq.rows.map((r) => [r.doctorId, r])), pool: eq.pool }
+    return { metrics: new Map<string, DoctorMetrics>(eq.rows.map((r) => [r.doctorId, r])), rows: eq.rows, pool: eq.pool }
   }
-  const { metrics: before } = metricsOf(beforePeriod)
-  const { metrics: after, pool: targets } = metricsOf(afterPeriod)
+  const { metrics: before, rows: beforeRows } = metricsOf(beforePeriod)
+  const { metrics: after, rows: afterRows, pool: targets } = metricsOf(afterPeriod)
+  const weekendBefore = weekendBalances(beforeRows)
+  const weekendAfter = weekendBalances(afterRows)
 
   const { points, share } = holidayShare({ assignments, doctors, settings, period: afterPeriod, month: { year, month } })
 
@@ -189,14 +254,18 @@ export function doctorBalances(input: {
       const m = after.get(d.id)
       const shiftGap =
         k === 'pctNight' ? gapInShifts(m?.nightPosts, m?.posts, targets?.pctNight)
-        : k === 'pctWeekend' ? gapInShifts(m?.weekendPosts, m?.posts, targets?.pctWeekend)
         : null
-      const ib = indicatorBalance(
+      const hourGap = k === 'pctWeekend' ? (weekendAfter?.get(d.id)?.gap ?? null) : null
+      let ib = indicatorBalance(
         k, before.get(d.id)?.[k] ?? null, after.get(d.id)?.[k] ?? null, targets?.[k] ?? null, settings.thresholds,
-        shiftGap,
+        shiftGap, hourGap,
       )
+      if (k === 'pctWeekend') {
+        // Statut « Ce mois-ci » en heures, avec la même méthode sur la fenêtre « avant ».
+        ib = { ...ib, status: weekendStatus(weekendBefore?.get(d.id)?.gap ?? null, hourGap) }
+        if (hourGap !== null && Math.abs(hourGap) > WEEKEND_FAIR_HOURS) score += Math.abs(hourGap) / WEEKEND_FAIR_HOURS
+      } else if (ib.gap !== null && Math.abs(ib.gap) >= orange) score += Math.abs(ib.gap) / orange
       indicators[k] = ib
-      if (ib.gap !== null && Math.abs(ib.gap) >= orange) score += Math.abs(ib.gap) / orange
     }
     const pts = points.get(d.id) ?? 0
     const holidays: HolidayBalance | null =
@@ -204,7 +273,7 @@ export function doctorBalances(input: {
     const free = lwe.free.get(d.id) ?? 0
     const longWeekends: LongWeekendBalance | null =
       lwe.mean === null ? null : { free, mean: lwe.mean, gap: free - lwe.mean, word: longWeekendGapWord(free - lwe.mean) }
-    return { doctorId: d.id, indicators, holidays, longWeekends, score }
+    return { doctorId: d.id, indicators, weekend: weekendAfter?.get(d.id) ?? null, holidays, longWeekends, score }
   })
   const name = new Map(eligible.map((d) => [d.id, d.displayName]))
   rows.sort((a, b) => b.score - a.score || name.get(a.doctorId)!.localeCompare(name.get(b.doctorId)!, 'fr'))

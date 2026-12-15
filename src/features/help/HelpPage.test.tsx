@@ -152,7 +152,8 @@ describe('contenu de la FAQ', () => {
     const textNl = FAQ_NL.map((e) => e.a).join('\n')
     for (const text of [textFr, textNl]) {
       expect(text).toContain('42')
-      expect(text).toContain('35')
+      expect(text).toContain('168')
+      expect(text).toMatch(/12 [hu]/)
       expect(text).toContain('1,00')
       expect(text).not.toContain('1,30')
       expect(text).not.toContain('1,29')

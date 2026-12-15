@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
-import { balancePeriod, doctorBalances, penibiliteWord, windowStart } from '../../domain/balance'
+import { balancePeriod, doctorBalances, penibiliteWord, WEEKEND_FAIR_HOURS, weekendGapShifts, windowStart } from '../../domain/balance'
 import type {
-  BalanceIndicator, BalanceStatus, DoctorBalance, HolidayBalance, IndicatorBalance, LongWeekendBalance,
+  BalanceIndicator, BalanceStatus, DoctorBalance, HolidayBalance, IndicatorBalance, LongWeekendBalance, WeekendBalance,
 } from '../../domain/balance'
 import { fmtPct, fmtScore, fmtShare } from '../../domain/format'
 import type { Assignment, Doctor, IsoDate, Settings } from '../../domain/types'
@@ -42,7 +42,7 @@ const isFair = (gap: number | null): boolean => gap !== null && Math.abs(gap) <=
 
 const isInTarget = (row: DoctorBalance, thresholds: Settings['thresholds']): boolean =>
   isFair(row.indicators.pctNight.shiftGap) &&
-  isFair(row.indicators.pctWeekend.shiftGap) &&
+  (row.weekend !== null && Math.abs(row.weekend.gap) <= WEEKEND_FAIR_HOURS) &&
   penibiliteWord(row.indicators.penibilite, thresholds) === 'ok' &&
   (row.holidays === null || row.holidays.word === 'fair') &&
   (row.longWeekends === null || row.longWeekends.word === 'fair')
@@ -56,7 +56,19 @@ const PEN_KEY = {
 /** Phrase et consigne d'une ligne ; la couleur ne porte jamais seule le sens. */
 function useVerdict() {
   const t = useT()
-  return (k: BalanceIndicator, ib: IndicatorBalance, thresholds: Settings['thresholds']) => {
+  return (k: BalanceIndicator, ib: IndicatorBalance, thresholds: Settings['thresholds'], weekend: WeekendBalance | null) => {
+    if (k === 'pctWeekend') {
+      // Week-ends en heures réelles : écart par rapport à la cible plafonnée au temps plein.
+      if (weekend === null) return { phrase: '—', action: null }
+      const gap = weekend.gap
+      if (Math.abs(gap) <= WEEKEND_FAIR_HOURS) return { phrase: t('balance.fair'), action: null }
+      const h = Math.round(Math.abs(gap))
+      const n = weekendGapShifts(gap)
+      const form = n === 1 ? 'one' : 'other'
+      return gap > 0
+        ? { phrase: t(`balance.weekend.over.${form}`, { h, n }), action: t('balance.action.less') }
+        : { phrase: t(`balance.weekend.under.${form}`, { h, n }), action: t('balance.action.more') }
+    }
     if (k === 'penibilite') {
       const w = penibiliteWord(ib, thresholds)
       if (w === 'unknown') return { phrase: '—', action: null }
@@ -172,7 +184,7 @@ function DoctorCard({
   const verdict = useVerdict()
   const noHistory =
     row.indicators.pctNight.shiftGap === null &&
-    row.indicators.pctWeekend.shiftGap === null &&
+    row.weekend === null &&
     row.indicators.penibilite.gap === null
   return (
     <li className="rounded-[var(--radius-md)] bg-[var(--color-surface)] px-4 py-3">
@@ -189,7 +201,7 @@ function DoctorCard({
           <ul className="flex flex-col divide-y divide-[var(--color-separator)]">
             {SHOWN.map((k) => {
               const ib = row.indicators[k]
-              const { phrase, action } = verdict(k, ib, thresholds)
+              const { phrase, action } = verdict(k, ib, thresholds, row.weekend)
               return (
                 <li key={k} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5 text-[14px]">
                   <span className="min-w-[7rem] text-[var(--color-text-muted)]">
@@ -200,7 +212,9 @@ function DoctorCard({
                     {action && <span className="font-normal text-[var(--color-text-muted)]"> → {action}</span>}
                   </span>
                   <span className="w-full text-[12px] tabular-nums text-[var(--color-text-muted)] sm:w-auto">
-                    {fmt(k, ib.after)} · {t('balance.target', { v: fmt(k, ib.target) })}
+                    {k === 'pctWeekend'
+                      ? row.weekend && t('balance.weekend.detail', { done: Math.round(row.weekend.done), target: Math.round(row.weekend.target) })
+                      : `${fmt(k, ib.after)} · ${t('balance.target', { v: fmt(k, ib.target) })}`}
                   </span>
                 </li>
               )
@@ -215,9 +229,9 @@ function DoctorCard({
   )
 }
 
-/** Écart qui classe les médecins « en trop » : en shifts (nuits, week-ends) ou en pénibilité. */
+/** Écart qui classe les médecins « en trop » : en heures (week-ends), en shifts (nuits) ou en pénibilité. */
 const overGap = (r: DoctorBalance, k: BalanceIndicator): number =>
-  (k === 'penibilite' ? r.indicators[k].gap : r.indicators[k].shiftGap) ?? 0
+  (k === 'penibilite' ? r.indicators[k].gap : k === 'pctWeekend' ? r.indicators[k].hourGap : r.indicators[k].shiftGap) ?? 0
 
 /** Avec un indicateur d'excès : les 3 médecins les plus en trop d'abord (du plus au moins), puis les autres, ordre inchangé. */
 function mostOverFirst(list: DoctorBalance[], indicator: ExcessChoice): DoctorBalance[] {
