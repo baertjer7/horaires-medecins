@@ -54,6 +54,7 @@ Les comptes sont créés uniquement par les admins : personne ne doit pouvoir s'
    8. `supabase/migrations/0007_evolutions.sql`
    9. `supabase/migrations/0008_derniere_minute.sql`
    10. `supabase/migrations/0009_desiderata_retrait.sql`
+   11. `supabase/migrations/0010_medecin_occasionnel.sql`
 
    Plus simple : le fichier unique `supabase/installation.sql` contient tout cela, dans le bon ordre (les vacances scolaires se placent entre 0006 et 0007).
 
@@ -62,6 +63,8 @@ Les comptes sont créés uniquement par les admins : personne ne doit pouvoir s'
    **Mise à jour d'une base existante (v1.1 → v1.2)** : exécutez seulement `supabase/migrations/0008_derniere_minute.sql`, une seule fois, dans le **SQL Editor**, **avant** de publier la nouvelle version sur `main` (la nouvelle application lit la colonne `last_minute`, qui doit déjà exister). Ne rejouez pas `installation.sql`. La fonction `admin-users` ne change pas : il n'y a rien à recoller.
 
    **Correctif v1.2.1** : exécutez seulement `supabase/migrations/0009_desiderata_retrait.sql`, une seule fois (elle peut être rejouée sans dommage). Elle permet de toujours retirer un desiderata hors campagne. Rien d'autre à faire.
+
+   **Correctif v1.3** (médecins autorisés et occasionnels) : exécutez seulement `supabase/migrations/0010_medecin_occasionnel.sql`, dans le **SQL Editor**, **avant** de publier la nouvelle version sur `main` (la nouvelle application lit la colonne `is_occasional`, qui doit déjà exister). Elle peut être rejouée sans dommage. Ne rejouez pas `installation.sql`. La fonction `admin-users` ne change pas : il n'y a rien à recoller.
 
    Ne les exécutez **qu'une fois chacun**. Si un message d'erreur rouge apparaît, arrêtez-vous et envoyez-le à la personne qui vous aide.
 

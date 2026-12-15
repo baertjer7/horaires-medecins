@@ -19,7 +19,7 @@ vi.mock('../../lib/api/doctors', () => doctorsApi)
 function doctor(id: string, shortName: string, isExternal = false): Doctor {
   return {
     id, displayName: shortName, shortName, color: '1', role: 'utilisateur',
-    isExternal, fixedDays: false, startDate: '2020-01-01', endDate: null,
+    isExternal, isOccasional: false, fixedDays: false, startDate: '2020-01-01', endDate: null,
   }
 }
 

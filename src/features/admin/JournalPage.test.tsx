@@ -14,7 +14,7 @@ vi.mock('../../lib/api/doctors', () => doctorsApi)
 vi.mock('../../lib/api/exportData', () => exportApi)
 
 const doc = (id: string, shortName: string, role: Doctor['role'] = 'utilisateur') => ({
-  id, userId: `u-${id}`, displayName: shortName, shortName, color: '1', role, isExternal: false,
+  id, userId: `u-${id}`, displayName: shortName, shortName, color: '1', role, isExternal: false, isOccasional: false,
   fixedDays: false, startDate: '2020-01-01', endDate: null,
 })
 

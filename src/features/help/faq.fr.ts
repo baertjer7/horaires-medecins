@@ -20,7 +20,7 @@ export const FAQ: FaqEntry[] = [
 2. Touchez « Se connecter ».
 3. À la première connexion, l'app vous demande de choisir un mot de passe personnel (au moins 8 caractères) : saisissez-le deux fois.
 
-Votre identifiant et votre mot de passe provisoire vous sont remis par un admin. Les médecins extérieurs n'ont pas de connexion : ils apparaissent dans le planning, mais n'utilisent pas l'app.`,
+Votre identifiant et votre mot de passe provisoire vous sont remis par un admin. Les médecins extérieurs créés sans login n'ont pas de connexion : ils apparaissent dans le planning, mais n'utilisent pas l'app. Les médecins autorisés et occasionnels peuvent avoir un login, comme les autres.`,
   },
   {
     id: 'mot-de-passe-oublie',
@@ -117,7 +117,7 @@ Votre demande se suit ensuite dans l'onglet « Échanges », sous « Envoyées �
 - le mois est « Publié » : pas « En préparation », ni « Clôturé » ;
 - la date du shift est aujourd'hui ou plus tard : un shift passé ne s'échange plus.
 
-Un admin ne voit pas le bouton tant que le mode « Modifier » est actif : touchez d'abord « Terminé ». Les médecins extérieurs ne participent pas aux échanges.`,
+Un admin ne voit pas le bouton tant que le mode « Modifier » est actif : touchez d'abord « Terminé ». Les médecins sans login ne participent pas aux échanges ; les médecins autorisés et occasionnels, qui ont un login, y participent comme les autres.`,
   },
   {
     id: 'echange-reponse',
@@ -252,10 +252,15 @@ Votre propre rôle et votre propre login ne se modifient pas depuis cet écran.`
   {
     id: 'admin-externes',
     audience: 'admin',
-    q: 'Comment gérer un médecin extérieur ?',
-    a: `À la création, cochez « Médecin extérieur (sans login) » : le médecin n'a ni e-mail ni mot de passe, et n'utilise pas l'app.
+    q: 'Comment gérer un médecin classique, autorisé ou occasionnel ?',
+    a: `Certains médecins ne font que des shifts occasionnels (un week-end de temps en temps) : ils ne doivent pas fausser les statistiques des autres. Dans « Gestion » › « Médecins », ouvrez la fiche du médecin et choisissez sa « Catégorie », puis touchez « Enregistrer » :
+- « Médecin classique » : il compte dans les statistiques ;
+- « Médecin autorisé » : il peut avoir un login, mais il est hors statistiques ;
+- « Médecin occasionnel » : il a un login, mais il est hors statistiques.
 
-Il est rangé dans le groupe « Extérieurs » de la liste. Dans la bulle de choix, il apparaît à part, dans « Médecins extérieurs », sous les autres médecins : vous pouvez l'attribuer à une case comme les autres. Il ne participe pas aux échanges.`,
+La mention « Hors statistiques » rappelle que le médecin est écarté de toutes les statistiques : équité, congés, balance, cibles et moyennes. Il reste attribuable à une case comme les autres.
+
+À la création, cochez « Médecin extérieur (sans login) » pour un médecin qui n'a ni e-mail ni mot de passe et n'utilise pas l'app. Dans la liste, les médecins autorisés et extérieurs sont dans « Extérieurs et autorisés », les occasionnels dans « Occasionnels ». Dans la bulle de choix, ils apparaissent à part, dans « Hors statistiques », sous les autres médecins. Tout médecin qui a un login peut participer aux échanges, quelle que soit sa catégorie ; sans login, il ne le peut pas.`,
   },
   {
     id: 'admin-depart',
@@ -264,7 +269,7 @@ Il est rangé dans le groupe « Extérieurs » de la liste. Dans la bulle de cho
     a: `Ouvrez sa fiche dans « Gestion » › « Médecins ». Sa fiche et son historique sont toujours conservés.
 
 - Médecin avec login : touchez « Supprimer le login », indiquez la « Date de départ », puis « Confirmer la suppression ». Son accès à l'app est retiré, il passe dans le groupe « Partis » et n'est plus proposé après cette date.
-- Médecin extérieur : touchez « Marquer comme parti », indiquez la « Date de départ », puis « Confirmer le départ ».
+- Médecin sans login (extérieur) : touchez « Marquer comme parti », indiquez la « Date de départ », puis « Confirmer le départ ».
 - « Supprimer définitivement » : possible seulement si le médecin n'a aucun historique (shifts, congés, échanges, alertes). L'action est irréversible. Sinon, utilisez l'une des deux options précédentes.`,
   },
   {
@@ -283,9 +288,9 @@ Au-dessus de la grille, la section « Fériés à venir » aide à répartir les
     id: 'admin-suggestions',
     audience: 'admin',
     q: 'Dans quel ordre la bulle présente-t-elle les médecins ?',
-    a: `La bulle ne fait pas de suggestion : elle présente tous les médecins par ordre alphabétique, puis les « Médecins extérieurs » à part. C'est vous qui choisissez.
+    a: `La bulle ne fait pas de suggestion : elle présente tous les médecins par ordre alphabétique, puis les médecins « Hors statistiques » à part. C'est vous qui choisissez.
 
-Une seule exception, pour les 24 heures : sur une case de nuit, le médecin déjà encodé le même jour sur le shift de jour correspondant est proposé en tête. Le J1 est proposé en tête du N1, le J2 en tête du N2. Le X n'a pas de nuit correspondante.
+Une seule exception, pour les 24 heures : sur une case de nuit, le médecin déjà encodé le même jour sur le shift de jour correspondant est proposé en tête. Le J1 est proposé en tête du N1, le J2 en tête du N2, y compris pour un médecin « Hors statistiques ». Le X n'a pas de nuit correspondante.
 
 Des étiquettes à côté des noms préviennent d'un obstacle, sans changer l'ordre : « congé » (congé validé), « desiderata », « déjà ce jour » (un autre shift le même jour). L'étiquette « desiderata · dernière minute », en ambre, est un simple signal.
 
@@ -401,7 +406,7 @@ Touchez « Voir dans le planning » pour corriger la case, ou « Retirer » (ave
 - « Congés » : congés validés, vacances scolaires et demandes refusées ;
 - « Fériés à venir ».
 
-Les couleurs sont des indicateurs : elles ne bloquent rien.`,
+Les médecins autorisés et occasionnels (« Hors statistiques ») n'y figurent pas et n'entrent dans aucune moyenne.\n\nLes couleurs sont des indicateurs : elles ne bloquent rien.`,
   },
   {
     id: 'admin-stats-debut',

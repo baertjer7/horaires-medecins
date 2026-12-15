@@ -1,4 +1,5 @@
 import { addDays } from './calendar'
+import { countsInStats } from './doctors'
 import type { Doctor, IsoDate, LeaveRequest, SchoolHoliday } from './types'
 
 export interface LeaveMetrics {
@@ -47,7 +48,7 @@ export function computeLeaveStats(input: {
     schoolHolidays.some((h) => h.startDate <= end && h.endDate >= start)
 
   const active = doctors.filter(
-    (d) => !d.isExternal && d.startDate <= yearEnd && (d.endDate === null || d.endDate >= yearStart),
+    (d) => countsInStats(d) && d.startDate <= yearEnd && (d.endDate === null || d.endDate >= yearStart),
   )
 
   const base = active.map((doc) => {

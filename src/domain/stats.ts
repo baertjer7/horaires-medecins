@@ -1,4 +1,5 @@
 import { belgianHolidays, isHolidayPost, isWeekendPost, partOf, postHours, weekday } from './calendar'
+import { countsInStats } from './doctors'
 import { coefficientFor } from './penibilite'
 import type { Assignment, Doctor, IsoDate, Settings, Thresholds } from './types'
 
@@ -109,7 +110,7 @@ export function computeEquity(input: {
     for (const [d, label] of belgianHolidays(y, settings.holidayOverrides)) holidays.set(d, label)
   }
 
-  const eligible = doctors.filter((d) => !d.isExternal && (period === null || overlapsPeriod(d, period)))
+  const eligible = doctors.filter((d) => countsInStats(d) && (period === null || overlapsPeriod(d, period)))
   const rows = new Map<string, DoctorMetrics>()
   const weightedCoef = new Map<string, number>()
   const holidayDates = new Map<string, Set<IsoDate>>()

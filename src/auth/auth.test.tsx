@@ -28,7 +28,7 @@ const base = {
   shortName: 'Martin',
   color: '#3b5b8c',
   role: 'utilisateur' as const,
-  isExternal: false,
+  isExternal: false, isOccasional: false,
   fixedDays: false,
   startDate: '2024-01-01',
   endDate: null,

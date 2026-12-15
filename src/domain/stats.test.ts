@@ -4,7 +4,7 @@ import { activeMonthsIn, clipToStatsStart, computeEquity, deviationLevel, samePe
 
 const doc = (id: string, over: Partial<Doctor> = {}): Doctor => ({
   id, displayName: id, shortName: id, color: '#000', role: 'utilisateur',
-  isExternal: false, fixedDays: false, startDate: '2020-01-01', endDate: null, ...over,
+  isExternal: false, isOccasional: false, fixedDays: false, startDate: '2020-01-01', endDate: null, ...over,
 })
 let n = 0
 const asg = (date: string, post: PostCode, doctorId: string): Assignment => ({
@@ -39,6 +39,14 @@ describe('computeEquity', () => {
   it('externes exclus', () => {
     const a = [asg('2027-03-02', 'J1', 'A'), asg('2027-03-02', 'N1', 'X')]
     const doctors = [doc('A'), doc('X', { isExternal: true })]
+    const r = computeEquity({ assignments: a, doctors, settings: S, period: year })
+    expect(r.rows.map((x) => x.doctorId)).toEqual(['A'])
+    expect(r.group.pctNight).toBe(0)
+  })
+
+  it('médecins autorisés (avec login) et occasionnels exclus des statistiques', () => {
+    const a = [asg('2027-03-02', 'J1', 'A'), asg('2027-03-02', 'N1', 'X'), asg('2027-03-03', 'N1', 'O')]
+    const doctors = [doc('A'), doc('X', { isExternal: true, hasLogin: true }), doc('O', { isOccasional: true })]
     const r = computeEquity({ assignments: a, doctors, settings: S, period: year })
     expect(r.rows.map((x) => x.doctorId)).toEqual(['A'])
     expect(r.group.pctNight).toBe(0)

@@ -35,6 +35,7 @@ const ROLES: Doctor['role'][] = ['utilisateur', 'admin1', 'admin2']
 const GROUPS: [DoctorGroup, MessageKey][] = [
   ['actif', 'doctors.group.actif'],
   ['exterieur', 'doctors.group.exterieur'],
+  ['occasionnel', 'doctors.group.occasionnel'],
   ['parti', 'doctors.group.parti'],
 ]
 
@@ -162,7 +163,10 @@ function DoctorRow({ doctor, open, onToggle }: { doctor: AdminDoctor; open: bool
   const details = [
     departed ? t('doctors.departedLastMonth', { month: lastMonthLabel(doctor.endDate!, lang) }) : null,
     doctor.shortName,
-    doctor.isExternal ? t('doctors.external') : t(`role.${doctor.role}`),
+    // Sans login (extérieur) : pas de rôle ; avec login : rôle, puis catégorie hors statistiques.
+    doctor.isExternal && !doctor.hasLogin ? t('doctors.external') : t(`role.${doctor.role}`),
+    doctor.isExternal && doctor.hasLogin ? t('doctors.authorizedLower') : null,
+    doctor.isOccasional && !doctor.isExternal ? t('doctors.occasionalLower') : null,
     doctor.email,
     doctor.fixedDays ? t('doctors.fixedDaysLower') : null,
   ].filter(Boolean)
@@ -179,6 +183,37 @@ function DoctorRow({ doctor, open, onToggle }: { doctor: AdminDoctor; open: bool
         <span className="truncate text-sm text-[var(--color-text-muted)]">{details.join(' · ')}</span>
       </span>
     </button>
+  )
+}
+
+type Category = 'regular' | 'authorized' | 'occasional'
+const CATEGORIES: [Category, MessageKey][] = [
+  ['regular', 'doctors.category.regular'],
+  ['authorized', 'doctors.category.authorized'],
+  ['occasional', 'doctors.category.occasional'],
+]
+const categoryOf = (d: Pick<Doctor, 'isExternal' | 'isOccasional'>): Category =>
+  d.isExternal ? 'authorized' : d.isOccasional ? 'occasional' : 'regular'
+
+/** Médecin classique, autorisé ou occasionnel : les deux dernières catégories sont hors statistiques. */
+function CategoryPicker({ id, value, onChange }: { id: string; value: Category; onChange(c: Category): void }) {
+  const t = useT()
+  const labelId = `categorie-${id}`
+  return (
+    <div role="radiogroup" aria-labelledby={labelId} className="flex flex-col gap-2">
+      <span id={labelId} className="text-sm text-[var(--color-text-muted)]">
+        {t('doctors.category')}
+      </span>
+      {CATEGORIES.map(([c, key]) => (
+        <label key={c} className="flex items-center gap-3">
+          <input type="radio" name={labelId} checked={value === c} onChange={() => onChange(c)} />
+          {t(key)}
+        </label>
+      ))}
+      {value !== 'regular' && (
+        <p className="text-sm text-[var(--color-text-muted)]">{t('doctors.outOfStats')}</p>
+      )}
+    </div>
   )
 }
 
@@ -411,6 +446,7 @@ function DoctorEditor({
   const [color, setColor] = useState(doctor.color)
   const [role, setRole] = useState(doctor.role)
   const [fixedDays, setFixedDays] = useState(doctor.fixedDays)
+  const [category, setCategory] = useState<Category>(categoryOf(doctor))
   const [confirmDeparture, setConfirmDeparture] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [endDate, setEndDate] = useState(today)
@@ -439,7 +475,11 @@ function DoctorEditor({
       return
     }
     void run(async () => {
-      await updateDoctor(doctor.id, { displayName: displayName.trim(), shortName, color, role, fixedDays })
+      await updateDoctor(doctor.id, { displayName: displayName.trim(), shortName, color, role,
+        fixedDays,
+        isExternal: category === 'authorized',
+        isOccasional: category === 'occasional',
+      })
       setSaved(true)
     })
   }
@@ -501,7 +541,7 @@ function DoctorEditor({
           />
         </label>
       </div>
-      {!doctor.isExternal && (
+      {(doctor.hasLogin || !doctor.isExternal) && (
         <label className={labelClass}>
           {t('doctors.role')}
           <select
@@ -518,6 +558,7 @@ function DoctorEditor({
           </select>
         </label>
       )}
+      <CategoryPicker id={doctor.id} value={category} onChange={setCategory} />
       <ColorPicker value={color} onChange={setColor} />
       <label className="flex items-center gap-3">
         <input type="checkbox" checked={fixedDays} onChange={(e) => setFixedDays(e.target.checked)} />

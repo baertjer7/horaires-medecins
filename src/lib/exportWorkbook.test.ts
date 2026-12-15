@@ -6,7 +6,7 @@ import type { ExportData } from './exportWorkbook'
 
 const doctor = (id: string, short: string, extra: Partial<ExportData['doctors'][number]> = {}) => ({
   id, user_id: `u-${id}`, display_name: `Dr ${short}`, short_name: short, email: null, role: 'utilisateur',
-  is_external: false, fixed_days: false, start_date: '2020-01-01', end_date: null, ...extra,
+  is_external: false, is_occasional: false, fixed_days: false, start_date: '2020-01-01', end_date: null, ...extra,
 })
 
 const data: ExportData = {

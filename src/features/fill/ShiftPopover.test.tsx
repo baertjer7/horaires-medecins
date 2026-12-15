@@ -7,7 +7,7 @@ import { I18nProvider } from '../../i18n'
 import ShiftPopover from './ShiftPopover'
 
 const doc = (id: string, shortName: string, isExternal = false, over: Partial<Doctor> = {}): Doctor => ({
-  id, displayName: shortName, shortName, color: '1', role: 'utilisateur', isExternal, fixedDays: false,
+  id, displayName: shortName, shortName, color: '1', role: 'utilisateur', isExternal, isOccasional: false, fixedDays: false,
   startDate: '2020-01-01', endDate: null, ...over,
 })
 
@@ -77,7 +77,7 @@ describe('ShiftPopover', () => {
     expect(within(dialog).queryByRole('group', { name: /Même médecin/ })).toBeNull()
     const doctors = within(dialog).getByRole('group', { name: 'Médecins' })
     expect(names(doctors)).toEqual(['Alice', 'Bernard', 'Carole', 'Denis', 'Étienne', 'Olivier · pas encore arrivé', 'Zoé'])
-    expect(names(within(dialog).getByRole('group', { name: 'Médecins extérieurs' }))).toEqual(['Dupont'])
+    expect(names(within(dialog).getByRole('group', { name: 'Hors statistiques' }))).toEqual(['Dupont'])
     expect(within(dialog).queryByText(/sous la cible/)).toBeNull()
   })
 
@@ -91,6 +91,16 @@ describe('ShiftPopover', () => {
     ])
     const all = within(dialog).getAllByRole('button').map((b) => b.textContent)
     expect(all.slice(0, 2)).toEqual(['Laisser vide', 'Zoé'])
+  })
+
+  it('nuit : un médecin hors statistiques titulaire du jour passe en tête (24 h), sans doublon', () => {
+    renderPopover({ post: 'N1', dayPartnerId: 'x' })
+    const dialog = screen.getByRole('dialog')
+    const names = (el: HTMLElement) => within(el).getAllByRole('button').map((b) => b.textContent)
+    expect(names(within(dialog).getByRole('group', { name: 'Même médecin que le J1 (24 h)' }))).toEqual(['Dupont'])
+    expect(within(dialog).queryByRole('group', { name: 'Hors statistiques' })).toBeNull()
+    const all = within(dialog).getAllByRole('button').map((b) => b.textContent)
+    expect(all.slice(0, 2)).toEqual(['Laisser vide', 'Dupont'])
   })
 
   it('jour : pas de médecin en tête, même si un partenaire est donné', () => {
@@ -257,7 +267,7 @@ describe('ShiftPopover', () => {
     expect(screen.getByRole('dialog', { name: 'zaterdag 9 januari — Dagshift 2' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Leeg laten' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Artsen' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Toegelaten artsen' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Buiten de statistieken' })).toBeInTheDocument()
   })
 
   it('en néerlandais, la tête de nuit est traduite', () => {

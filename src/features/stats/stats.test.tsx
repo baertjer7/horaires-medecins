@@ -20,7 +20,7 @@ vi.mock('../../lib/api/leave', () => leaveApi)
 
 const doc = (id: string, over: Partial<Doctor> = {}): Doctor => ({
   id, displayName: id, shortName: id, color: '1', role: 'utilisateur',
-  isExternal: false, fixedDays: false, startDate: '2020-01-01', endDate: null, ...over,
+  isExternal: false, isOccasional: false, fixedDays: false, startDate: '2020-01-01', endDate: null, ...over,
 })
 let n = 0
 const asg = (date: string, post: PostCode, doctorId: string): Assignment => ({

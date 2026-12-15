@@ -105,7 +105,12 @@ export function asService<T>(fn: (c: pg.ClientBase) => Promise<T>): Promise<T> {
 export interface CreateDoctorOpts {
   name: string
   role?: 'utilisateur' | 'admin1' | 'admin2'
+  /** Médecin extérieur sans login. */
   external?: boolean
+  /** Médecin autorisé : is_external = true, mais avec login. */
+  authorized?: boolean
+  /** Médecin occasionnel : is_occasional = true, avec login. */
+  occasional?: boolean
   startDate?: string
   endDate?: string
 }
@@ -124,17 +129,18 @@ export async function createDoctor(
     }
     const d = await c.query(
       `insert into public.doctors
-         (user_id, display_name, short_name, color, email, role, is_external, start_date, end_date)
-       values ($1, $2, $2, '#888888', $3, $4, $5, coalesce($6::date, current_date), $7)
+         (user_id, display_name, short_name, color, email, role, is_external, is_occasional, start_date, end_date)
+       values ($1, $2, $2, '#888888', $3, $4, $5, $8, coalesce($6::date, current_date), $7)
        returning id`,
       [
         userId,
         opts.name,
         email,
         opts.role ?? 'utilisateur',
-        opts.external ?? false,
+        (opts.external ?? false) || (opts.authorized ?? false),
         opts.startDate ?? null,
         opts.endDate ?? null,
+        opts.occasional ?? false,
       ],
     )
     return { doctorId: d.rows[0].id as string, userId }

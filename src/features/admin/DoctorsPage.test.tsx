@@ -30,7 +30,7 @@ function doctor(over: Partial<AdminDoctor>): AdminDoctor {
     shortName: 'Martin',
     color: '1',
     role: 'utilisateur',
-    isExternal: false,
+    isExternal: false, isOccasional: false,
     fixedDays: false,
     startDate: '2024-01-01',
     endDate: null,
@@ -44,6 +44,8 @@ const doctors = [
   doctor({ id: 'd0', displayName: 'Moi Admin', shortName: 'Admin', color: '4', role: 'admin1', email: 'moi@example.be' }),
   doctor({}),
   doctor({ id: 'd2', displayName: 'Paul Durand', shortName: 'Durand', color: '2', isExternal: true, email: null, hasLogin: false }),
+  doctor({ id: 'd4', displayName: 'Luc Occasionnel', shortName: 'Occ', color: '5', isOccasional: true, email: 'luc@exemple.test' }),
+  doctor({ id: 'd5', displayName: 'Eva Autorisée', shortName: 'Autor', color: '6', isExternal: true, email: 'eva@exemple.test' }),
   doctor({ id: 'd3', displayName: 'Anne Leroy', shortName: 'Leroy', color: '3', endDate: '2020-06-30', hasLogin: false }),
 ]
 
@@ -76,8 +78,58 @@ describe('DoctorsPage', () => {
     renderPage()
     const actifs = await screen.findByRole('region', { name: 'Actifs' })
     expect(within(actifs).getByText('Jeanne Martin')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Extérieurs' })).getByText('Paul Durand')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Extérieurs et autorisés' })).getByText('Paul Durand')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Partis' })).getByText('Anne Leroy')).toBeInTheDocument()
+  })
+
+  it('classe les médecins occasionnels et autorisés (avec login) et affiche leur catégorie', async () => {
+    renderPage()
+    const occ = await screen.findByRole('region', { name: 'Occasionnels' })
+    expect(within(occ).getByText('Luc Occasionnel')).toBeInTheDocument()
+    expect(within(occ).getByText(/Occ · utilisateur · occasionnel · luc@exemple.test/)).toBeInTheDocument()
+    const ext = screen.getByRole('region', { name: 'Extérieurs et autorisés' })
+    expect(within(ext).getByText(/Autor · utilisateur · autorisé · eva@exemple.test/)).toBeInTheDocument()
+    expect(within(ext).getByText(/Durand · extérieur/)).toBeInTheDocument()
+  })
+
+  it('fiche : catégorie classique / autorisé / occasionnel, exclusives, avec l’indication « Hors statistiques »', async () => {
+    api.updateDoctor.mockResolvedValue(undefined)
+    renderPage()
+    const row = await openDoctor('Jeanne Martin')
+    const group = within(row).getByRole('radiogroup', { name: 'Catégorie' })
+    const classic = within(group).getByRole('radio', { name: 'Médecin classique' })
+    const authorized = within(group).getByRole('radio', { name: 'Médecin autorisé' })
+    const occasional = within(group).getByRole('radio', { name: 'Médecin occasionnel' })
+    expect(classic).toBeChecked()
+    expect(within(row).queryByText('Hors statistiques')).not.toBeInTheDocument()
+    await userEvent.click(occasional)
+    expect(occasional).toBeChecked()
+    expect(classic).not.toBeChecked()
+    expect(within(row).getByText('Hors statistiques')).toBeInTheDocument()
+    await userEvent.click(authorized)
+    expect(occasional).not.toBeChecked()
+    expect(authorized).toBeChecked()
+    await userEvent.click(occasional)
+    await userEvent.click(within(row).getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() =>
+      expect(api.updateDoctor).toHaveBeenCalledWith('d1', expect.objectContaining({ isExternal: false, isOccasional: true })),
+    )
+    expect(await within(row).findByRole('status')).toHaveTextContent('Enregistré')
+  })
+
+  it('fiche : « Médecin autorisé » est enregistré dans isExternal ; un médecin avec login garde son rôle et ses actions', async () => {
+    api.updateDoctor.mockResolvedValue(undefined)
+    renderPage()
+    const row = await openDoctor('Eva Autorisée')
+    expect(within(row).getByRole('radio', { name: 'Médecin autorisé' })).toBeChecked()
+    expect(within(row).getByLabelText('Rôle')).toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: 'Réinitialiser le mot de passe' })).toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: 'Supprimer le login' })).toBeInTheDocument()
+    await userEvent.click(within(row).getByRole('radio', { name: 'Médecin classique' }))
+    await userEvent.click(within(row).getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() =>
+      expect(api.updateDoctor).toHaveBeenCalledWith('d5', expect.objectContaining({ isExternal: false, isOccasional: false })),
+    )
   })
 
   it('un parti est en rouge avec son dernier mois', async () => {

@@ -31,7 +31,7 @@ vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => auth.value }))
 function doctor(id: string, shortName: string, color: string): Doctor {
   return {
     id, displayName: shortName, shortName, color, role: 'utilisateur',
-    isExternal: false, fixedDays: false, startDate: '2020-01-01', endDate: null,
+    isExternal: false, isOccasional: false, fixedDays: false, startDate: '2020-01-01', endDate: null,
   }
 }
 

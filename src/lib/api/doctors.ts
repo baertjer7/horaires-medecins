@@ -13,6 +13,7 @@ interface DoctorRow {
   color: string
   role: Doctor['role']
   is_external: boolean
+  is_occasional: boolean
   fixed_days: boolean
   start_date: string
   end_date: string | null
@@ -21,7 +22,7 @@ interface DoctorRow {
   user_id?: string | null
 }
 
-const COLUMNS = 'id, display_name, short_name, color, role, is_external, fixed_days, start_date, end_date'
+const COLUMNS = 'id, display_name, short_name, color, role, is_external, is_occasional, fixed_days, start_date, end_date'
 
 function toDoctor(r: DoctorRow): Doctor {
   return {
@@ -31,6 +32,7 @@ function toDoctor(r: DoctorRow): Doctor {
     color: r.color,
     role: r.role,
     isExternal: r.is_external,
+    isOccasional: r.is_occasional,
     fixedDays: r.fixed_days,
     startDate: r.start_date,
     endDate: r.end_date,
@@ -53,9 +55,10 @@ export async function getMyDoctor(): Promise<MyDoctor | null> {
 }
 
 export async function listDoctors(): Promise<Doctor[]> {
-  const { data, error } = await supabase.from('doctors').select(COLUMNS).order('short_name')
+  // user_id sert seulement à savoir si le médecin a un login (échanges) ; l'identifiant n'est pas conservé.
+  const { data, error } = await supabase.from('doctors').select(`${COLUMNS}, user_id`).order('short_name')
   if (error) throw error
-  return (data as DoctorRow[]).map(toDoctor)
+  return (data as DoctorRow[]).map((r) => ({ ...toDoctor(r), hasLogin: r.user_id != null }))
 }
 
 // ─────────────────────────────────────────────────────────────── Gestion (admins)
@@ -174,6 +177,10 @@ export interface DoctorUpdate {
   color: string
   role: Doctor['role']
   fixedDays: boolean
+  /** Médecin autorisé (hors statistiques) ; exclusif avec isOccasional. */
+  isExternal: boolean
+  /** Médecin occasionnel (hors statistiques). */
+  isOccasional: boolean
 }
 
 /** Mise à jour directe (RLS : admins seulement). */
@@ -186,6 +193,8 @@ export async function updateDoctor(id: string, u: DoctorUpdate): Promise<void> {
       color: u.color,
       role: u.role,
       fixed_days: u.fixedDays,
+      is_external: u.isExternal,
+      is_occasional: u.isOccasional,
     })
     .eq('id', id)
     .select('id')

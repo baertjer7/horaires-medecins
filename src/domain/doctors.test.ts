@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { doctorGroup, generateTempPassword, isShortNameTaken, nextColorKey, PASSWORD_ALPHABET } from './doctors'
+import { countsInStats, doctorGroup, generateTempPassword, isShortNameTaken, nextColorKey, PASSWORD_ALPHABET } from './doctors'
 
 describe('nextColorKey', () => {
   it('prend la première teinte libre', () => {
@@ -23,15 +23,29 @@ describe('generateTempPassword', () => {
   })
 })
 
+describe('countsInStats', () => {
+  const d = {
+    id: 'd1', displayName: 'Jeanne Martin', shortName: 'Martin', color: '1', role: 'utilisateur' as const,
+    isExternal: false, isOccasional: false, fixedDays: false, startDate: '2024-01-01', endDate: null,
+  }
+  it('seul le médecin classique compte dans les statistiques', () => {
+    expect(countsInStats(d)).toBe(true)
+    expect(countsInStats({ ...d, isExternal: true })).toBe(false)
+    expect(countsInStats({ ...d, isOccasional: true })).toBe(false)
+  })
+})
+
 describe('doctorGroup / isShortNameTaken', () => {
   const d = {
     id: 'd1', displayName: 'Jeanne Martin', shortName: 'Martin', color: '1', role: 'utilisateur' as const,
-    isExternal: false, fixedDays: false, startDate: '2024-01-01', endDate: null,
+    isExternal: false, isOccasional: false, fixedDays: false, startDate: '2024-01-01', endDate: null,
   }
 
   it('classe actifs, extérieurs et partis', () => {
     expect(doctorGroup(d, '2027-01-01')).toBe('actif')
     expect(doctorGroup({ ...d, isExternal: true }, '2027-01-01')).toBe('exterieur')
+    expect(doctorGroup({ ...d, isOccasional: true }, '2027-01-01')).toBe('occasionnel')
+    expect(doctorGroup({ ...d, isExternal: true, endDate: '2026-12-31' }, '2027-01-01')).toBe('parti')
     expect(doctorGroup({ ...d, endDate: '2026-12-31' }, '2027-01-01')).toBe('parti')
     expect(doctorGroup({ ...d, endDate: '2027-01-31' }, '2027-01-01')).toBe('actif')
   })

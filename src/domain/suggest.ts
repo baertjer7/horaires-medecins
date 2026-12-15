@@ -1,4 +1,5 @@
 import { addDays, belgianHolidays, isHolidayPost, isWeekendPost, partOf } from './calendar'
+import { countsInStats } from './doctors'
 import { structuralTargets } from './balance'
 import { computeEquity, type DoctorMetrics, type Period } from './stats'
 import type {
@@ -35,7 +36,7 @@ export function indicatorFor(date: IsoDate, post: PostCode, holidays: Map<IsoDat
 }
 
 const isActiveOn = (d: Doctor, date: IsoDate): boolean =>
-  !d.isExternal && d.startDate <= date && (d.endDate === null || d.endDate >= date)
+  countsInStats(d) && d.startDate <= date && (d.endDate === null || d.endDate >= date)
 
 const byName = (a: Doctor, b: Doctor): number => a.displayName.localeCompare(b.displayName, 'fr')
 

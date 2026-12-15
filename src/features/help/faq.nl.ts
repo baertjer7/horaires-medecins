@@ -15,7 +15,7 @@ export const FAQ: FaqEntry[] = [
 2. Tik op "Aanmelden".
 3. Bij de eerste aanmelding vraagt de app u een persoonlijk wachtwoord te kiezen (minstens 8 tekens): voer het twee keer in.
 
-Uw login en uw tijdelijk wachtwoord krijgt u van een admin. Toegelaten artsen hebben geen login: ze staan wel in de planning, maar gebruiken de app niet.`,
+Uw login en uw tijdelijk wachtwoord krijgt u van een admin. Toegelaten artsen die zonder login zijn aangemaakt hebben geen login: ze staan wel in de planning, maar gebruiken de app niet. Toegelaten en occasionele artsen kunnen wel een login hebben, zoals de anderen.`,
   },
   {
     id: 'mot-de-passe-oublie',
@@ -112,7 +112,7 @@ Daarna volgt u uw aanvraag op in het tabblad "Ruilen", onder "Verzonden".`,
 - de maand is "Gepubliceerd": niet "In voorbereiding" en niet "Afgesloten";
 - de datum van de shift is vandaag of later: een shift uit het verleden kan niet meer geruild worden.
 
-Een admin ziet de knop niet zolang de modus "Bewerken" actief is: tik eerst op "Klaar". Toegelaten artsen nemen niet deel aan ruilen.`,
+Een admin ziet de knop niet zolang de modus "Bewerken" actief is: tik eerst op "Klaar". Artsen zonder login nemen niet deel aan ruilen; toegelaten en occasionele artsen, die een login hebben, doen mee zoals de anderen.`,
   },
   {
     id: 'echange-reponse',
@@ -247,10 +247,15 @@ Uw eigen rol en uw eigen login kunt u niet vanuit dit scherm wijzigen.`,
   {
     id: 'admin-externes',
     audience: 'admin',
-    q: 'Hoe beheer ik een toegelaten arts?',
-    a: `Vink bij het aanmaken "Toegelaten arts (zonder login)" aan: de arts heeft geen e-mailadres of wachtwoord en gebruikt de app niet.
+    q: 'Hoe beheer ik een gewone, toegelaten of occasionele arts?',
+    a: `Sommige artsen doen maar af en toe een shift (af en toe een weekend): ze mogen de statistieken van de anderen niet vertekenen. Open in "Beheer" › "Artsen" het overzicht van de arts en kies zijn "Categorie", tik daarna op "Opslaan":
+- "Gewone arts": hij telt mee in de statistieken;
+- "Toegelaten arts": hij kan een login hebben, maar valt buiten de statistieken;
+- "Occasionele arts": hij heeft een login, maar valt buiten de statistieken.
 
-Hij staat in de groep "Toegelaten artsen" van de lijst. In het keuzevenster staat hij apart, onder "Toegelaten artsen", onder de andere artsen: u kunt hem aan een vakje toewijzen zoals de anderen. Hij neemt niet deel aan ruilen.`,
+De vermelding "Buiten de statistieken" herinnert eraan dat de arts uit alle statistieken wordt gehaald: verdeling, verlof, balans, streefcijfers en gemiddelden. Hij blijft toewijsbaar aan een vakje zoals de anderen.
+
+Vink bij het aanmaken "Toegelaten arts (zonder login)" aan voor een arts zonder e-mailadres of wachtwoord die de app niet gebruikt. In de lijst staan de toegelaten artsen in "Toegelaten artsen", de occasionele in "Occasionele artsen". In het keuzevenster staan ze apart, onder "Buiten de statistieken", onder de andere artsen. Elke arts met een login kan aan ruilen deelnemen, wat zijn categorie ook is; zonder login kan dat niet.`,
   },
   {
     id: 'admin-depart',
@@ -259,7 +264,7 @@ Hij staat in de groep "Toegelaten artsen" van de lijst. In het keuzevenster staa
     a: `Open zijn dossier in "Beheer" › "Artsen". Zijn dossier en geschiedenis blijven altijd bewaard.
 
 - Arts met login: tik op "Login verwijderen", vul de "Vertrekdatum" in en tik op "Verwijdering bevestigen". Zijn toegang tot de app wordt ingetrokken, hij komt in de groep "Vertrokken" en wordt na die datum niet meer voorgesteld.
-- Toegelaten arts: tik op "Als vertrokken markeren", vul de "Vertrekdatum" in en tik op "Vertrek bevestigen".
+- Arts zonder login (toegelaten): tik op "Als vertrokken markeren", vul de "Vertrekdatum" in en tik op "Vertrek bevestigen".
 - "Definitief verwijderen": enkel mogelijk als de arts geen geschiedenis heeft (shifts, verlof, ruilen, meldingen). Dit kan niet ongedaan worden gemaakt. Gebruik anders een van de twee vorige opties.`,
   },
   {
@@ -278,9 +283,9 @@ Boven het rooster helpt de sectie "Komende feestdagen" om de feestdagen van de k
     id: 'admin-suggestions',
     audience: 'admin',
     q: 'In welke volgorde toont het keuzevenster de artsen?',
-    a: `Het keuzevenster doet geen suggesties: het toont alle artsen in alfabetische volgorde, daarna apart de "Toegelaten artsen". U kiest zelf.
+    a: `Het keuzevenster doet geen suggesties: het toont alle artsen in alfabetische volgorde, daarna apart de artsen "Buiten de statistieken". U kiest zelf.
 
-Eén uitzondering, voor de 24 uur: in een nachtvakje staat de arts die dezelfde dag al op de overeenkomstige dagshift staat bovenaan. De D1 staat bovenaan bij de N1, de D2 bij de N2. De X heeft geen overeenkomstige nacht.
+Eén uitzondering, voor de 24 uur: in een nachtvakje staat de arts die dezelfde dag al op de overeenkomstige dagshift staat bovenaan. De D1 staat bovenaan bij de N1, de D2 bij de N2, ook voor een arts "Buiten de statistieken". De X heeft geen overeenkomstige nacht.
 
 Labels naast de namen waarschuwen voor een hindernis, zonder de volgorde te veranderen: "verlof" (goedgekeurd verlof), "desiderata", "al die dag" (al een andere shift op dezelfde dag). Het label "desiderata · last-minute", in amber, is enkel een signaal.
 
@@ -396,7 +401,7 @@ Tik op "Bekijken in de planning" om het vakje te corrigeren, of op "Melding wegn
 - "Verlof": goedgekeurd verlof, schoolvakanties en geweigerde aanvragen;
 - "Komende feestdagen".
 
-De kleuren zijn indicatoren: ze blokkeren niets.`,
+Toegelaten en occasionele artsen ("Buiten de statistieken") komen er niet in voor en tellen in geen enkel gemiddelde mee.\n\nDe kleuren zijn indicatoren: ze blokkeren niets.`,
   },
   {
     id: 'admin-stats-debut',

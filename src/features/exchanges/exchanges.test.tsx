@@ -50,7 +50,7 @@ vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => auth.value }))
 function doctor(id: string, shortName: string, isExternal = false): Doctor {
   return {
     id, displayName: `Dr ${shortName}`, shortName, color: '3', role: 'utilisateur',
-    isExternal, fixedDays: false, startDate: '2020-01-01', endDate: null,
+    isExternal, isOccasional: false, fixedDays: false, startDate: '2020-01-01', endDate: null,
   }
 }
 
@@ -91,11 +91,24 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('NewRequestDialog', () => {
-  function renderDialog() {
+  function renderDialog(list: Doctor[] = doctors) {
     return render(
-      <NewRequestDialog assignment={mine} doctors={doctors} meId="d0" onClose={vi.fn()} onCreated={vi.fn()} />,
+      <NewRequestDialog assignment={mine} doctors={list} meId="d0" onClose={vi.fn()} onCreated={vi.fn()} />,
     )
   }
+
+  it('collègues : les médecins autorisés et occasionnels AVEC login y sont, pas ceux sans login', () => {
+    const withLogin = (d: Doctor, over: Partial<Doctor>): Doctor => ({ ...d, ...over })
+    renderDialog([
+      ...doctors, // Dupont : extérieur, hasLogin non renseigné → exclu
+      withLogin(doctor('x2', 'Autorise', true), { hasLogin: true }),
+      withLogin(doctor('o1', 'Occasionnel'), { isOccasional: true, hasLogin: true }),
+      withLogin(doctor('x3', 'SansLogin', true), { hasLogin: false }),
+    ])
+    const colleague = screen.getByRole('combobox', { name: 'Collègue' })
+    const options = within(colleague).getAllByRole('option').map((o) => o.textContent)
+    expect(options).toEqual(['Choisir…', 'Autorise', 'Bernard', 'Leroy', 'Occasionnel'])
+  })
 
   it('n’affiche le choix du shift en retour que pour « Échanger » + « À un collègue »', async () => {
     exchangesApi.listUpcomingPosts.mockResolvedValue([{ id: 'b1', date: '2027-01-25', post: 'N2' }])

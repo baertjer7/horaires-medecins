@@ -7,10 +7,11 @@ import { adminUsersMessage, createDoctor, removeLogin, updateDoctor } from './do
 const invoke = vi.hoisted(() => vi.fn())
 const eq = vi.hoisted(() => vi.fn())
 const select = vi.hoisted(() => vi.fn())
+const update = vi.hoisted(() => vi.fn())
 vi.mock('../supabase', () => ({
   supabase: {
     functions: { invoke },
-    from: () => ({ update: () => ({ eq: (...a: unknown[]) => { eq(...a); return { select } } }) }),
+    from: () => ({ update: (...u: unknown[]) => { update(...u); return { eq: (...a: unknown[]) => { eq(...a); return { select } } } } }),
   },
 }))
 
@@ -53,22 +54,31 @@ describe('updateDoctor', () => {
   it('conflit d’unicité → message sur le nom', async () => {
     select.mockResolvedValue({ data: null, error: { code: '23505' } })
     await expect(
-      updateDoctor('d1', { displayName: 'A B', shortName: 'B', color: '1', role: 'utilisateur', fixedDays: true }),
+      updateDoctor('d1', { displayName: 'A B', shortName: 'B', color: '1', role: 'utilisateur', fixedDays: true, isExternal: false, isOccasional: false }),
     ).rejects.toThrow('Ce nom est déjà utilisé, ajoutez une initiale')
   })
 
   it('aucune ligne modifiée (refus silencieux) → erreur « non enregistré »', async () => {
     select.mockResolvedValue({ data: [], error: null })
-    const err = await updateDoctor('d1', { displayName: 'A B', shortName: 'B', color: '1', role: 'utilisateur', fixedDays: false }).catch((e: unknown) => e)
+    const err = await updateDoctor('d1', { displayName: 'A B', shortName: 'B', color: '1', role: 'utilisateur', fixedDays: false, isExternal: false, isOccasional: false }).catch((e: unknown) => e)
     expect((err as LocalizedError).key).toBe('doctors.error.notSaved')
   })
 
   it('une ligne modifiée → succès', async () => {
     select.mockResolvedValue({ data: [{ id: 'd1' }], error: null })
     await expect(
-      updateDoctor('d1', { displayName: 'A B', shortName: 'B', color: '1', role: 'utilisateur', fixedDays: false }),
+      updateDoctor('d1', { displayName: 'A B', shortName: 'B', color: '1', role: 'utilisateur', fixedDays: false, isExternal: false, isOccasional: false }),
     ).resolves.toBeUndefined()
     expect(eq).toHaveBeenCalledWith('id', 'd1')
+  })
+
+  it('enregistre la catégorie : autorisé (is_external) ou occasionnel (is_occasional)', async () => {
+    select.mockResolvedValue({ data: [{ id: 'd1' }], error: null })
+    const base = { displayName: 'A B', shortName: 'B', color: '1', role: 'utilisateur' as const, fixedDays: false }
+    await updateDoctor('d1', { ...base, isExternal: true, isOccasional: false })
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ is_external: true, is_occasional: false }))
+    await updateDoctor('d1', { ...base, isExternal: false, isOccasional: true })
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ is_external: false, is_occasional: true }))
   })
 })
 

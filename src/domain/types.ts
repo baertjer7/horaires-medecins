@@ -9,7 +9,12 @@ export interface Doctor {
   shortName: string
   color: string
   role: 'utilisateur' | 'admin1' | 'admin2'
+  /** Médecin autorisé (ou extérieur sans login) : hors statistiques. */
   isExternal: boolean
+  /** Médecin occasionnel : avec login, hors statistiques. */
+  isOccasional: boolean
+  /** Possède un login ; renseigné seulement quand la source le sait (listDoctors), sinon déduit de isExternal. */
+  hasLogin?: boolean
   fixedDays: boolean
   startDate: IsoDate
   endDate: IsoDate | null

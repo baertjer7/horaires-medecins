@@ -1,4 +1,5 @@
 import { belgianHolidays, datesOfMonth, isHolidayPost, isWeekendPost, partOf, postHours } from './calendar'
+import { countsInStats } from './doctors'
 import { coefficientFor } from './penibilite'
 import { clipToStatsStart, computeEquity, type DoctorMetrics, type Period } from './stats'
 import type { Assignment, Doctor, IsoDate, PostCode, Settings, Thresholds } from './types'
@@ -127,7 +128,7 @@ export function doctorBalances(input: {
   const afterPeriod = cumulativePeriod(year, month, settings.statsStart)
   const beforePeriod = previousCumulativePeriod(year, month, settings.statsStart)
   const targets = afterPeriod ? structuralTargets(afterPeriod, settings) : null
-  const eligible = doctors.filter((d) => !d.isExternal && activeInMonth(d, year, month))
+  const eligible = doctors.filter((d) => countsInStats(d) && activeInMonth(d, year, month))
 
   const metricsOf = (period: Period | null): Map<string, DoctorMetrics> =>
     new Map(

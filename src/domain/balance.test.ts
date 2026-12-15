@@ -11,7 +11,7 @@ const T = S.thresholds
 const POSTS: PostCode[] = ['J1', 'J2', 'J3', 'N1', 'N2']
 const doc = (id: string, over: Partial<Doctor> = {}): Doctor => ({
   id, displayName: id, shortName: id, color: '#000', role: 'utilisateur',
-  isExternal: false, fixedDays: false, startDate: '2020-01-01', endDate: null, ...over,
+  isExternal: false, isOccasional: false, fixedDays: false, startDate: '2020-01-01', endDate: null, ...over,
 })
 let n = 0
 const asg = (date: string, post: PostCode, doctorId: string | null): Assignment => ({
@@ -182,9 +182,10 @@ describe('doctorBalances', () => {
       ...forDates(['2027-03-02'], ['J1', 'J2'], 'Alice'),
       ...forDates(['2027-03-03'], ['J1', 'J2'], 'Bob'),
       ...forDates(['2027-03-02'], ['J3'], 'Ext'),
+      ...forDates(['2027-03-04'], ['J3'], 'Occ'),
     ]
     const docs = [
-      doc('Alice'), doc('Bob'), doc('Zoe'), doc('Ext', { isExternal: true }),
+      doc('Alice'), doc('Bob'), doc('Zoe'), doc('Ext', { isExternal: true }), doc('Occ', { isOccasional: true }),
       doc('Parti', { endDate: '2027-02-15' }), doc('Futur', { startDate: '2027-04-01' }),
     ]
     const r = doctorBalances({ assignments: a, doctors: docs, settings: S, year: 2027, month: 3 })

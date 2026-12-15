@@ -18,7 +18,7 @@ vi.mock('../../lib/api/doctors', () => doctorsApi)
 
 const martin: Doctor = {
   id: 'd0', displayName: 'Martin', shortName: 'Martin', color: '4', role: 'utilisateur',
-  isExternal: false, fixedDays: false, startDate: '2020-01-01', endDate: null,
+  isExternal: false, isOccasional: false, fixedDays: false, startDate: '2020-01-01', endDate: null,
 }
 
 let n = 0

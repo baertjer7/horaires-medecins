@@ -25,8 +25,9 @@ export interface ShiftPopoverProps {
   currentDoctorId: string | null
   /** `null` : statistiques de l'année en cours de chargement. */
   candidates: Candidate[] | null
+  /** Médecins hors statistiques (extérieurs, autorisés, occasionnels). */
   externals: Doctor[]
-  /** Médecins non extérieurs hors de leur période à cette date : toujours attribuables. */
+  /** Médecins comptant dans les statistiques hors de leur période à cette date : toujours attribuables. */
   outOfPeriod: Doctor[]
   doctorsById: Map<string, Doctor>
   /** Nuit : titulaire du jour correspondant (J1 → N1, J2 → N2), proposé seul en tête. */
@@ -85,10 +86,17 @@ export default function ShiftPopover({
   }, [candidates, doctorsById, outOfPeriod, date, lang, dayPartnerId, post])
   const partnerPost = DAY_PARTNER[post]
 
-  const externalEntries: Entry[] = externals.map((d) => ({
+  // Hors statistiques : même exception 24 h, mais seulement une fois la liste chargée (comme les autres).
+  const allExternalEntries: Entry[] = externals.map((d) => ({
     id: d.id,
     label: `${d.shortName}${d.startDate > date || (d.endDate !== null && d.endDate < date) ? t('candidates.outOfPeriod') : ''}`,
   }))
+  const externalPartner =
+    partnerPost && candidates !== null && partner.length === 0 && dayPartnerId
+      ? allExternalEntries.filter((e) => e.id === dayPartnerId)
+      : []
+  const partnerEntries = partner.length > 0 ? partner : externalPartner
+  const externalEntries = externalPartner.length > 0 ? allExternalEntries.filter((e) => e.id !== dayPartnerId) : allExternalEntries
 
   /** Écran réellement utilisable : sans la barre d'onglets ni la zone sûre du bas sous lg. */
   function usableViewport() {
@@ -262,8 +270,8 @@ export default function ShiftPopover({
           <p className="px-3 py-4 text-center text-[13px] text-[var(--color-text-muted)]">{t('common.loading')}</p>
         ) : (
           <>
-            {partnerPost && group(t('candidates.sameDay', { post: postLabel(partnerPost, lang) }), partner)}
-            {group(t(partner.length > 0 ? 'candidates.others' : 'candidates.doctors'), others)}
+            {partnerPost && group(t('candidates.sameDay', { post: postLabel(partnerPost, lang) }), partnerEntries)}
+            {group(t(partnerEntries.length > 0 ? 'candidates.others' : 'candidates.doctors'), others)}
           </>
         )}
         {group(t('candidates.externals'), externalEntries)}

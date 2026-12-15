@@ -7,7 +7,7 @@ import { structuralTargets } from './balance'
 
 const doc = (id: string, over: Partial<Doctor> = {}): Doctor => ({
   id, displayName: id, shortName: id, color: '#000', role: 'utilisateur',
-  isExternal: false, fixedDays: false, startDate: '2020-01-01', endDate: null, ...over,
+  isExternal: false, isOccasional: false, fixedDays: false, startDate: '2020-01-01', endDate: null, ...over,
 })
 let n = 0
 const asg = (date: string, post: PostCode, doctorId: string | null): Assignment => ({
@@ -152,7 +152,7 @@ describe('rankCandidates', () => {
 
   it('exclut les médecins partis, non commencés et externes', () => {
     const ds = [doc('A'), doc('B', { endDate: '2027-02-28' }), doc('C', { startDate: '2027-04-01' }),
-      doc('X', { isExternal: true })]
+      doc('X', { isExternal: true }), doc('O', { isOccasional: true })]
     const r = rankCandidates({ ...base, date: '2027-03-06', post: 'J1', assignments: [], doctors: ds })
     expect(r.map((c) => c.doctorId)).toEqual(['A'])
   })

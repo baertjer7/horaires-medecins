@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { detectAlerts, withoutDismissed } from '../../domain/alerts'
 import { datesOfMonth, weekday } from '../../domain/calendar'
+import { countsInStats } from '../../domain/doctors'
 import { cumulativePeriod, doctorBalances, excessCells, isMonthComplete } from '../../domain/balance'
 import { statsPeriod } from '../../domain/stats'
 import type { Period } from '../../domain/stats'
@@ -186,7 +187,7 @@ export default function FillMode({
     () =>
       selected
         ? doctors
-            .filter((d) => d.isExternal && (isActiveOn(d, selected.date) || d.id === holderOf(assignments, selected.date, selected.post)))
+            .filter((d) => !countsInStats(d) && (isActiveOn(d, selected.date) || d.id === holderOf(assignments, selected.date, selected.post)))
             .sort((x, y) => x.shortName.localeCompare(y.shortName, 'fr'))
         : [],
     [selected, doctors, assignments],
@@ -197,7 +198,7 @@ export default function FillMode({
     () =>
       selected
         ? doctors
-            .filter((d) => !d.isExternal && !isActiveOn(d, selected.date))
+            .filter((d) => countsInStats(d) && !isActiveOn(d, selected.date))
             .sort((x, y) => x.displayName.localeCompare(y.displayName, 'fr'))
         : [],
     [selected, doctors],

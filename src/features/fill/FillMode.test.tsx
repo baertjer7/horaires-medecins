@@ -32,10 +32,10 @@ vi.mock('../../lib/api/doctors', () => doctorsApi)
 vi.mock('../../lib/api/exchanges', () => exchangesApi)
 vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => auth.value }))
 
-function doctor(id: string, shortName: string, color: string, isExternal = false): Doctor {
+function doctor(id: string, shortName: string, color: string, isExternal = false, isOccasional = false): Doctor {
   return {
     id, displayName: shortName, shortName, color, role: 'utilisateur',
-    isExternal, fixedDays: false, startDate: '2020-01-01', endDate: null,
+    isExternal, isOccasional, fixedDays: false, startDate: '2020-01-01', endDate: null,
   }
 }
 
@@ -146,7 +146,7 @@ describe('mode « Modifier » du Planning', () => {
         .map((o) => o.textContent)
     await waitFor(() => expect(labels('Médecins')).toEqual(['Bernard', 'Leroy', 'Martin']))
     expect(within(panel).queryByRole('group', { name: 'Suggestions' })).not.toBeInTheDocument()
-    expect(labels('Médecins extérieurs')).toEqual(['Dupont'])
+    expect(labels('Hors statistiques')).toEqual(['Dupont'])
     expect(within(panel).getByRole('button', { name: 'Laisser vide' })).toBeInTheDocument()
     // La case touchée est marquée tant que la bulle est ouverte.
     expect(post('samedi 9 janvier', 'Shift 2 jour : vide')).toHaveAttribute('data-selected', 'true')
@@ -172,7 +172,7 @@ describe('mode « Modifier » du Planning', () => {
         .getAllByRole('button')
         .map((o) => o.textContent)
     await waitFor(() => expect(labels('Artsen')).toEqual(['Bernard', 'Leroy', 'Martin']))
-    expect(labels('Toegelaten artsen')).toEqual(['Dupont'])
+    expect(labels('Buiten de statistieken')).toEqual(['Dupont'])
     expect(within(panel).getByRole('button', { name: 'Leeg laten' })).toBeInTheDocument()
   })
 
@@ -208,6 +208,18 @@ describe('mode « Modifier » du Planning', () => {
     const panel = await screen.findByRole('dialog')
     await userEvent.click(await within(panel).findByRole('button', { name: /^Bernard/ }))
     expect(within(bernard()).getByText('Week-ends').closest('li')).toHaveTextContent('— → 40 %')
+  })
+
+  it('un médecin occasionnel est dans « Hors statistiques » et attribuable', async () => {
+    doctorsApi.listDoctors.mockResolvedValue([...doctors, doctor('o1', 'Aubry', '10', false, true)])
+    renderPage()
+    await enterEditMode()
+    await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
+    const panel = await screen.findByRole('dialog')
+    const group = within(await within(panel).findByRole('group', { name: 'Hors statistiques' }))
+    expect(group.getAllByRole('button').map((b) => b.textContent)).toEqual(['Aubry', 'Dupont'])
+    await userEvent.click(group.getByRole('button', { name: 'Aubry' }))
+    expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-09', 'J2', 'o1')
   })
 
   it('un médecin extérieur peut être attribué depuis le menu', async () => {
@@ -375,7 +387,7 @@ describe('FillMode (menu complet)', () => {
     const names = group('Médecins').map((t) => t?.split(' ')[0])
     expect(names).toEqual([...names].sort((x, y) => x!.localeCompare(y!, 'fr')))
     expect(group('Médecins').some((t) => /(cible|historique)/.test(t ?? ''))).toBe(false)
-    expect(group('Médecins extérieurs')).toEqual(['Dupont'])
+    expect(group('Hors statistiques')).toEqual(['Dupont'])
     await userEvent.click(within(within(panel).getByRole('group', { name: 'Médecins' })).getAllByRole('button')[0])
     expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-12', 'N1', 'd4')
   })

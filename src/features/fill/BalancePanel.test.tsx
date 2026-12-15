@@ -22,7 +22,7 @@ vi.mock('../../domain/balance', async (importOriginal) => {
 
 const doc = (id: string, name: string): Doctor => ({
   id, displayName: name, shortName: name, color: '1', role: 'utilisateur',
-  isExternal: false, fixedDays: false, startDate: '2020-01-01', endDate: null,
+  isExternal: false, isOccasional: false, fixedDays: false, startDate: '2020-01-01', endDate: null,
 })
 const doctors = ['Martin', 'Bernard', 'Leroy', 'Petit', 'Dupont', 'Remy'].map((n, i) => doc(`d${i}`, n))
 

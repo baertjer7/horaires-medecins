@@ -44,6 +44,7 @@ const DOCTOR_FIELDS = [
   'email',
   'role',
   'is_external',
+  'is_occasional',
   'fixed_days',
   'start_date',
   'end_date',

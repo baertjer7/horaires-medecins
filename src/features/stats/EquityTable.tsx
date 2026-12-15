@@ -1,3 +1,4 @@
+import { countsInStats } from '../../domain/doctors'
 import { fmtDelta, fmtHours, fmtPct, fmtScore } from '../../domain/format'
 import { deviationLevel } from '../../domain/stats'
 import type { DoctorMetrics, GroupMetrics } from '../../domain/stats'
@@ -134,7 +135,7 @@ export default function EquityTable({ doctors, data, previous, view, thresholds,
   const byId = new Map(doctors.map((d) => [d.id, d]))
   // Les externes ne sont jamais affichés, même si des données les concernaient.
   const rows = data.rows
-    .filter((r) => byId.has(r.doctorId) && !byId.get(r.doctorId)!.isExternal)
+    .filter((r) => byId.has(r.doctorId) && countsInStats(byId.get(r.doctorId)!))
     .sort((a, b) => byId.get(a.doctorId)!.shortName.localeCompare(byId.get(b.doctorId)!.shortName, LOCALES[lang]))
   const prevRows = new Map(previous.rows.map((r) => [r.doctorId, r]))
   const narrow = useNarrowScreen()

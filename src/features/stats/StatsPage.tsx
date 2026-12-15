@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { todayIso } from '../../domain/doctors'
+import { countsInStats, todayIso } from '../../domain/doctors'
 import { clipToStatsStart, computeEquity, samePeriodLastYear, statsPeriod } from '../../domain/stats'
 import type { Period } from '../../domain/stats'
 import { upcomingHolidays } from '../../domain/suggest'
@@ -73,7 +73,7 @@ export default function StatsPage() {
     }
   }, [thisYear])
 
-  const doctors = useMemo(() => (data ? data.doctors.filter((d) => !d.isExternal) : []), [data])
+  const doctors = useMemo(() => (data ? data.doctors.filter(countsInStats) : []), [data])
   const statsStart = data?.settings.statsStart ?? DEFAULT_SETTINGS.statsStart
   // Toute période est rognée à `stats_start` ; `null` = année antérieure, affichée « — ».
   const period: Period | null = useMemo(() => statsPeriod(year, statsStart, today), [year, statsStart, today])

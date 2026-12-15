@@ -74,7 +74,7 @@ export default function NewRequestDialog({ assignment, doctors, meId, onClose, o
   const colleagues = useMemo(
     () =>
       doctors
-        .filter((d) => d.id !== meId && !d.isExternal && (d.endDate === null || d.endDate >= today))
+        .filter((d) => d.id !== meId && (d.hasLogin ?? !d.isExternal) && (d.endDate === null || d.endDate >= today))
         .sort((x, y) => x.shortName.localeCompare(y.shortName, lang)),
     [doctors, meId, today, lang],
   )
