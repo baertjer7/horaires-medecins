@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, type Assignment, type Doctor, type PostCode } from './types'
-import { datesOfMonth } from './calendar'
+import { datesOfMonth, isWeekendPost } from './calendar'
 import {
   BALANCE_INDICATORS, cumulativePeriod, doctorBalances, excessLevel, isMonthComplete,
   previousCumulativePeriod, structuralTargets,
@@ -27,6 +27,11 @@ describe('périodes cumulées', () => {
     expect(cumulativePeriod(2026, 12, '2026-12-01')).toEqual({ from: '2026-12-01', to: '2026-12-31' })
     expect(cumulativePeriod(2026, 11, '2026-12-01')).toBeNull()
   })
+  it('cumulativePeriod : année bissextile et statsStart en cours de mois', () => {
+    expect(cumulativePeriod(2028, 2, '2026-12-01')!.to).toBe('2028-02-29')
+    expect(cumulativePeriod(2027, 3, '2027-02-10')).toEqual({ from: '2027-02-10', to: '2027-03-31' })
+    expect(cumulativePeriod(2027, 1, '2027-02-10')).toBeNull()
+  })
   it('previousCumulativePeriod', () => {
     expect(previousCumulativePeriod(2026, 12, '2026-12-01')).toBeNull()
     expect(previousCumulativePeriod(2027, 3, '2026-12-01')).toEqual({ from: '2027-01-01', to: '2027-02-28' })
@@ -48,6 +53,16 @@ describe('structuralTargets', () => {
   })
 })
 
+describe('structuralTargets : période à cheval sur deux années', () => {
+  it('du 2026-12-01 au 2027-01-31 (fériés des deux années)', () => {
+    const t = structuralTargets({ from: '2026-12-01', to: '2027-01-31' }, S)
+    // 62 jours ; fériés : 24/12, 25/12, 31/12 (2026) et 01/01 (2027) → 4 jours sur 62
+    expect(t.pctHoliday).toBeCloseTo((4 / 62) * 100, 6)
+    expect(t.pctNight).toBeCloseTo(42.105, 2)
+    expect(t.penibilite).toBeGreaterThan(1.2)
+  })
+})
+
 describe('excessLevel', () => {
   it('pourcentages', () => {
     expect(excessLevel(2.9, 'pctWeekend', T)).toBe(0)
@@ -59,17 +74,15 @@ describe('excessLevel', () => {
   })
   it('pénibilité', () => {
     expect(excessLevel(0.05, 'penibilite', T)).toBe(1)
+    expect(excessLevel(0.1, 'penibilite', T)).toBe(2)
     expect(excessLevel(0.2, 'penibilite', T)).toBe(3)
   })
 })
 
 describe('doctorBalances', () => {
-  const feb = datesOfMonth(2027, 2)
-  const mar = datesOfMonth(2027, 3)
   const febWeekend = ['2027-02-06'] // samedi
   const febWeek = ['2027-02-02'] // mardi
   const base = [...forDates(febWeekend, ['J1', 'J2'], 'A'), ...forDates(febWeek, ['J1', 'J2'], 'A')] // 50 % week-end
-  void feb
 
   it('closer : moins de week-ends en mars', () => {
     const a = [...base, ...forDates(['2027-03-02', '2027-03-09'], ['J1', 'J2'], 'A')]
@@ -89,19 +102,41 @@ describe('doctorBalances', () => {
     expect(w.level).toBe(3)
   })
 
-  it('ok : écart de moins de 3 points', () => {
-    const all = [...feb, ...mar].filter((d) => d >= '2027-02-01')
-    const jan = datesOfMonth(2027, 1)
-    const dates = [...jan, ...all]
-    const weekendJ1 = dates.filter((d) => [6, 7].includes(new Date(`${d}T00:00:00Z`).getUTCDay() || 7)).slice(0, 8)
-    const a = dates.flatMap((d) => POSTS
-      .filter((p) => !(p === 'J1' && weekendJ1.includes(d)))
+  // janvier à mars 2027 : 90 jours × 57 h = 5130 h théoriques
+  const fullQuarter = (skipWeekendJ1: number): Assignment[] => {
+    const dates = [1, 2, 3].flatMap((m) => datesOfMonth(2027, m))
+    const skipped = dates.filter((d) => isWeekendPost(d, 'J1')).slice(0, skipWeekendJ1)
+    return dates.flatMap((d) => POSTS
+      .filter((p) => !(p === 'J1' && skipped.includes(d)))
       .map((p) => asg(d, p, 'A')))
-    const r = doctorBalances({ assignments: a, doctors: [doc('A')], settings: S, year: 2027, month: 3 })
-    const w = rowOf(r, 'A').indicators.pctWeekend
-    expect(Math.abs(w.gap!)).toBeGreaterThan(0.5)
-    expect(Math.abs(w.gap!)).toBeLessThan(3)
+  }
+  const quarterGap = (settings = S) => {
+    const r = doctorBalances({ assignments: fullQuarter(8), doctors: [doc('A')], settings, year: 2027, month: 3 })
+    return rowOf(r, 'A').indicators.pctWeekend
+  }
+
+  it('ok : écart de moins de 3 points', () => {
+    const W = (structuralTargets({ from: '2027-01-01', to: '2027-03-31' }, S).pctWeekend / 100) * 5130
+    const expected = ((W - 96) / (5130 - 96) - W / 5130) * 100
+    const w = quarterGap()
+    expect(w.gap).toBeCloseTo(expected, 9)
+    expect(Math.abs(expected)).toBeLessThan(3)
     expect(w.status).toBe('ok')
+  })
+
+  it('un écart exactement égal au seuil orange n\'est pas « ok »', () => {
+    const gap = Math.abs(quarterGap().gap!)
+    const w = quarterGap({ ...S, thresholds: { ...S.thresholds, pct_orange: gap } })
+    expect(w.status).not.toBe('ok')
+  })
+
+  it('same : médecin sans shift ce mois-ci, écart inchangé', () => {
+    const a = [...base, ...forDates(['2027-03-02'], ['J1'], 'B')]
+    const r = doctorBalances({ assignments: a, doctors: [doc('A'), doc('B')], settings: S, year: 2027, month: 3 })
+    const w = rowOf(r, 'A').indicators.pctWeekend
+    expect(w.before).toBe(50)
+    expect(w.after).toBe(50)
+    expect(w.status).toBe('same')
   })
 
   it('unknown : premier mois de la période (décembre 2026)', () => {

@@ -8,7 +8,11 @@ export const BALANCE_INDICATORS: BalanceIndicator[] = ['pctWeekend', 'pctNight',
 
 export interface Targets { pctNight: number; pctWeekend: number; pctHoliday: number; penibilite: number }
 
-export type BalanceStatus = 'ok' | 'closer' | 'further' | 'unknown'
+/**
+ * ok : dans la cible ; same : écart inchangé (ex. aucun shift ce mois-ci) ; closer / further : se rapproche /
+ * s'éloigne ; unknown : « avant », « après » ou la cible manque (pas d'heures, premier mois, mois avant statsStart).
+ */
+export type BalanceStatus = 'ok' | 'same' | 'closer' | 'further' | 'unknown'
 export interface IndicatorBalance {
   before: number | null
   after: number | null
@@ -23,11 +27,15 @@ export interface DoctorBalance {
   score: number
 }
 
+// Pas de liste de shifts partagée dans le domaine (PRINT_POSTS vit dans la couche présentation).
 const POSTS: PostCode[] = ['J1', 'J2', 'J3', 'N1', 'N2']
 const pad = (n: number): string => String(n).padStart(2, '0')
 const monthEnd = (year: number, month: number): IsoDate => datesOfMonth(year, month).at(-1)!
 
-/** De max(1er janvier, statsStart) à la fin du mois rempli ; `null` si cette fin précède statsStart. */
+/**
+ * De max(1er janvier, statsStart) à la fin du mois rempli.
+ * `null` = période vide : la fin du mois précède statsStart, donc rien n'est compté.
+ */
 export function cumulativePeriod(year: number, month: number, statsStart: IsoDate): Period | null {
   return clipToStatsStart({ from: `${year}-01-01`, to: monthEnd(year, month) }, statsStart)
 }
@@ -95,8 +103,11 @@ function indicatorBalance(
   let status: BalanceStatus = 'unknown'
   if (before !== null && after !== null && target !== null) {
     const [orange] = thresholdsFor(indicator, t)
-    if (Math.abs(after - target) < orange) status = 'ok'
-    else status = Math.abs(after - target) < Math.abs(before - target) ? 'closer' : 'further'
+    const distAfter = Math.abs(after - target)
+    const distBefore = Math.abs(before - target)
+    if (distAfter < orange) status = 'ok'
+    else if (Math.abs(distAfter - distBefore) < 1e-9) status = 'same'
+    else status = distAfter < distBefore ? 'closer' : 'further'
   }
   return { before, after, target, gap, status, level: excessLevel(gap, indicator, t) }
 }
@@ -129,13 +140,12 @@ export function doctorBalances(input: {
     const indicators = {} as Record<BalanceIndicator, IndicatorBalance>
     let score = 0
     for (const k of BALANCE_INDICATORS) {
+      const orange = thresholdsFor(k, settings.thresholds)[0]
       const ib = indicatorBalance(
         k, before.get(d.id)?.[k] ?? null, after.get(d.id)?.[k] ?? null, targets?.[k] ?? null, settings.thresholds,
       )
       indicators[k] = ib
-      if (ib.gap !== null && Math.abs(ib.gap) >= thresholdsFor(k, settings.thresholds)[0]) {
-        score += Math.abs(ib.gap) / thresholdsFor(k, settings.thresholds)[0]
-      }
+      if (ib.gap !== null && Math.abs(ib.gap) >= orange) score += Math.abs(ib.gap) / orange
     }
     return { doctorId: d.id, indicators, score }
   })
