@@ -155,7 +155,7 @@ export const fr = {
   'fill.suggestion': 'Suggestion : {name} ({count})',
   'fill.holidaysThisYear.one': '{n} férié sur 12 mois',
   'fill.holidaysThisYear.other': '{n} fériés sur 12 mois',
-  'balance.title': 'Vers où on va · cible : nuits {night} · week-ends {weekend} · pénibilité {pen}',
+  'balance.title': 'Vers où on va · cible : nuits {night} · week-ends au prorata (max. temps plein) · pénibilité {pen}',
   'balance.legend': '{period}. Les chiffres sont des nombres de shifts (week-ends : en heures réelles).',
   'balance.period.window': '12 derniers mois : {from} – {to}',
   'balance.period.since': 'depuis le {date}',

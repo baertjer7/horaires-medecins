@@ -154,7 +154,7 @@ export const nl: Dictionary = {
   'fill.suggestion': 'Suggestie: {name} ({count})',
   'fill.holidaysThisYear.one': '{n} feestdag in 12 maanden',
   'fill.holidaysThisYear.other': '{n} feestdagen in 12 maanden',
-  'balance.title': 'Waar gaan we naartoe · doel: nachten {night} · weekends {weekend} · zwaarte {pen}',
+  'balance.title': 'Waar gaan we naartoe · doel: nachten {night} · weekends naar verhouding (max. voltijds) · zwaarte {pen}',
   'balance.legend': '{period}. De cijfers zijn aantallen shifts (weekends: in werkelijke uren).',
   'balance.period.window': 'Laatste 12 maanden: {from} – {to}',
   'balance.period.since': 'sinds {date}',

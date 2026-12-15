@@ -287,7 +287,6 @@ export default function BalancePanel({
       <h3 className="text-[15px] font-semibold">
         {t('balance.title', {
           night: fmtPct(targets.pctNight),
-          weekend: fmtPct(targets.pctWeekend),
           pen: fmtScore(targets.penibilite),
         })}
       </h3>
