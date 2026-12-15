@@ -156,6 +156,19 @@ function screens(L) {
         await page.getByRole('dialog').waitFor()
       },
     },
+    {
+      name: 'planning › bulle › Donner des heures',
+      hash: '#/planning',
+      has: ['[role=dialog] button', 'button.planning-post[aria-label*="· "]'],
+      setup: async (page) => {
+        // Une de ses cases à venir ouvre la bulle ; le choix « Donner des heures » ajoute collègue et stepper d'heures.
+        const mine = page.locator('button.planning-post[aria-label*=": Alba"]')
+        await mine.last().click()
+        await page.getByRole('radio', { name: L['exchanges.new.kind.don'], exact: true }).click({ force: true })
+        await page.getByRole('combobox').first().selectOption({ index: 2 })
+        await settle(page)
+      },
+    },
     { name: 'échanges', hash: '#/echanges', each: 'tab', has: ['[role=tab]', '[role=tabpanel]'] },
     { name: 'mes congés', hash: '#/mes-conges', has: ['main button'] },
     {

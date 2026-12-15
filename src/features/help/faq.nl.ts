@@ -194,6 +194,24 @@ Een admin kan enkel een reeds afgeronde ruil annuleren (tabblad "Geschiedenis", 
 - "Geannuleerd door een admin": een admin heeft een afgeronde ruil geannuleerd.`,
   },
   {
+    id: 'don-heures',
+    audience: 'all',
+    q: 'Hoe schenk ik uren aan een collega?',
+    a: `Komt een collega vroeger (u vertrekt vroeger) of blijft hij langer (u begint later), dan kunt u hem uren schenken: uw shift verandert niet, enkel de betaalde uren verschuiven.
+
+1. Tik in "Planning" op uw shift (maand "Gepubliceerd", datum van vandaag of later).
+2. Kies in de bubbel "Ruilen / Overdragen" voor "Uren schenken".
+3. Kies de "Collega": de houders van de shifts die aansluiten op de uwe staan bovenaan (bij een dagshift: de nachten van de dag ervoor en van dezelfde dag; bij een nacht: de dagshifts van dezelfde dag en van de dag erna), daarna alle anderen in alfabetische volgorde. Artsen zonder login staan er niet bij.
+4. Stel het aantal uren in met − en +: per half uur, minstens 0,5 u en hoogstens de duur van de shift.
+5. Tik op "Schenking verzenden". De bubbel toont "Aanvraag verzonden" en sluit dan vanzelf.
+
+Uw collega krijgt een melding in de app (nooit per e-mail) en antwoordt in "Ruilen", tabblad "Ontvangen", met "Aanvaarden" of "Weigeren". Geen enkele admin hoeft iets goed te keuren. Zelf volgt u de schenking op in het tabblad "Verzonden"; zolang ze "Wacht op antwoord", tikt u op "Intrekken" om ze te annuleren.
+
+Eens de schenking aanvaard is, hebt u −u en uw collega +u in de betaalde uren (pagina 2 van de PDF-export, enkel voor admins); de ontvangen uren worden betaald aan zijn eigen tarief, dat van de dag van de shift. In de planning verschijnt een kleine vermelding −2 u of +2 u op de betrokken shift, voor u en voor hem. Geschonken uren veranderen niets aan de zwaarte of aan de verdelingsstatistieken: die blijven berekend op de geplande shift.
+
+Zoals bij een ruil maakt u een schenking op een shift van een maand die "Gepubliceerd" is, vanaf vandaag. Verandert de shift achteraf van houder, dan blijft een aanvaarde schenking geldig: een admin kan ze annuleren.`,
+  },
+  {
     id: 'conges-campagne',
     audience: 'all',
     q: 'Hoe vraag ik verlof aan tijdens een aanvraagronde?',
@@ -298,7 +316,19 @@ In het keuzevenster staan deze artsen apart, onder "Buiten de statistieken", ond
 
 Alleen beheerders zien en wijzigen de tarieven; de andere artsen hebben er geen toegang toe.
 
-Exporteert u een gepubliceerde maand, dan heeft de PDF een 2e pagina die enkel voor beheerders bestemd is: voor elke arts met minstens één shift (occasionele en toegelaten artsen inbegrepen) het aantal shifts, de uren (duur uit de "Instellingen"), het tarief en het "Te betalen bedrag", daarna het totaal. Het tarief van een shift is het tarief dat op de dag van de shift geldt. Er is geen toeslag voor nacht, weekend of feestdag. Heeft een arts voor een van zijn shifts geen tarief, dan staat "tarief ontbreekt" in plaats van het bedrag en wordt het totaal niet berekend.`,
+Exporteert u een gepubliceerde maand, dan heeft de PDF een 2e pagina die enkel voor beheerders bestemd is: voor elke arts met minstens één shift (occasionele en toegelaten artsen inbegrepen) het aantal shifts, de uren (duur uit de "Instellingen"), het tarief en het "Te betalen bedrag", daarna het totaal. Het tarief van een shift is het tarief dat op de dag van de shift geldt. Er is geen toeslag voor nacht, weekend of feestdag. Heeft een arts voor een van zijn shifts geen tarief, dan staat "tarief ontbreekt" in plaats van het bedrag en wordt het totaal niet berekend.
+
+De aanvaarde schenkingen van uren tussen collega's staan er ook in: de kolom "Waarvan schenkingen" geeft de ontvangen en geschonken uren, en een tabel onder de lijst geeft elke schenking in detail (zie de fiche over geschonken uren).`,
+  },
+  {
+    id: 'admin-dons-heures',
+    audience: 'admin',
+    q: 'Hoe bekijk of annuleer ik een schenking van uren?',
+    a: `Schenkingen van uren tussen collega's vragen geen goedkeuring van een admin. U ziet wel alle schenkingen: "Ruilen" › "Geschiedenis" toont ze (in afwachting, aanvaard, geweigerd of geannuleerd), en het logboek bewaart elke stap.
+
+Om te corrigeren tikt u op "Annuleren" bij een schenking in afwachting of een aanvaarde schenking, en dan op "Schenking annuleren": de uren worden niet meer van de schenker afgetrokken noch bij de ontvanger geteld. Beiden krijgen een melding in de app. Bij een afgesloten maand wordt de maand dan als gecorrigeerd na afsluiting gemarkeerd.
+
+In de PDF-export van een maand houdt pagina 2 (uren en bedragen) rekening met de aanvaarde schenkingen: de kolom "Waarvan schenkingen" toont de ontvangen en geschonken uren van iedereen, en een tabel eronder geeft elke schenking in detail (datum, shift, van wie aan wie, uren) met het totaal. Ontvangen uren worden betaald aan het tarief van de ontvanger op de dag van de shift; ze veranderen niets aan de zwaarte of de statistieken.`,
   },
   {
     id: 'admin-depart',
@@ -308,7 +338,7 @@ Exporteert u een gepubliceerde maand, dan heeft de PDF een 2e pagina die enkel v
 
 - Arts met login: tik op "Login verwijderen", vul de "Vertrekdatum" in en tik op "Verwijdering bevestigen". Zijn toegang tot de app wordt ingetrokken, hij komt in de groep "Vertrokken" en wordt na die datum niet meer voorgesteld.
 - Arts zonder login (toegelaten): tik op "Als vertrokken markeren", vul de "Vertrekdatum" in en tik op "Vertrek bevestigen".
-- "Definitief verwijderen": enkel mogelijk als de arts geen geschiedenis heeft (shifts, verlof, ruilen, meldingen). Dit kan niet ongedaan worden gemaakt. Gebruik anders een van de twee vorige opties.`,
+- "Definitief verwijderen": enkel mogelijk als de arts geen geschiedenis heeft (shifts, verlof, ruilen, schenkingen van uren, meldingen). Dit kan niet ongedaan worden gemaakt. Gebruik anders een van de twee vorige opties.`,
   },
   {
     id: 'admin-remplir',

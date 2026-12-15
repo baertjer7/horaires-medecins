@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { fmtEuro } from '../../domain/format'
 import { DEFAULT_SETTINGS } from '../../domain/types'
+import type { HourGift } from '../../domain/gifts'
 import type { Assignment, Doctor, DoctorRate } from '../../domain/types'
 import { buildPlanningPdf, planningPdfFilename, planningPdfTitle } from './planningPdf'
 
@@ -64,5 +66,49 @@ describe('planningPdf', () => {
     const pdf = await raw(await buildPlanningPdf({ ...base, lang: 'nl', rates }))
     expect(pdf).toContain('Gepresteerde uren')
     expect(pdf).toContain('Te betalen bedrag')
+  })
+
+  describe('dons d\'heures', () => {
+    const gift = (over: Partial<HourGift>): HourGift => ({
+      id: 'g1', assignmentId: 'a1', date: '2027-02-01', post: 'J1', giverId: 'd1', receiverId: 'd2', hours: 2,
+      status: 'acceptee', createdAt: '', decidedAt: null, ...over,
+    })
+    const gifts = [gift({}), gift({ id: 'g2', date: '2027-02-02', post: 'J3', giverId: 'd2', receiverId: 'd1', hours: 1.5 }), gift({ id: 'g3', status: 'en_attente', hours: 6 })]
+
+    it('admin : colonne « Dont dons », détail daté, total ; montants avec dons', async () => {
+      const pdf = await raw(await buildPlanningPdf({ ...base, rates, gifts }))
+      expect(pageCount(pdf)).toBe(2)
+      expect(pdf).toContain('Dont dons')
+      expect(pdf).toContain('Heures données entre collègues')
+      expect(pdf).toContain('01/02/2027')
+      expect(pdf).toContain('02/02/2027')
+      expect(pdf).toContain('Élodie Martin')
+      expect(pdf).toContain('Jan Peeters')
+      expect(pdf).toContain('2 h'.replace(' ', '\u00a0')) // heures du don
+      expect(pdf).toContain('1,5 h'.replace(' ', '\u00a0'))
+      expect(pdf).toContain('3,5 h'.replace(' ', '\u00a0')) // total des dons acceptés (le don en attente est ignoré)
+      expect(pdf).toContain('+1,5\u00a0h / -2\u00a0h') // Martin : reçu puis donné
+      // Martin : (12 − 2 + 1,5) h × 90 € ; Peeters : (9 + 2 − 1,5) h × 100 €
+      expect(pdf).toContain(fmtEuro(1035).replace('€', '\u0080'))
+      expect(pdf).toContain(fmtEuro(950).replace('€', '\u0080'))
+    })
+
+    it('sans don accepté : pas de tableau de détail', async () => {
+      const pdf = await raw(await buildPlanningPdf({ ...base, rates, gifts: [gift({ status: 'refusee' })] }))
+      expect(pdf).not.toContain('Heures données entre collègues')
+    })
+
+    it('non-admin : aucune trace des dons dans le PDF', async () => {
+      const pdf = await raw(await buildPlanningPdf({ ...base, rates: null, gifts }))
+      expect(pageCount(pdf)).toBe(1)
+      expect(pdf).not.toMatch(/Dont dons|donn/)
+    })
+
+    it('en néerlandais : libellés NL', async () => {
+      const pdf = await raw(await buildPlanningPdf({ ...base, lang: 'nl', rates, gifts }))
+      expect(pdf).toContain('Waarvan schenkingen')
+      expect(pdf).toContain('geschonken uren')
+      expect(pdf).toContain('2 u'.replace(' ', '\u00a0'))
+    })
   })
 })

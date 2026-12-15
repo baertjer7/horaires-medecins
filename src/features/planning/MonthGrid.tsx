@@ -4,10 +4,14 @@ import type { Alert } from '../../domain/alerts'
 import type { BalanceIndicator, ExcessLevel } from '../../domain/balance'
 import { belgianHolidays, datesOfMonth, weekday } from '../../domain/calendar'
 import { colorVar, todayIso } from '../../domain/doctors'
+import { fmtGiftHours, fmtSignedGiftHours } from '../../domain/format'
+import type { HourGift } from '../../domain/gifts'
 import { DEFAULT_SETTINGS } from '../../domain/types'
 import type { Assignment, Doctor, IsoDate, LeaveRequest, PostCode, Settings } from '../../domain/types'
 import { holidayName, monthNames, postName, useLang, useT, weekdayNames, weekdayShortNames } from '../../i18n'
 import type { MessageKey } from '../../i18n'
+
+const NO_GIFTS: HourGift[] = []
 
 export type EmptyPost = { date: IsoDate; post: PostCode }
 
@@ -27,6 +31,9 @@ export interface MonthGridProps {
   /** Lignes plus basses (grille de remplissage, grand écran). */
   dense?: boolean
   holidayOverrides?: Settings['holidayOverrides']
+  /** Dons d'heures acceptés du mois ; seuls ceux où `meId` donne ou reçoit s'affichent (« −2 h » / « +2 h » sur la case). */
+  gifts?: HourGift[]
+  meId?: string | null
   /** Mode « Excès » : les cases retenues prennent la teinte de leur palier, les autres sont estompées. */
   excess?: { indicator: BalanceIndicator; cells: Map<string, Exclude<ExcessLevel, 0>> }
 }
@@ -96,12 +103,14 @@ interface PostButtonProps {
   alert: boolean
   dense: boolean
   selected: boolean
+  /** Heures nettes de dons sur ce shift pour le médecin connecté : négatif = donné, positif = reçu (0 : rien à montrer). */
+  gift?: number
   /** Mode « Excès » actif : niveau signé (positif = trop, négatif = pas assez) d'une case retenue, sinon la case est estompée. */
   excess?: { level: Exclude<ExcessLevel, 0> | undefined }
   onPostClick?(a: Assignment | EmptyPost, anchor: HTMLElement): void
 }
 
-function PostButton({ date, post, assignment, doctor, highlighted, alert, dense, selected, excess, onPostClick }: PostButtonProps) {
+function PostButton({ date, post, assignment, doctor, highlighted, alert, dense, selected, gift = 0, excess, onPostClick }: PostButtonProps) {
   const { lang } = useLang()
   const t = useT()
   const name = assignment?.doctorId ? (doctor?.shortName ?? '?') : ''
@@ -111,6 +120,8 @@ function PostButton({ date, post, assignment, doctor, highlighted, alert, dense,
     <button
       type="button"
       aria-label={`${t('grid.post', { post: postName(post, lang), name: name || t('grid.empty') })}${
+        gift !== 0 ? ` · ${t(gift < 0 ? 'grid.giftGiven' : 'grid.giftReceived', { hours: fmtGiftHours(Math.abs(gift), lang) })}` : ''
+      }${
         excess?.level ? t(excess.level > 0 ? 'grid.excessOver' : 'grid.excessUnder', { level: Math.abs(excess.level) }) : ''
       }`}
       data-highlighted={highlighted ? 'true' : 'false'}
@@ -129,6 +140,15 @@ function PostButton({ date, post, assignment, doctor, highlighted, alert, dense,
       } ${night ? 'bg-[var(--color-cell-night)]' : 'bg-[var(--color-cell)]'}`}
     >
       {name && <FittedName name={name} />}
+      {gift !== 0 && (
+        <span
+          data-gift={gift < 0 ? 'given' : 'received'}
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-px right-[3px] whitespace-nowrap text-[9px] font-semibold leading-none tabular-nums opacity-80"
+        >
+          {fmtSignedGiftHours(gift, lang)}
+        </span>
+      )}
       {alert && (
         <span
           role="img"
@@ -154,6 +174,8 @@ export default function MonthGrid({
   selected = null,
   dense = false,
   holidayOverrides = DEFAULT_SETTINGS.holidayOverrides,
+  gifts = NO_GIFTS,
+  meId = null,
   excess,
 }: MonthGridProps) {
   const dates = useMemo(() => datesOfMonth(year, month), [year, month])
@@ -163,6 +185,17 @@ export default function MonthGrid({
     () => new Map(assignments.map((a) => [`${a.date}|${a.post}`, a])),
     [assignments],
   )
+  // « date|poste » → heures nettes du médecin connecté (−donné, +reçu), pour les cases à mentionner.
+  const giftNet = useMemo(() => {
+    const net = new Map<string, number>()
+    if (!meId) return net
+    for (const g of gifts) {
+      if (g.status !== 'acceptee') continue
+      const delta = g.giverId === meId ? -g.hours : g.receiverId === meId ? g.hours : 0
+      if (delta !== 0) net.set(`${g.date}|${g.post}`, (net.get(`${g.date}|${g.post}`) ?? 0) + delta)
+    }
+    return net
+  }, [gifts, meId])
   const alerted = useMemo(() => new Set(alerts.flatMap((a) => a.assignmentIds)), [alerts])
   const validLeaves = useMemo(() => leaves.filter((l) => l.status === 'valide'), [leaves])
   const today = todayIso()
@@ -250,6 +283,7 @@ export default function MonthGrid({
                         alert={assignment !== undefined && alerted.has(assignment.id)}
                         dense={dense}
                         selected={selected?.date === date && selected.post === post}
+                        gift={giftNet.get(`${date}|${post}`) ?? 0}
                         excess={
                           excess && { level: excess.cells.get(`${date}|${post}`) }
                         }

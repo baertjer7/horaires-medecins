@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthProvider'
 import { detectAlerts, withoutDismissed } from '../../domain/alerts'
 import { addDays, datesOfMonth } from '../../domain/calendar'
 import { colorVar, todayIso } from '../../domain/doctors'
+import type { HourGift } from '../../domain/gifts'
 import { DEFAULT_SETTINGS } from '../../domain/types'
 import type { Assignment, Desideratum, Doctor, LeaveRequest, Settings } from '../../domain/types'
 import AnchoredPopover from '../../components/AnchoredPopover'
@@ -12,6 +13,7 @@ import NewRequestForm from '../exchanges/NewRequestForm'
 import FillMode from '../fill/FillMode'
 import { listDismissedSignatures } from '../../lib/api/alerts'
 import { listDoctors } from '../../lib/api/doctors'
+import { listAcceptedGifts } from '../../lib/api/gifts'
 import { getAllDesiderata, getMyDesiderata, getValidatedLeaves } from '../../lib/api/leave'
 import { getMonth } from '../../lib/api/months'
 import type { MonthInfo } from '../../lib/api/months'
@@ -43,12 +45,15 @@ interface MonthData {
   desiderata: Desideratum[]
   /** Signatures des alertes retirées par un admin. */
   dismissed: Set<string>
+  /** Dons d'heures acceptés (les siens ; tous pour un admin) sur la même période. */
+  gifts: HourGift[]
 }
 
 const EMPTY_MONTH_EXTRAS = {
   leaves: [] as LeaveRequest[],
   desiderata: [] as Desideratum[],
   dismissed: new Set<string>(),
+  gifts: [] as HourGift[],
 }
 
 const keyOf = ({ year, month }: YearMonth) => `${year}-${month}`
@@ -242,15 +247,16 @@ export default function PlanningPage() {
       const from = addDays(dates[0], -1)
       const to = addDays(dates[dates.length - 1], 1)
       // Congés et desiderata enrichissent la grille : indisponibles, la grille s'affiche sans eux.
-      const [assignments, leaves, desiderata, dismissed] = await Promise.all([
+      const [assignments, leaves, desiderata, dismissed, gifts] = await Promise.all([
         getAssignments(from, to),
         getValidatedLeaves(from, to).catch(() => EMPTY_MONTH_EXTRAS.leaves),
         (isAdmin ? getAllDesiderata(from, to) : getMyDesiderata(from, to)).catch(
           () => EMPTY_MONTH_EXTRAS.desiderata,
         ),
         listDismissedSignatures(from, to).catch(() => EMPTY_MONTH_EXTRAS.dismissed),
+        listAcceptedGifts(from, to).catch(() => EMPTY_MONTH_EXTRAS.gifts),
       ])
-      if (active) setData({ key, info, assignments, leaves, desiderata, dismissed })
+      if (active) setData({ key, info, assignments, leaves, desiderata, dismissed, gifts })
     })().catch(() => active && setError('planning.loadError'))
     return () => {
       active = false
@@ -262,6 +268,7 @@ export default function PlanningPage() {
   const leaves = current?.leaves ?? EMPTY_MONTH_EXTRAS.leaves
   const desiderata = current?.desiderata ?? EMPTY_MONTH_EXTRAS.desiderata
   const dismissed = current?.dismissed ?? EMPTY_MONTH_EXTRAS.dismissed
+  const gifts = current?.gifts ?? EMPTY_MONTH_EXTRAS.gifts
 
   const alerts = useMemo(
     () =>
@@ -286,7 +293,7 @@ export default function PlanningPage() {
     try {
       const rates = isAdmin ? await listRates() : null
       const { buildPlanningPdf, planningPdfFilename, planningPdfTitle } = await import('./planningPdf')
-      const input = { ...ym, info: current.info, assignments, doctors, settings, lang, rates, printedOn: new Date() }
+      const input = { ...ym, info: current.info, assignments, doctors, settings, lang, rates, gifts, printedOn: new Date() }
       const blob = await buildPlanningPdf(input)
       await sharePdf(blob, planningPdfFilename(ym.year, ym.month), planningPdfTitle(input))
     } catch {
@@ -457,6 +464,8 @@ export default function PlanningPage() {
             highlighted={highlighted}
             onPostClick={toggle}
             holidayOverrides={settings.holidayOverrides}
+            gifts={gifts}
+            meId={myId}
           />
         )}
       </div>
@@ -473,6 +482,8 @@ export default function PlanningPage() {
                 assignment={requesting.assignment}
                 doctors={doctors}
                 meId={myId}
+                settings={settings}
+                neighbours={assignments ?? undefined}
                 titleId={bubbleTitleId}
                 onClose={closeBubble}
                 onCreated={() => setRequestSent(true)}

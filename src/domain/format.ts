@@ -46,3 +46,22 @@ export function fmtShare(v: number | null): string {
   const text = (Math.round(v * 10) / 10).toFixed(1).replace('.', ',')
   return text.endsWith(',0') ? text.slice(0, -2) : text
 }
+
+/** Nombre d'heures au demi près, virgule décimale : « 12 », « 1,5 ». */
+export function fmtHalfHours(h: number): string {
+  return (Math.round(h * 2) / 2).toString().replace('.', ',')
+}
+
+/** Heures d'un don : « 1,5 h » (« 1,5 u » en néerlandais), espace insécable. */
+export function fmtGiftHours(h: number, lang: 'fr' | 'nl' = 'fr'): string {
+  return `${fmtHalfHours(h)} ${lang === 'nl' ? 'u' : 'h'}`
+}
+
+/**
+ * Heures signées d'un don : « +2 h », « −1,5 h ». `ascii` : « - » au lieu de « − »
+ * (le PDF utilise une police WinAnsi qui n'a pas le vrai signe moins).
+ */
+export function fmtSignedGiftHours(h: number, lang: 'fr' | 'nl' = 'fr', ascii = false): string {
+  const minus = ascii ? '-' : '−'
+  return `${h < 0 ? minus : '+'}${fmtGiftHours(Math.abs(h), lang)}`
+}

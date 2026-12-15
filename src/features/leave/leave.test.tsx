@@ -44,6 +44,8 @@ vi.mock('../../lib/api/doctors', () => doctorsApi)
 vi.mock('../../lib/api/planning', () => planningApi)
 vi.mock('../../lib/api/months', () => monthsApi)
 vi.mock('../../lib/api/settings', () => settingsApi)
+// Dons d'heures : aucun dans ces scénarios.
+vi.mock('../../lib/api/gifts', () => ({ listAcceptedGifts: vi.fn(async () => []), createHourGift: vi.fn() }))
 vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => auth.value }))
 
 function doctor(id: string, shortName: string): Doctor {

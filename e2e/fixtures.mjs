@@ -150,9 +150,21 @@ const doctor_rates = [
   { id: 'r3', doctor_id: 'd01', rate: 85, valid_from: '2026-01-01' },
 ]
 
+// Dons d'heures fictifs : un reçu en attente par l'admin, un donné et un reçu acceptés (mention sur le planning).
+const gift = (id, date, post, giver, receiver, hours, status) => ({
+  id, assignment_id: `a-${date}-${post}`, date, post, giver_id: giver, receiver_id: receiver, hours, status,
+  created_at: '2026-12-12T09:00:00Z', decided_at: status === 'en_attente' ? null : '2026-12-13T09:00:00Z',
+})
+const hour_gifts = [
+  gift('g1', '2026-12-18', 'J1', 'd03', ADMIN_ID, 1.5, 'en_attente'),
+  gift('g2', '2026-12-17', 'N1', ADMIN_ID, 'd04', 2, 'acceptee'),
+  gift('g3', '2026-12-17', 'J2', 'd05', ADMIN_ID, 0.5, 'acceptee'),
+  gift('g4', '2026-12-19', 'J3', ADMIN_ID, 'd18', 3, 'refusee'),
+]
+
 const TABLES = {
   doctors, assignments, months, settings, leave_requests, campaigns, desiderata, school_holidays,
-  exchange_requests, audit_log, notifications: [], alert_dismissals: [], doctor_rates,
+  exchange_requests, audit_log, notifications: [], alert_dismissals: [], doctor_rates, hour_gifts,
 }
 
 function matches(row, key, expr) {
