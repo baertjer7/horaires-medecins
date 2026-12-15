@@ -129,8 +129,8 @@ describe('StatsPage › Congés', () => {
   it('liste les congés validés et refusés', async () => {
     const u = user()
     const leaves: LeaveRequest[] = [
-      { id: 'l1', doctorId: 'alice', startDate: '2026-02-16', endDate: '2026-02-20', status: 'valide' },
-      { id: 'l2', doctorId: 'alice', startDate: '2026-07-01', endDate: '2026-07-03', status: 'refuse' },
+      { id: 'l1', doctorId: 'alice', startDate: '2026-02-16', endDate: '2026-02-20', status: 'valide', lastMinute: false },
+      { id: 'l2', doctorId: 'alice', startDate: '2026-07-01', endDate: '2026-07-03', status: 'refuse', lastMinute: false },
     ]
     leaveApi.getAllLeaves.mockResolvedValue(leaves)
     leaveApi.getSchoolHolidays.mockResolvedValue([{ label: 'Carnaval', startDate: '2026-02-16', endDate: '2026-02-22' }])
@@ -301,8 +301,8 @@ describe('Statistiques › cartes sous 640 px', () => {
   it('congés : une carte par médecin avec les mêmes valeurs que le tableau', async () => {
     const u = user()
     leaveApi.getAllLeaves.mockResolvedValue([
-      { id: 'l1', doctorId: 'alice', startDate: '2026-02-16', endDate: '2026-02-20', status: 'valide' },
-      { id: 'l2', doctorId: 'alice', startDate: '2026-07-01', endDate: '2026-07-03', status: 'refuse' },
+      { id: 'l1', doctorId: 'alice', startDate: '2026-02-16', endDate: '2026-02-20', status: 'valide', lastMinute: false },
+      { id: 'l2', doctorId: 'alice', startDate: '2026-07-01', endDate: '2026-07-03', status: 'refuse', lastMinute: false },
     ] satisfies LeaveRequest[])
     leaveApi.getSchoolHolidays.mockResolvedValue([{ label: 'Carnaval', startDate: '2026-02-16', endDate: '2026-02-22' }])
     render(<StatsPage />)

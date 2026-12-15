@@ -326,7 +326,7 @@ describe('FillMode (congés et desiderata)', () => {
   }
 
   it('choisir un médecin en congé est permis : attribution créée et alerte affichée', async () => {
-    const leave: LeaveRequest = { id: 'l1', doctorId: 'd1', startDate: '2027-01-08', endDate: '2027-01-10', status: 'valide' }
+    const leave: LeaveRequest = { id: 'l1', doctorId: 'd1', startDate: '2027-01-08', endDate: '2027-01-10', status: 'valide', lastMinute: false }
     render(<Harness leaves={[leave]} />)
     await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
     const panel = await screen.findByRole('dialog')

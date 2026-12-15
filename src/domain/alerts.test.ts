@@ -32,14 +32,14 @@ describe('detectAlerts', () => {
   })
   it('pendant_conge : seulement congés valides', () => {
     const leave = (status: LeaveRequest['status']): LeaveRequest =>
-      ({ id: 'l', doctorId: 'd1', startDate: '2026-03-05', endDate: '2026-03-07', status })
+      ({ id: 'l', doctorId: 'd1', startDate: '2026-03-05', endDate: '2026-03-07', status, lastMinute: false })
     const r = run([a('2026-03-07', 'N1')], [leave('valide')])
     expect(r.map(x => x.rule)).toEqual(['pendant_conge'])
     expect(run([a('2026-03-07', 'N1')], [leave('en_attente')])).toEqual([])
     expect(run([a('2026-03-08', 'N1')], [leave('valide')])).toEqual([])
   })
   it('desiderata : seulement la partie correspondante', () => {
-    const d: Desideratum[] = [{ doctorId: 'd1', date: '2026-03-12', part: 'nuit' }]
+    const d: Desideratum[] = [{ doctorId: 'd1', date: '2026-03-12', part: 'nuit', lastMinute: false }]
     expect(run([a('2026-03-12', 'J1')], [], d)).toEqual([])
     expect(run([a('2026-03-12', 'N1')], [], d).map(x => x.rule)).toEqual(['desiderata'])
   })

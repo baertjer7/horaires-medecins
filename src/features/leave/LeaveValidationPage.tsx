@@ -113,6 +113,11 @@ function PendingRequest({
         <p className="text-[15px]">
           <span className="font-semibold">{name}</span> · {range}{' '}
           <span className="text-[var(--color-text-muted)]">{t('validation.days', { n: days })}</span>
+          {leave.lastMinute && (
+            <span className="ml-2 rounded-full bg-[color-mix(in_srgb,var(--color-late)_28%,transparent)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-late-ink)]">
+              {t('leave.lastMinute')}
+            </span>
+          )}
         </p>
         <p className="text-[13px] text-[var(--color-text-muted)]">{metricsText(metrics, t)}</p>
       </div>

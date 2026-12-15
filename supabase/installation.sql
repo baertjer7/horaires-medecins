@@ -1,4 +1,4 @@
--- Installation complète de la base « horaires-medecins » : migrations 0001 à 0007 puis vacances scolaires.
+-- Installation complète de la base « horaires-medecins » : migrations 0001 à 0008 puis vacances scolaires.
 -- Fichier généré : à coller en une fois dans l'éditeur SQL de Supabase sur un projet vierge.
 
 -- ═══════════ supabase/migrations/0001_socle.sql
@@ -1363,3 +1363,104 @@ $$;
 
 revoke execute on function public.delete_doctor(uuid) from public, anon, authenticated;
 grant execute on function public.delete_doctor(uuid) to authenticated;
+
+-- ═══════════ supabase/migrations/0008_derniere_minute.sql
+-- Congés et desiderata de dernière minute (v1.2).
+-- Hors campagne, un médecin peut encore demander un congé ou marquer un desiderata pour une date
+-- à venir ; la ligne est alors marquée « dernière minute ». Le drapeau est posé par la base
+-- (jamais par le client). Migration exécutée une seule fois, sûre sur la base de production :
+-- colonnes en « add column if not exists », politiques remplacées explicitement.
+
+alter table public.leave_requests add column if not exists last_minute boolean not null default false;
+alter table public.desiderata add column if not exists last_minute boolean not null default false;
+alter table public.desiderata alter column campaign_id drop not null;
+
+-- ─────────────────────────────────────────────────────────────── Drapeau posé par la base
+
+create function public.leave_request_set_last_minute() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then
+    new.last_minute := not public.open_campaign_covers('conges', new.start_date, new.end_date);
+  end if;
+  return new;
+end
+$$;
+
+create trigger leave_requests_last_minute before insert on public.leave_requests
+  for each row execute function public.leave_request_set_last_minute();
+
+create function public.desideratum_set_last_minute() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then
+    new.last_minute := new.campaign_id is null;
+  end if;
+  return new;
+end
+$$;
+
+create trigger desiderata_last_minute before insert on public.desiderata
+  for each row execute function public.desideratum_set_last_minute();
+
+-- ─────────────────────────────────────────────────────────────── Congés : insertion
+
+drop policy leave_requests_own_insert on public.leave_requests;
+create policy leave_requests_own_insert on public.leave_requests for insert to authenticated
+  with check (
+    doctor_id = (select public.current_doctor_id())
+    and status = 'en_attente'
+    and admin_comment is null and decided_by is null and decided_at is null
+    and (
+      (
+        (campaign_id is null or exists (
+          select 1 from public.campaigns c
+          where c.id = leave_requests.campaign_id and c.kind = 'conges'
+        ))
+        and public.open_campaign_covers('conges', start_date, end_date)
+      )
+      or (campaign_id is null and start_date >= public.today_local())
+    )
+  );
+
+-- ─────────────────────────────────────────────────────────────── Congés : retrait
+
+-- Même message d'erreur qu'en 0006 (traduit côté client).
+create or replace function public.withdraw_leave_request(p_request_id uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  update public.leave_requests set status = 'annule'
+  where id = p_request_id
+    and doctor_id = public.current_doctor_id()
+    and status = 'en_attente'
+    and (
+      public.open_campaign_covers('conges', start_date, end_date)
+      or (last_minute and start_date >= public.today_local())
+    );
+  if not found then
+    raise exception 'Cette demande ne peut pas être retirée (elle n’est plus en attente ou la campagne est fermée)';
+  end if;
+end
+$$;
+
+-- ─────────────────────────────────────────────────────────────── Desiderata
+
+drop policy desiderata_own_insert on public.desiderata;
+create policy desiderata_own_insert on public.desiderata for insert to authenticated
+  with check (
+    doctor_id = (select public.current_doctor_id())
+    and (
+      public.desiderata_campaign_open(campaign_id, date)
+      or (campaign_id is null and date >= public.today_local())
+    )
+  );
+
+drop policy desiderata_own_delete on public.desiderata;
+create policy desiderata_own_delete on public.desiderata for delete to authenticated
+  using (
+    doctor_id = (select public.current_doctor_id())
+    and (
+      public.desiderata_campaign_open(campaign_id, date)
+      or (last_minute and date >= public.today_local())
+    )
+  );

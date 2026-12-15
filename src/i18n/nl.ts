@@ -162,6 +162,7 @@ export const nl: Dictionary = {
   'candidates.tag.leave': 'verlof',
   'candidates.tag.desiderata': 'desiderata',
   'candidates.tag.alreadyThatDay': 'al die dag',
+  'candidates.tag.lastMinuteDesiderata': 'desiderata · last-minute',
 
   'common.choose': 'Kies…',
   'common.keep': 'Behouden',
@@ -285,6 +286,14 @@ export const nl: Dictionary = {
   'leave.noCampaign': 'Geen open aanvraagronde voor deze maand',
   'leave.hint.conges': 'Tik op de begindatum en daarna op de einddatum.',
   'leave.hint.desiderata': 'Tik op een datum om desiderata in te geven.',
+  'leave.hint.lastMinute.conges':
+    'Buiten een aanvraagronde: tik op de begindatum en daarna op de einddatum. Uw aanvraag is last-minute: een beheerder keurt ze goed of af.',
+  'leave.hint.lastMinute.desiderata':
+    'Buiten een aanvraagronde: tik op een datum in de toekomst. De desiderata wordt als last-minute gemarkeerd; u kunt ze intrekken zolang de datum niet voorbij is.',
+  'leave.lastMinute': 'Last-minute',
+  'leave.lastMinuteRequest': 'Last-minute aanvraag',
+  'leave.lastMinuteDesiderata': 'Last-minute desiderata',
+  'leave.pastDate': 'Deze datum is voorbij. Kies een datum in de toekomst.',
   'leave.loadError': 'Uw verlof kan niet geladen worden. Probeer opnieuw.',
   'leave.campaignsLoadError': 'De aanvraagrondes kunnen niet geladen worden. Probeer opnieuw.',
   'leave.desiderataLoadError': 'Uw desiderata kunnen niet geladen worden. Probeer opnieuw.',

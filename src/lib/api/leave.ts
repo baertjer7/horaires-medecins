@@ -29,12 +29,14 @@ interface LeaveRow {
   end_date: string
   status: LeaveRequest['status']
   admin_comment: string | null
+  last_minute: boolean
 }
 
 interface DesideratumRow {
   doctor_id: string
   date: string
   part: Part
+  last_minute: boolean
 }
 
 interface CampaignRow {
@@ -46,7 +48,7 @@ interface CampaignRow {
   status: CampaignStatus
 }
 
-const LEAVE_COLUMNS = 'id, doctor_id, start_date, end_date, status, admin_comment'
+const LEAVE_COLUMNS = 'id, doctor_id, start_date, end_date, status, admin_comment, last_minute'
 
 const toLeave = (r: LeaveRow): LeaveRequestDetail => ({
   id: r.id,
@@ -55,9 +57,15 @@ const toLeave = (r: LeaveRow): LeaveRequestDetail => ({
   endDate: r.end_date,
   status: r.status,
   adminComment: r.admin_comment,
+  lastMinute: r.last_minute,
 })
 
-const toDesideratum = (r: DesideratumRow): Desideratum => ({ doctorId: r.doctor_id, date: r.date, part: r.part })
+const toDesideratum = (r: DesideratumRow): Desideratum => ({
+  doctorId: r.doctor_id,
+  date: r.date,
+  part: r.part,
+  lastMinute: r.last_minute,
+})
 
 const toCampaign = (r: CampaignRow): Campaign => ({
   id: r.id,
@@ -74,6 +82,20 @@ const monthStart = (date: IsoDate): IsoDate => `${date.slice(0, 7)}-01`
 export function campaignCovers(c: Campaign, date: IsoDate): boolean {
   const m = monthStart(date)
   return c.firstMonth <= m && m <= c.lastMonth
+}
+
+/** Chaque mois de `start` à `end` est-il couvert par une campagne ouverte de ce type ? */
+export function campaignsCoverRange(campaigns: Campaign[], kind: CampaignKind, start: IsoDate, end: IsoDate): boolean {
+  const open = campaigns.filter((c) => c.kind === kind && c.status === 'ouverte')
+  for (let m = monthStart(start); m <= end; m = nextMonthStart(m)) {
+    if (!open.some((c) => c.firstMonth <= m && m <= c.lastMonth)) return false
+  }
+  return true
+}
+
+function nextMonthStart(month: IsoDate): IsoDate {
+  const [y, m] = month.split('-').map(Number)
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`
 }
 
 async function currentDoctorId(): Promise<string> {
@@ -136,9 +158,16 @@ export async function getAllLeaves(from: IsoDate, to: IsoDate): Promise<LeaveReq
   return rows.map(toLeave)
 }
 
-/** Demande un congé pendant une campagne de congés ouverte qui couvre les dates (RLS). */
+/**
+ * Demande un congé. Pendant une campagne de congés ouverte qui couvre le début, la demande s'y
+ * rattache ; sinon `campaign_id` reste vide et la base la marque « dernière minute » (début à venir).
+ */
 export async function requestLeave(start: IsoDate, end: IsoDate): Promise<void> {
-  const [me, campaign] = await Promise.all([currentDoctorId(), openCampaignFor('conges', start)])
+  const [me, campaigns] = await Promise.all([currentDoctorId(), listCampaigns()])
+  // Rattachée à une campagne seulement si elle couvre toutes les dates ; sinon dernière minute.
+  const campaign = campaignsCoverRange(campaigns, 'conges', start, end)
+    ? campaigns.find((c) => c.kind === 'conges' && c.status === 'ouverte' && campaignCovers(c, start))
+    : undefined
   const { error } = await supabase.from('leave_requests').insert({
     doctor_id: me,
     campaign_id: campaign?.id ?? null,
@@ -194,7 +223,7 @@ export async function getMyDesiderata(from: IsoDate, to: IsoDate): Promise<Desid
   const rows = await fetchAllPages<DesideratumRow>((start, end) =>
     supabase
       .from('desiderata')
-      .select('doctor_id, date, part')
+      .select('doctor_id, date, part, last_minute')
       .eq('doctor_id', me)
       .gte('date', from)
       .lte('date', to)
@@ -209,7 +238,7 @@ export async function getAllDesiderata(from: IsoDate, to: IsoDate): Promise<Desi
   const rows = await fetchAllPages<DesideratumRow>((start, end) =>
     supabase
       .from('desiderata')
-      .select('doctor_id, date, part')
+      .select('doctor_id, date, part, last_minute')
       .gte('date', from)
       .lte('date', to)
       .order('id')
@@ -219,8 +248,9 @@ export async function getAllDesiderata(from: IsoDate, to: IsoDate): Promise<Desi
 }
 
 /**
- * Pose ou retire son desideratum (date, partie) pendant la campagne de desiderata ouverte
- * qui couvre la date. Renvoie `true` s'il est maintenant posé.
+ * Pose ou retire son desideratum (date, partie). Sans campagne de desiderata ouverte qui couvre
+ * la date, il est posé hors campagne (`campaign_id` vide) et la base le marque « dernière minute ».
+ * Renvoie `true` s'il est maintenant posé.
  */
 export async function toggleDesideratum(date: IsoDate, part: Part): Promise<boolean> {
   const me = await currentDoctorId()
@@ -238,10 +268,9 @@ export async function toggleDesideratum(date: IsoDate, part: Part): Promise<bool
     return false
   }
   const campaign = await openCampaignFor('desiderata', date)
-  if (!campaign) throw new Error('Aucune campagne ouverte pour ce mois')
   const { error: insError } = await supabase
     .from('desiderata')
-    .insert({ doctor_id: me, campaign_id: campaign.id, date, part })
+    .insert({ doctor_id: me, campaign_id: campaign?.id ?? null, date, part })
   if (insError) throw insError
   return true
 }

@@ -163,6 +163,7 @@ export const fr = {
   'candidates.tag.leave': 'congé',
   'candidates.tag.desiderata': 'desiderata',
   'candidates.tag.alreadyThatDay': 'déjà ce jour',
+  'candidates.tag.lastMinuteDesiderata': 'desiderata · dernière minute',
   'common.choose': 'Choisir…',
   'common.keep': 'Garder',
 
@@ -285,6 +286,14 @@ export const fr = {
   'leave.noCampaign': 'Aucune campagne ouverte pour ce mois',
   'leave.hint.conges': 'Touchez la date de début puis la date de fin.',
   'leave.hint.desiderata': 'Touchez une date pour poser un desiderata.',
+  'leave.hint.lastMinute.conges':
+    'Hors campagne : touchez la date de début puis la date de fin. Votre demande est de dernière minute : un admin la valide ou la refuse.',
+  'leave.hint.lastMinute.desiderata':
+    'Hors campagne : touchez une date à venir. Le desiderata est marqué « dernière minute » ; vous pouvez le retirer tant que la date n’est pas passée.',
+  'leave.lastMinute': 'Dernière minute',
+  'leave.lastMinuteRequest': 'Demande de dernière minute',
+  'leave.lastMinuteDesiderata': 'Desiderata de dernière minute',
+  'leave.pastDate': 'Cette date est passée. Choisissez une date à venir.',
   'leave.loadError': 'Impossible de charger vos congés. Réessayez.',
   'leave.campaignsLoadError': 'Impossible de charger les campagnes. Réessayez.',
   'leave.desiderataLoadError': 'Impossible de charger vos desiderata. Réessayez.',

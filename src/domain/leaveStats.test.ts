@@ -20,7 +20,7 @@ const leave = (
   startDate: string,
   endDate: string,
   status: LeaveRequest['status'] = 'valide',
-): LeaveRequest => ({ id, doctorId, startDate, endDate, status })
+): LeaveRequest => ({ id, doctorId, startDate, endDate, status, lastMinute: false })
 
 const paques: SchoolHoliday = { label: 'Pâques', startDate: '2027-03-29', endDate: '2027-04-11' }
 

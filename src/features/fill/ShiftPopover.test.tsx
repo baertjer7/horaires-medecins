@@ -13,7 +13,7 @@ const doc = (id: string, shortName: string, isExternal = false, over: Partial<Do
 
 const cand = (doctorId: string, over: Partial<Candidate> = {}): Candidate => ({
   doctorId, indicator: 'pctWeekend', before: 30.6, after: 33, target: 34.6, holidayAverage: null,
-  onLeave: false, hasDesiderata: false, alreadyThatDay: false, lastYearSameHoliday: false, holidaysThisYear: 0,
+  onLeave: false, hasDesiderata: false, lastMinuteDesiderata: false, alreadyThatDay: false, lastYearSameHoliday: false, holidaysThisYear: 0,
   ...over,
 })
 
@@ -100,6 +100,23 @@ describe('ShiftPopover', () => {
     const list = [cand('c', { onLeave: true, hasDesiderata: true, alreadyThatDay: true }), ...candidates.slice(1)]
     renderPopover({ candidates: list })
     expect(screen.getByRole('button', { name: /^Carole · congé · desiderata · déjà ce jour/ })).toBeInTheDocument()
+  })
+
+  it('desiderata de dernière minute : étiquette ambre « desiderata · dernière minute »', () => {
+    const list = [cand('c', { lastMinuteDesiderata: true }), ...candidates.slice(1)]
+    renderPopover({ candidates: list })
+    const button = screen.getByRole('button', { name: /^Carole · desiderata · dernière minute/ })
+    const tag = within(button).getByText('desiderata · dernière minute')
+    expect(tag.className).toContain('--color-late')
+    expect(tag.className).toContain('--color-late-ink')
+  })
+
+  it('desiderata de campagne : étiquette sans la couleur de dernière minute', () => {
+    const list = [cand('c', { hasDesiderata: true }), ...candidates.slice(1)]
+    renderPopover({ candidates: list })
+    const button = screen.getByRole('button', { name: /^Carole · desiderata/ })
+    expect(button.innerHTML).not.toContain('--color-late')
+    expect(button).not.toHaveTextContent('dernière minute')
   })
 
   it('le titulaire actuel porte aria-current', () => {

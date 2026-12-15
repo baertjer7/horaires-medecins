@@ -68,7 +68,7 @@ let n = 0
 function leave(over: Partial<LeaveRequestDetail>): LeaveRequestDetail {
   return {
     id: `l${++n}`, doctorId: 'd0', startDate: '2027-01-10', endDate: '2027-01-12',
-    status: 'en_attente', adminComment: null, ...over,
+    status: 'en_attente', adminComment: null, lastMinute: false, ...over,
   }
 }
 
@@ -104,20 +104,53 @@ const renderIn = (ui: React.ReactNode) => render(<MemoryRouter>{ui}</MemoryRoute
 const day = (label: RegExp) => screen.findByRole('button', { name: label })
 
 describe('MyCalendarPage', () => {
-  it('sans campagne ouverte, toucher une date n’ouvre rien et affiche le message', async () => {
+  it('sans campagne ouverte, une date passée n’ouvre rien', async () => {
     leaveApi.listCampaigns.mockResolvedValue([campaign({ status: 'verrouillee' })])
     renderIn(<MyCalendarPage />)
-    await userEvent.click(await day(/^mercredi 20 janvier/))
-    expect(screen.getByText('Aucune campagne ouverte pour ce mois')).toBeInTheDocument()
+    await userEvent.click(await day(/^samedi 2 janvier/))
+    expect(screen.getByRole('alert')).toHaveTextContent('Cette date est passée')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Demander ce congé/ })).not.toBeInTheDocument()
     expect(leaveApi.requestLeave).not.toHaveBeenCalled()
   })
 
+  it('sans campagne ouverte, un mois entièrement passé affiche le message', async () => {
+    leaveApi.listCampaigns.mockResolvedValue([])
+    renderIn(<MyCalendarPage />)
+    await userEvent.click(await screen.findByRole('button', { name: /précédent/i }))
+    expect(screen.getByText('Aucune campagne ouverte pour ce mois')).toBeInTheDocument()
+  })
+
+  it('sans campagne ouverte, demande de congé de dernière minute pour des dates à venir', async () => {
+    renderIn(<MyCalendarPage />)
+    expect(await screen.findByText(/Hors campagne : touchez la date de début/)).toBeInTheDocument()
+    await userEvent.click(await day(/^vendredi 22 janvier/))
+    await userEvent.click(await day(/^lundi 18 janvier/))
+    expect(screen.getByText('Demande de dernière minute')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Demander ce congé du 18 janvier au 22 janvier' }))
+    expect(leaveApi.requestLeave).toHaveBeenCalledWith('2027-01-18', '2027-01-22')
+  })
+
+  it('sans campagne ouverte, toucher un jour ou une nuit à venir pose un desiderata de dernière minute', async () => {
+    renderIn(<MyCalendarPage />)
+    await userEvent.click(await screen.findByRole('radio', { name: 'Desiderata' }))
+    await userEvent.click(await day(/^mercredi 20 janvier/))
+    const dialog = screen.getByRole('dialog', { name: /mercredi 20 janvier/ })
+    expect(within(dialog).getByText('Desiderata de dernière minute')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Nuit' }))
+    expect(leaveApi.toggleDesideratum).toHaveBeenCalledWith('2027-01-20', 'nuit')
+  })
+
+  it('une demande de dernière minute porte l’étiquette dans « Mes demandes »', async () => {
+    leaveApi.getMyLeaves.mockResolvedValue([leave({ lastMinute: true, startDate: '2027-01-18', endDate: '2027-01-19' })])
+    renderIn(<MyCalendarPage />)
+    expect(await screen.findByText('Dernière minute')).toBeInTheDocument()
+  })
+
   it('un congé validé apparaît en vert dans le calendrier des desiderata', async () => {
     leaveApi.listCampaigns.mockResolvedValue([campaign({ kind: 'desiderata' })])
     leaveApi.getMyLeaves.mockResolvedValue([leave({ status: 'valide' })])
-    leaveApi.getMyDesiderata.mockResolvedValue([{ doctorId: 'd0', date: '2027-01-20', part: 'nuit' }])
+    leaveApi.getMyDesiderata.mockResolvedValue([{ doctorId: 'd0', date: '2027-01-20', part: 'nuit', lastMinute: false }])
     renderIn(<MyCalendarPage />)
     const cell = await day(/^lundi 11 janvier/)
     expect(cell).toHaveAccessibleName(/congé validé/)
@@ -157,7 +190,7 @@ describe('MyCalendarPage', () => {
 
   it('campagne de desiderata ouverte : Jour / Nuit / Les deux / Retirer', async () => {
     leaveApi.listCampaigns.mockResolvedValue([campaign({ kind: 'desiderata' })])
-    leaveApi.getMyDesiderata.mockResolvedValue([{ doctorId: 'd0', date: '2027-01-20', part: 'nuit' }])
+    leaveApi.getMyDesiderata.mockResolvedValue([{ doctorId: 'd0', date: '2027-01-20', part: 'nuit', lastMinute: false }])
     renderIn(<MyCalendarPage />)
     await userEvent.click(await day(/^mercredi 20 janvier/))
     const dialog = screen.getByRole('dialog', { name: /mercredi 20 janvier/ })
@@ -191,6 +224,38 @@ describe('LeaveValidationPage', () => {
     await userEvent.type(within(request).getByRole('textbox', { name: 'Commentaire' }), 'Bon congé')
     await userEvent.click(within(request).getByRole('button', { name: 'Valider' }))
     expect(leaveApi.decideLeave).toHaveBeenCalledWith('p1', 'valide', 'Bon congé')
+  })
+})
+
+describe('LeaveValidationPage (dernière minute)', () => {
+  it('une demande de dernière minute affiche l’étiquette', async () => {
+    auth.value = { doctor: martin, isAdmin: true }
+    leaveApi.getAllLeaves.mockResolvedValue([
+      leave({ id: 'p1', doctorId: 'd1', startDate: '2027-01-18', endDate: '2027-01-20', lastMinute: true }),
+      leave({ id: 'p2', doctorId: 'd2', startDate: '2027-01-25', endDate: '2027-01-26' }),
+    ])
+    renderIn(<LeaveValidationPage />)
+    const late = await screen.findByRole('listitem', { name: /Bernard/ })
+    expect(within(late).getByText('Dernière minute')).toBeInTheDocument()
+    const normal = screen.getByRole('listitem', { name: /Leroy/ })
+    expect(within(normal).queryByText('Dernière minute')).not.toBeInTheDocument()
+  })
+
+  it('en néerlandais : Last-minute', async () => {
+    localStorage.setItem('langue', 'nl')
+    auth.value = { doctor: martin, isAdmin: true }
+    leaveApi.getAllLeaves.mockResolvedValue([
+      leave({ id: 'p1', doctorId: 'd1', startDate: '2027-01-18', endDate: '2027-01-20', lastMinute: true }),
+    ])
+    render(
+      <I18nProvider>
+        <MemoryRouter>
+          <LeaveValidationPage />
+        </MemoryRouter>
+      </I18nProvider>,
+    )
+    const item = await screen.findByRole('listitem', { name: /Bernard/ })
+    expect(within(item).getByText('Last-minute')).toBeInTheDocument()
   })
 })
 

@@ -66,12 +66,16 @@ export interface LeaveRequest {
   startDate: IsoDate
   endDate: IsoDate
   status: 'en_attente' | 'valide' | 'refuse' | 'annule'
+  /** Demandé hors campagne (posé par la base). */
+  lastMinute: boolean
 }
 
 export interface Desideratum {
   doctorId: string
   date: IsoDate
   part: Part
+  /** Posé hors campagne (posé par la base) : un signal pour l'admin, jamais une priorité. */
+  lastMinute: boolean
 }
 
 export interface SchoolHoliday {

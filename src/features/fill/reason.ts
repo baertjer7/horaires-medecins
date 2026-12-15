@@ -65,3 +65,8 @@ export function optionLabel(name: string, c: Candidate, lang: Lang = 'fr'): stri
   if (c.alreadyThatDay) tags.push(translate(lang, 'candidates.tag.alreadyThatDay'))
   return [name, ...tags].join(' · ')
 }
+
+/** Étiquette ambre « desiderata · dernière minute » : un signal pour l'admin, jamais une priorité. */
+export function lastMinuteTag(c: Candidate, lang: Lang = 'fr'): string | null {
+  return c.lastMinuteDesiderata ? translate(lang, 'candidates.tag.lastMinuteDesiderata') : null
+}

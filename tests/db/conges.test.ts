@@ -78,23 +78,27 @@ async function notifications(who: Doc): Promise<{ kind: string; message: string;
   return r.rows
 }
 
-test('encodage hors campagne refusé', async () => {
-  await expect(requestLeave(A, '2027-02-10', '2027-02-12')).rejects.toThrow(/row-level security/)
+test('encodage hors campagne : refusé pour le passé, « dernière minute » pour l’avenir', async () => {
+  // Hors campagne, seule une date de début déjà passée est refusée (0008).
+  await expect(requestLeave(A, '2020-02-10', '2020-02-12')).rejects.toThrow(/row-level security/)
 
-  // Une campagne de desiderata ne permet pas d'encoder un congé.
+  // Une campagne de desiderata ne permet pas d'encoder un congé de campagne.
   await campaign('desiderata', '2027-02-01', '2027-02-01')
-  await expect(requestLeave(A, '2027-02-10', '2027-02-12')).rejects.toThrow(/row-level security/)
+  await expect(requestLeave(A, '2020-02-10', '2020-02-12')).rejects.toThrow(/row-level security/)
 
   const id = await campaign('conges', '2027-02-01', '2027-03-01')
-  await requestLeave(A, '2027-02-10', '2027-02-12')
+  const lastMinute = async (rid: string) =>
+    (await asService((c) => c.query('select last_minute from leave_requests where id = $1', [rid])))
+      .rows[0].last_minute as boolean
+  expect(await lastMinute(await requestLeave(A, '2027-02-10', '2027-02-12'))).toBe(false)
 
-  // Toutes les dates doivent être couvertes.
-  await expect(requestLeave(A, '2027-03-28', '2027-04-02')).rejects.toThrow(/row-level security/)
+  // Toutes les dates doivent être couvertes, sinon la demande est de dernière minute.
+  expect(await lastMinute(await requestLeave(A, '2027-03-28', '2027-04-02'))).toBe(true)
   await campaign('conges', '2027-04-01', '2027-04-01')
-  await requestLeave(A, '2027-03-28', '2027-04-02')
+  expect(await lastMinute(await requestLeave(A, '2027-03-28', '2027-04-02'))).toBe(false)
 
   await lock(id)
-  await expect(requestLeave(A, '2027-02-20', '2027-02-21')).rejects.toThrow(/row-level security/)
+  expect(await lastMinute(await requestLeave(A, '2027-02-20', '2027-02-21'))).toBe(true)
 })
 
 test('un utilisateur n’encode pas pour un autre ni un congé déjà validé', async () => {

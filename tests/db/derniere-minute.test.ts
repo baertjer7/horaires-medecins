@@ -1,0 +1,185 @@
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
+import { asService, asUser, closeDb, createDoctor, resetDb } from './helpers'
+
+interface Doc {
+  doctorId: string
+  userId: string
+}
+
+let admin: Doc
+let A: Doc
+let B: Doc
+
+beforeAll(resetDb)
+afterAll(closeDb)
+
+async function doc(name: string, role?: 'admin1'): Promise<Doc> {
+  const d = await createDoctor({ name, role })
+  return { doctorId: d.doctorId, userId: d.userId! }
+}
+
+beforeEach(async () => {
+  await resetDb()
+  admin = await doc('Admin', 'admin1')
+  A = await doc('Aubry')
+  B = await doc('Bernard')
+})
+
+// Dates relatives à aujourd'hui (heure de Bruxelles), pour rester vrai quel que soit le jour.
+async function day(offset: number): Promise<string> {
+  const r = await asService((c) =>
+    c.query(`select (public.today_local() + $1::int)::text as d`, [offset]),
+  )
+  return r.rows[0].d as string
+}
+
+async function openCampaign(kind: 'conges' | 'desiderata', first: string, last: string) {
+  const r = await asUser(admin.userId, (c) =>
+    c.query(
+      `insert into campaigns (kind, first_month, last_month, deadline)
+       values ($1, $2, $3, '2099-12-31') returning id`,
+      [kind, first, last],
+    ),
+  )
+  return r.rows[0].id as string
+}
+
+function insertLeave(who: Doc, start: string, end: string, extra = '', params: unknown[] = []) {
+  return asUser(who.userId, (c) =>
+    c.query(
+      `insert into leave_requests (doctor_id, start_date, end_date${extra ? ', ' + extra.split('=')[0] : ''})
+       values ($1, $2, $3${extra ? ', ' + extra.split('=')[1] : ''}) returning id, status, last_minute`,
+      [who.doctorId, start, end, ...params],
+    ),
+  )
+}
+
+function insertDesideratum(who: Doc, date: string, part = 'jour', campaignId: string | null = null) {
+  return asUser(who.userId, (c) =>
+    c.query(
+      `insert into desiderata (doctor_id, campaign_id, date, part)
+       values ($1, $2, $3, $4) returning id, last_minute`,
+      [who.doctorId, campaignId, date, part],
+    ),
+  )
+}
+
+const withdraw = (who: Doc, id: string) =>
+  asUser(who.userId, (c) => c.query('select withdraw_leave_request($1)', [id]))
+
+const statusOf = async (id: string) =>
+  (await asService((c) => c.query('select status from leave_requests where id = $1', [id]))).rows[0]
+    .status as string
+
+// ─────────────────────────────────────────────────────────────── Congés
+
+test('congé à venir sans campagne : en attente et « dernière minute »', async () => {
+  const r = await insertLeave(A, await day(5), await day(7))
+  expect(r.rows[0]).toMatchObject({ status: 'en_attente', last_minute: true })
+})
+
+test('congé sans campagne dont le début est passé : refusé', async () => {
+  await expect(insertLeave(A, await day(-3), await day(2))).rejects.toThrow(/row-level security/)
+})
+
+test('congé pendant une campagne ouverte qui couvre les dates : pas « dernière minute »', async () => {
+  const start = await day(5)
+  const first = start.slice(0, 7) + '-01'
+  await openCampaign('conges', first, first)
+  const r = await insertLeave(A, start, start)
+  expect(r.rows[0].last_minute).toBe(false)
+})
+
+test('un utilisateur ne s’auto-valide pas, même hors campagne', async () => {
+  await expect(
+    insertLeave(A, await day(5), await day(6), 'status=$4', ['valide']),
+  ).rejects.toThrow(/row-level security/)
+})
+
+test('le client ne peut pas imposer last_minute = false hors campagne', async () => {
+  const r = await insertLeave(A, await day(5), await day(6), 'last_minute=$4', [false])
+  expect(r.rows[0].last_minute).toBe(true)
+})
+
+test('retrait d’une demande de dernière minute en attente et à venir', async () => {
+  const id = (await insertLeave(A, await day(5), await day(6))).rows[0].id as string
+  await expect(withdraw(B, id)).rejects.toThrow(/ne peut pas être retirée/)
+  await withdraw(A, id)
+  expect(await statusOf(id)).toBe('annule')
+})
+
+test('retrait refusé quand le congé a déjà commencé', async () => {
+  const id = (await insertLeave(A, await day(5), await day(6))).rows[0].id as string
+  // Le congé commence : on recule les dates (opération de service, hors RLS).
+  await asService((c) =>
+    c.query(
+      `update leave_requests set start_date = public.today_local() - 1,
+         end_date = public.today_local() + 2 where id = $1`,
+      [id],
+    ),
+  )
+  await expect(withdraw(A, id)).rejects.toThrow(/ne peut pas être retirée/)
+  expect(await statusOf(id)).toBe('en_attente')
+})
+
+test('retrait refusé pour une demande de dernière minute déjà validée', async () => {
+  const id = (await insertLeave(A, await day(5), await day(6))).rows[0].id as string
+  await asUser(admin.userId, (c) =>
+    c.query(`update leave_requests set status = 'valide' where id = $1`, [id]),
+  )
+  await expect(withdraw(A, id)).rejects.toThrow(/ne peut pas être retirée/)
+})
+
+test('l’admin encode un congé validé : last_minute = false', async () => {
+  const [start, end] = [await day(5), await day(6)]
+  const r = await asUser(admin.userId, (c) =>
+    c.query(
+      `insert into leave_requests (doctor_id, start_date, end_date, status)
+       values ($1, $2, $3, 'valide') returning status, last_minute`,
+      [A.doctorId, start, end],
+    ),
+  )
+  expect(r.rows[0]).toMatchObject({ status: 'valide', last_minute: false })
+})
+
+// ─────────────────────────────────────────────────────────────── Desiderata
+
+test('desiderata à venir sans campagne : accepté, « dernière minute »', async () => {
+  const r = await insertDesideratum(A, await day(4), 'nuit')
+  expect(r.rows[0].last_minute).toBe(true)
+})
+
+test('desiderata pendant une campagne : pas « dernière minute »', async () => {
+  const date = await day(4)
+  const first = date.slice(0, 7) + '-01'
+  const id = await openCampaign('desiderata', first, first)
+  const r = await insertDesideratum(A, date, 'jour', id)
+  expect(r.rows[0].last_minute).toBe(false)
+})
+
+test('desiderata dont la date est passée : refusé', async () => {
+  await expect(insertDesideratum(A, await day(-1))).rejects.toThrow(/row-level security/)
+})
+
+test('suppression de son desiderata de dernière minute à venir', async () => {
+  const id = (await insertDesideratum(A, await day(4))).rows[0].id as string
+  const r = await asUser(A.userId, (c) => c.query('delete from desiderata where id = $1', [id]))
+  expect(r.rowCount).toBe(1)
+})
+
+test('pas de suppression du desiderata d’un autre médecin', async () => {
+  const id = (await insertDesideratum(A, await day(4))).rows[0].id as string
+  const r = await asUser(B.userId, (c) => c.query('delete from desiderata where id = $1', [id]))
+  expect(r.rowCount).toBe(0)
+  const left = await asService((c) => c.query('select 1 from desiderata where id = $1', [id]))
+  expect(left.rowCount).toBe(1)
+})
+
+test('pas de suppression d’un desiderata de dernière minute dont la date est passée', async () => {
+  const id = (await insertDesideratum(A, await day(4))).rows[0].id as string
+  await asService((c) =>
+    c.query(`update desiderata set date = public.today_local() - 1 where id = $1`, [id]),
+  )
+  const r = await asUser(A.userId, (c) => c.query('delete from desiderata where id = $1', [id]))
+  expect(r.rowCount).toBe(0)
+})

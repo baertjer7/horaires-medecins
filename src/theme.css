@@ -52,6 +52,9 @@
   --color-leave-valid: #34c759;
   --color-leave-refused: #ff3b30;
   --color-desideratum: #ff9500;
+  /* « Dernière minute » : ambre, distinct du rouge des alertes et des congés refusés. Fond (pastille) + encre lisible >= 4,5:1. */
+  --color-late: #f5b800;
+  --color-late-ink: #7a5000;
   --leave-tint: 22%; /* part de la couleur de statut dans le fond d'une date */
   --calendar-cell-height: 48px;
   --histogram-height: 96px;
@@ -130,6 +133,8 @@
     --color-leave-valid: #30d158;
     --color-leave-refused: #ff453a;
     --color-desideratum: #ff9f0a;
+    --color-late: #ffd60a;
+    --color-late-ink: #ffd060;
     --leave-tint: 32%;
   }
 }

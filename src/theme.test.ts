@@ -63,3 +63,19 @@ describe('cases estompées du mode Excès', () => {
     expect(contrast(ink, varIn(block, '--color-bg'))).toBeGreaterThanOrEqual(3)
   })
 })
+
+describe('couleur « dernière minute »', () => {
+  it.each([['clair', lightCss], ['sombre', darkCss]])('--color-late et --color-late-ink existent (%s)', (_mode, block) => {
+    expect(varIn(block, '--color-late')).toMatch(/^#[0-9a-f]{6}$/)
+    expect(varIn(block, '--color-late-ink')).toMatch(/^#[0-9a-f]{6}$/)
+  })
+  it.each([['clair', lightCss], ['sombre', darkCss]])('--color-late-ink (%s) : contraste >= 4,5:1 sur fond et surface', (_mode, block) => {
+    const ink = varIn(block, '--color-late-ink')
+    expect(contrast(ink, varIn(block, '--color-bg'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(ink, varIn(block, '--color-surface'))).toBeGreaterThanOrEqual(4.5)
+  })
+  it('l’ambre est distinct de l’orange des desiderata', () => {
+    expect(varIn(lightCss, '--color-late')).not.toBe(varIn(lightCss, '--color-desideratum'))
+    expect(varIn(darkCss, '--color-late')).not.toBe(varIn(darkCss, '--color-desideratum'))
+  })
+})

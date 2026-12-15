@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { datesOfMonth, weekday } from '../../domain/calendar'
+import { todayIso } from '../../domain/doctors'
 import type { Desideratum, IsoDate, LeaveRequest, Part } from '../../domain/types'
 import {
   campaignCovers,
+  campaignsCoverRange,
   cancelLeaveRequest,
   getMyDesiderata,
   getMyLeaves,
@@ -111,6 +113,16 @@ function DayCell({ date, status, parts, selected, onTap }: DayCellProps) {
   )
 }
 
+/** Pastille ambre « Dernière minute » : un signal, jamais une priorité. */
+function LateBadge() {
+  const t = useT()
+  return (
+    <span className="ml-2 rounded-full bg-[color-mix(in_srgb,var(--color-late)_28%,transparent)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-late-ink)]">
+      {t('leave.lastMinute')}
+    </span>
+  )
+}
+
 function Legend() {
   const t = useT()
   const items: [string, string][] = [
@@ -143,7 +155,7 @@ export default function MyCalendarPage() {
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null)
   const [leaves, setLeaves] = useState<LeaveRequestDetail[]>([])
   const [desiderata, setDesiderata] = useState<{ key: string; list: Desideratum[] } | null>(null)
-  const [mode, setMode] = useState<CampaignKind>('conges')
+  const [mode, setMode] = useState<CampaignKind | null>(null)
   /** Première date touchée d'une plage de congé. */
   const [rangeStart, setRangeStart] = useState<IsoDate | null>(null)
   const [range, setRange] = useState<{ start: IsoDate; end: IsoDate } | null>(null)
@@ -188,14 +200,21 @@ export default function MyCalendarPage() {
   useEffect(() => loadDesiderata(), [loadDesiderata])
 
   const openCampaigns = useMemo(() => (campaigns ?? []).filter((c) => c.status === 'ouverte'), [campaigns])
+  const today = todayIso()
+  const covered = useCallback(
+    (kind: CampaignKind, date: IsoDate) => openCampaigns.some((c) => c.kind === kind && campaignCovers(c, date)),
+    [openCampaigns],
+  )
+  // Hors campagne, on peut encore demander pour une date à venir (« dernière minute »).
   const modes = useMemo(
     () =>
-      (['conges', 'desiderata'] as CampaignKind[]).filter((k) =>
-        openCampaigns.some((c) => c.kind === k && campaignCovers(c, monthFrom)),
-      ),
-    [openCampaigns, monthFrom],
+      (['conges', 'desiderata'] as CampaignKind[])
+        .filter((k) => monthTo >= today || covered(k, monthFrom))
+        // Les types de campagne ouverte d'abord : c'est le mode proposé par défaut.
+        .sort((a, b) => Number(covered(b, monthFrom)) - Number(covered(a, monthFrom))),
+    [covered, monthFrom, monthTo, today],
   )
-  const activeMode: CampaignKind | null = modes.includes(mode) ? mode : (modes[0] ?? null)
+  const activeMode: CampaignKind | null = mode && modes.includes(mode) ? mode : (modes[0] ?? null)
 
   const statusOf = (date: IsoDate): ShownStatus | null => {
     const here = leaves.filter((l) => l.startDate <= date && date <= l.endDate).map((l) => l.status)
@@ -220,17 +239,29 @@ export default function MyCalendarPage() {
     setDesideratumDate(null)
   }
 
+  /** Retrait permis : campagne ouverte qui couvre la demande, ou dernière minute pas encore commencée. */
+  const canWithdraw = (l: LeaveRequestDetail) =>
+    campaignsCoverRange(openCampaigns, 'conges', l.startDate, l.endDate) || (l.lastMinute && l.startDate >= today)
+
   function tap(date: IsoDate) {
     setError(null)
-    // Hors campagne : lecture seule (le message est affiché au-dessus du calendrier).
+    // Mois passé sans campagne : lecture seule (le message est affiché au-dessus du calendrier).
     if (!activeMode) return
+    // Hors campagne, seule une date à venir peut être demandée.
+    if (date < today && !covered(activeMode, date)) {
+      setError('leave.pastDate')
+      return
+    }
     if (activeMode === 'desiderata') {
       setDesideratumDate(date)
       return
     }
     if (rangeStart === null) {
       setRange(null)
-      const pending = leaves.find((l) => l.status === 'en_attente' && l.startDate <= date && date <= l.endDate)
+      const pending = leaves.find(
+        (l) =>
+          l.status === 'en_attente' && l.startDate <= date && date <= l.endDate && canWithdraw(l),
+      )
       if (pending) {
         setWithdrawing(pending)
         return
@@ -241,6 +272,10 @@ export default function MyCalendarPage() {
     }
     const [start, end] = rangeStart <= date ? [rangeStart, date] : [date, rangeStart]
     setRangeStart(null)
+    if (start < today && !covered('conges', start)) {
+      setError('leave.pastDate')
+      return
+    }
     setRange({ start, end })
   }
 
@@ -352,7 +387,11 @@ export default function MyCalendarPage() {
       <p className="mt-2 min-h-5 text-[13px] text-[var(--color-text-muted)]">
         {campaigns === null
           ? ''
-          : t(activeMode === null ? 'leave.noCampaign' : `leave.hint.${activeMode}`)}
+          : activeMode === null
+            ? t('leave.noCampaign')
+            : covered(activeMode, monthFrom)
+              ? t(`leave.hint.${activeMode}`)
+              : t(`leave.hint.lastMinute.${activeMode}`)}
       </p>
 
       {error && (
@@ -410,7 +449,10 @@ export default function MyCalendarPage() {
                 className="flex items-start justify-between gap-3 border-b border-[var(--color-separator)] px-4 py-3 last:border-b-0"
               >
                 <span className="flex min-w-0 flex-col">
-                  <span className="text-[15px]">{capitalize(rangeLabel(l.startDate, l.endDate, lang))}</span>
+                  <span className="text-[15px]">
+                    {capitalize(rangeLabel(l.startDate, l.endDate, lang))}
+                    {l.lastMinute && <LateBadge />}
+                  </span>
                   {l.adminComment && <span className="text-[13px] text-[var(--color-text-muted)]">{l.adminComment}</span>}
                 </span>
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${tinted}`} style={statusStyle(l.status)}>
@@ -435,6 +477,9 @@ export default function MyCalendarPage() {
 
       {range && (
         <FloatingPanel>
+          {!campaignsCoverRange(openCampaigns, 'conges', range.start, range.end) && (
+            <p className="text-[13px] font-medium text-[var(--color-late-ink)]">{t('leave.lastMinuteRequest')}</p>
+          )}
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy} className={primaryPill} onClick={submitRange}>
               {t('leave.ask', { range: rangeLabel(range.start, range.end, lang) })}
@@ -465,6 +510,9 @@ export default function MyCalendarPage() {
       {desideratumDate && desideratumParts && (
         <FloatingPanel label={t('leave.desiderataOf', { date: longDate(desideratumDate, lang) })}>
           <p className="text-[15px] font-medium">{t('leave.desiderataOf', { date: longDate(desideratumDate, lang) })}</p>
+          {!covered('desiderata', desideratumDate) && (
+            <p className="text-[13px] font-medium text-[var(--color-late-ink)]">{t('leave.lastMinuteDesiderata')}</p>
+          )}
           <div className="flex flex-wrap gap-2">
             {PART_CHOICES.map(([label, parts]) => (
               <button

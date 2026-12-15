@@ -280,9 +280,9 @@ describe('MonthGrid', () => {
         assignments={assignments}
         doctors={[martin, bernard, leroy]}
         leaves={[
-          { id: 'l1', doctorId: 'd1', startDate: '2026-12-28', endDate: '2027-01-05', status: 'valide' },
-          { id: 'l2', doctorId: 'd2', startDate: '2027-01-05', endDate: '2027-01-05', status: 'valide' },
-          { id: 'l3', doctorId: 'd0', startDate: '2027-01-05', endDate: '2027-01-05', status: 'en_attente' },
+          { id: 'l1', doctorId: 'd1', startDate: '2026-12-28', endDate: '2027-01-05', status: 'valide', lastMinute: false },
+          { id: 'l2', doctorId: 'd2', startDate: '2027-01-05', endDate: '2027-01-05', status: 'valide', lastMinute: false },
+          { id: 'l3', doctorId: 'd0', startDate: '2027-01-05', endDate: '2027-01-05', status: 'en_attente', lastMinute: false },
         ]}
       />,
     )

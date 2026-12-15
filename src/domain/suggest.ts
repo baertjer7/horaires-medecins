@@ -17,7 +17,10 @@ export interface Candidate {
   /** Moyenne des fériés tenus par les médecins internes ayant des heures ; `null` si aucun. */
   holidayAverage: number | null
   onLeave: boolean
+  /** Desiderata de campagne sur cette date et cette partie : repousse le médecin. */
   hasDesiderata: boolean
+  /** Desiderata de dernière minute : un signal pour l'admin, jamais une priorité. */
+  lastMinuteDesiderata: boolean
   alreadyThatDay: boolean
   lastYearSameHoliday: boolean
   holidaysThisYear: number
@@ -109,7 +112,12 @@ export function rankCandidates(input: {
       onLeave: input.validatedLeaves.some(
         (l) => l.doctorId === d.id && l.status === 'valide' && l.startDate <= date && l.endDate >= date,
       ),
-      hasDesiderata: input.desiderata.some((x) => x.doctorId === d.id && x.date === date && x.part === part),
+      hasDesiderata: input.desiderata.some(
+        (x) => x.doctorId === d.id && x.date === date && x.part === part && !x.lastMinute,
+      ),
+      lastMinuteDesiderata: input.desiderata.some(
+        (x) => x.doctorId === d.id && x.date === date && x.part === part && x.lastMinute,
+      ),
       alreadyThatDay: assignments.some((a) => a.doctorId === d.id && a.date === date && a.post !== post),
       lastYearSameHoliday: lastYear.has(d.id),
       holidaysThisYear: rows.get(d.id)?.holidayCount ?? 0,

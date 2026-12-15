@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import type { Candidate } from '../../domain/suggest'
 import type { Doctor, IsoDate, PostCode } from '../../domain/types'
 import { LOCALES, useLang, useT } from '../../i18n'
-import { optionLabel, periodSuffix, postTitle, reasonLabel } from './reason'
+import { lastMinuteTag, optionLabel, periodSuffix, postTitle, reasonLabel } from './reason'
 import { placePopover } from './placePopover'
 import type { Placement } from './placePopover'
 
@@ -35,6 +35,8 @@ export interface ShiftPopoverProps {
 interface Entry {
   id: string
   label: string
+  /** Étiquette « desiderata · dernière minute », en ambre. */
+  lateTag?: string
   reason?: string
 }
 
@@ -66,7 +68,12 @@ export default function ShiftPopover({
     const known = (candidates ?? []).filter((c) => doctorsById.has(c.doctorId))
     const entry = (c: Candidate): Entry => {
       const d = doctorsById.get(c.doctorId)!
-      return { id: d.id, label: optionLabel(d.shortName, c, lang), reason: reasonLabel(c, lang) }
+      return {
+        id: d.id,
+        label: optionLabel(d.shortName, c, lang),
+        lateTag: lastMinuteTag(c, lang) ?? undefined,
+        reason: reasonLabel(c, lang),
+      }
     }
     const rest: (Entry & { sortKey: string })[] = [
       ...known.slice(SUGGESTION_COUNT).map((c) => ({ ...entry(c), reason: undefined, sortKey: doctorsById.get(c.doctorId)!.displayName })),
@@ -191,6 +198,14 @@ export default function ShiftPopover({
     >
       <span>
         {e.label}
+        {e.lateTag && (
+          <>
+            {' · '}
+            <span className="rounded-full bg-[color-mix(in_srgb,var(--color-late)_28%,transparent)] px-1.5 text-[12px] font-medium text-[var(--color-late-ink)]">
+              {e.lateTag}
+            </span>
+          </>
+        )}
         {e.id === currentDoctorId && <span aria-hidden="true"> ✓</span>}
       </span>
       {e.reason && <span className="text-[12px] font-normal leading-tight text-[var(--color-text-muted)]">{e.reason}</span>}

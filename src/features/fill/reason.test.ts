@@ -4,7 +4,7 @@ import { optionLabel, postTitle, reasonLabel } from './reason'
 
 const cand = (over: Partial<Candidate>): Candidate => ({
   doctorId: 'd', indicator: 'pctWeekend', before: 30.6, after: 33, target: 34.6, holidayAverage: null,
-  onLeave: false, hasDesiderata: false, alreadyThatDay: false, lastYearSameHoliday: false, holidaysThisYear: 0,
+  onLeave: false, hasDesiderata: false, lastMinuteDesiderata: false, alreadyThatDay: false, lastYearSameHoliday: false, holidaysThisYear: 0,
   ...over,
 })
 

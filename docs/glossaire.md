@@ -12,6 +12,7 @@ Décisions de l'utilisateur :
 | Desiderata | Desiderata | Desiderata |
 | Équité | Équité | Verdeling |
 | Pénibilité | Pénibilité | Zwaarte |
+| Congé / desiderata hors campagne (v1.2) | Dernière minute | Last-minute |
 
 Les autres termes reprennent la proposition initiale (Ruil, Overdracht, Open aanvraag, Aanbod, Verlof,
 Aanvraagronde, Logboek, Beheer…) sauf correction ultérieure.
