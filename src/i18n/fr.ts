@@ -270,6 +270,7 @@ export const fr = {
   'exchanges.cancel.confirm': 'Annuler l’échange',
 
   'exchanges.new.title': 'Échanger ou céder',
+  'exchanges.new.titleGift': 'Donner des heures',
   'exchanges.new.myPost': 'Mon shift : {post}',
   'exchanges.new.kind': 'Type de demande',
   'exchanges.new.kind.echange': 'Échanger',

@@ -270,6 +270,7 @@ export const nl: Dictionary = {
   'exchanges.cancel.confirm': 'Ruil annuleren',
 
   'exchanges.new.title': 'Ruilen of overdragen',
+  'exchanges.new.titleGift': 'Uren schenken',
   'exchanges.new.myPost': 'Mijn shift: {post}',
   'exchanges.new.kind': 'Soort aanvraag',
   'exchanges.new.kind.echange': 'Ruil',

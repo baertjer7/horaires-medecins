@@ -81,7 +81,9 @@ export default function NewRequestForm({
   const id = titleId
   const { lang } = useLang()
   const t = useT()
-  const [kind, setKind] = useState<ExchangeKind | 'don'>('echange')
+  // Un shift passé ne s'échange ni ne se cède plus : seul le don d'heures reste possible (mois publié, non clôturé).
+  const giftOnly = assignment.date < todayIso()
+  const [kind, setKind] = useState<ExchangeKind | 'don'>(giftOnly ? 'don' : 'echange')
   const [mode, setMode] = useState<ExchangeMode>('cible')
   const [colleagueId, setColleagueId] = useState('')
   const [posts, setPosts] = useState<{ doctorId: string; list: PostRef[] } | null>(null)
@@ -157,7 +159,7 @@ export default function NewRequestForm({
       <header className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 id={titleId} className="text-[17px] font-semibold">
-            {t('exchanges.new.title')}
+            {t(giftOnly ? 'exchanges.new.titleGift' : 'exchanges.new.title')}
           </h2>
           <p className="text-[13px] text-[var(--color-text-muted)]">
             {t('exchanges.new.myPost', { post: describePost(assignment, lang) })}
@@ -173,20 +175,22 @@ export default function NewRequestForm({
         </button>
       </header>
 
-      <Segmented<ExchangeKind | 'don'>
-        legend={t('exchanges.new.kind')}
-        name={`${id}-kind`}
-        value={kind}
-        options={[
-          ['echange', t('exchanges.new.kind.echange')],
-          ['cession', t('exchanges.new.kind.cession')],
-          ['don', t('exchanges.new.kind.don')],
-        ]}
-        onChange={(v) => {
-          setKind(v)
-          setError(null)
-        }}
-      />
+      {!giftOnly && (
+        <Segmented<ExchangeKind | 'don'>
+          legend={t('exchanges.new.kind')}
+          name={`${id}-kind`}
+          value={kind}
+          options={[
+            ['echange', t('exchanges.new.kind.echange')],
+            ['cession', t('exchanges.new.kind.cession')],
+            ['don', t('exchanges.new.kind.don')],
+          ]}
+          onChange={(v) => {
+            setKind(v)
+            setError(null)
+          }}
+        />
+      )}
       {!isGift && (
         <Segmented<ExchangeMode>
           legend={t('exchanges.new.mode')}

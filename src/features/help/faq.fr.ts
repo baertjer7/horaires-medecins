@@ -208,8 +208,8 @@ Un admin peut seulement annuler un échange déjà conclu (onglet « Historique 
     q: 'Comment donner des heures à un collègue ?',
     a: `Quand un collègue vient plus tôt (vous partez plus tôt) ou reste plus tard (vous arrivez plus tard), vous pouvez lui donner des heures : votre shift ne change pas, seules les heures payées bougent.
 
-1. Dans « Planning », touchez votre shift (mois « Publié », date d'aujourd'hui ou plus tard).
-2. Dans la bulle « Échanger / Céder », choisissez « Donner des heures ».
+1. Dans « Planning », touchez votre shift (mois « Publié », pas encore « Clôturé »), à venir ou déjà passé.
+2. Pour un shift à venir, la bulle « Échanger / Céder » s'ouvre : choisissez « Donner des heures ». Pour un shift déjà passé, la bulle ne propose que « Donner des heures » (un échange ou une cession n'a plus de sens).
 3. Choisissez le « Collègue » : les titulaires des shifts qui touchent le vôtre sont proposés en tête (pour un shift de jour : les nuits de la veille et du jour même ; pour une nuit : les shifts de jour du même jour et du lendemain), puis tous les autres par ordre alphabétique. Les médecins sans login n'y figurent pas.
 4. Réglez le nombre d'heures avec − et + : par demi-heure, au moins 0,5 h, au plus la durée du shift.
 5. Touchez « Envoyer le don ». La bulle affiche « Demande envoyée » puis se ferme toute seule.
@@ -218,7 +218,7 @@ Votre collègue est prévenu dans l'app (jamais par e-mail) et répond dans « �
 
 Une fois le don accepté, vous avez −h et votre collègue +h dans les heures payées (page 2 de l'export PDF, réservée aux admins) ; ses heures reçues sont payées à son propre tarif, celui du jour du shift. Une petite mention −2 h ou +2 h apparaît sur le shift concerné dans le planning, pour vous et pour lui. Les heures données ne changent ni la pénibilité ni les statistiques d'équité : elles restent calculées sur le shift planifié.
 
-Comme pour un échange, un don se crée sur un shift d'un mois « Publié », à partir d'aujourd'hui. Si le shift change ensuite de titulaire, un don accepté reste valable : un admin peut l'annuler.`,
+Contrairement à un échange, un don reste possible après le shift (heures supplémentaires constatées après coup, par exemple), tant que le mois est « Publié » : une fois le mois « Clôturé », plus aucun don ne peut être créé. Si le shift change ensuite de titulaire, un don accepté reste valable : un admin peut l'annuler.`,
   },
   {
     id: 'conges-campagne',

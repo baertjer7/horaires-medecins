@@ -203,8 +203,8 @@ Een admin kan enkel een reeds afgeronde ruil annuleren (tabblad "Geschiedenis", 
     q: 'Hoe schenk ik uren aan een collega?',
     a: `Komt een collega vroeger (u vertrekt vroeger) of blijft hij langer (u begint later), dan kunt u hem uren schenken: uw shift verandert niet, enkel de betaalde uren verschuiven.
 
-1. Tik in "Planning" op uw shift (maand "Gepubliceerd", datum van vandaag of later).
-2. Kies in de bubbel "Ruilen / Overdragen" voor "Uren schenken".
+1. Tik in "Planning" op uw shift (maand "Gepubliceerd", nog niet "Afgesloten"), komend of al voorbij.
+2. Bij een komende shift opent de bubbel "Ruilen / Overdragen": kies "Uren schenken". Bij een shift die al voorbij is, biedt de bubbel enkel "Uren schenken" aan (ruilen of overdragen heeft dan geen zin meer).
 3. Kies de "Collega": de houders van de shifts die aansluiten op de uwe staan bovenaan (bij een dagshift: de nachten van de dag ervoor en van dezelfde dag; bij een nacht: de dagshifts van dezelfde dag en van de dag erna), daarna alle anderen in alfabetische volgorde. Artsen zonder login staan er niet bij.
 4. Stel het aantal uren in met − en +: per half uur, minstens 0,5 u en hoogstens de duur van de shift.
 5. Tik op "Schenking verzenden". De bubbel toont "Aanvraag verzonden" en sluit dan vanzelf.
@@ -213,7 +213,7 @@ Uw collega krijgt een melding in de app (nooit per e-mail) en antwoordt in "Ruil
 
 Eens de schenking aanvaard is, hebt u −u en uw collega +u in de betaalde uren (pagina 2 van de PDF-export, enkel voor admins); de ontvangen uren worden betaald aan zijn eigen tarief, dat van de dag van de shift. In de planning verschijnt een kleine vermelding −2 u of +2 u op de betrokken shift, voor u en voor hem. Geschonken uren veranderen niets aan de zwaarte of aan de verdelingsstatistieken: die blijven berekend op de geplande shift.
 
-Zoals bij een ruil maakt u een schenking op een shift van een maand die "Gepubliceerd" is, vanaf vandaag. Verandert de shift achteraf van houder, dan blijft een aanvaarde schenking geldig: een admin kan ze annuleren.`,
+In tegenstelling tot een ruil blijft een schenking mogelijk na de shift (bv. achteraf vastgestelde overuren), zolang de maand "Gepubliceerd" is: is de maand "Afgesloten", dan kan er geen schenking meer worden aangemaakt. Verandert de shift achteraf van houder, dan blijft een aanvaarde schenking geldig: een admin kan ze annuleren.`,
   },
   {
     id: 'conges-campagne',

@@ -327,8 +327,8 @@ export default function PlanningPage() {
 
   function toggle(target: Assignment | EmptyPost, anchor: HTMLElement) {
     const doctorId = 'doctorId' in target ? target.doctorId : null
-    const canExchange =
-      doctorId !== null && doctorId === myId && current?.info.status === 'publie' && target.date >= todayIso()
+    // Son propre shift d'un mois publié (non clôturé) : à venir, échange / cession / don ; passé, don d'heures seulement.
+    const canExchange = doctorId !== null && doctorId === myId && current?.info.status === 'publie'
     // Retoucher la case de la bulle ouverte la ferme.
     setRequesting((prev) => (canExchange && prev?.anchor !== anchor ? { assignment: target as Assignment, anchor } : null))
     setRequestSent(false)

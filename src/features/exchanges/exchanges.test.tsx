@@ -497,18 +497,39 @@ describe('Planning → « Échanger / Céder »', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), { timeout: 3500 })
   })
 
-  it('pas de bulle sur un poste passé, sur le poste d’un autre, ni sur un mois clôturé', async () => {
+  it('un poste passé d’un mois publié : la bulle ne propose que « Donner des heures » ; pas de bulle chez un autre', async () => {
     planningApi.getAssignments.mockResolvedValue(assignments)
-    const { unmount } = renderPlanning()
+    rpc.mockResolvedValue({ data: 'g1', error: null })
+    renderPlanning()
     await screen.findByRole('heading', { name: 'Janvier 2027' })
     await userEvent.click(
       within(screen.getByRole('row', { name: 'mardi 5 janvier' })).getByRole('button', { name: 'Shift 1 jour : Martin' }),
     )
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    const bubble = screen.getByRole('dialog', { name: 'Donner des heures' })
+    expect(within(bubble).getByText(/Shift 1 jour, mardi 5 janvier/)).toBeInTheDocument()
+    expect(within(bubble).queryByRole('radio')).not.toBeInTheDocument()
+    expect(within(bubble).queryByText('Échanger')).not.toBeInTheDocument()
+    expect(within(bubble).queryByText('Céder')).not.toBeInTheDocument()
+    await userEvent.selectOptions(within(bubble).getByRole('combobox', { name: 'Collègue' }), 'd1')
+    await userEvent.click(within(bubble).getByRole('button', { name: 'Envoyer le don' }))
+    expect(rpc).toHaveBeenCalledWith('create_hour_gift', expect.objectContaining({ p_receiver_id: 'd1' }))
+    expect(rpc).not.toHaveBeenCalledWith('create_exchange_request', expect.anything())
+
+    await userEvent.keyboard('{Escape}')
     await userEvent.click(
       within(screen.getByRole('row', { name: 'jeudi 21 janvier' })).getByRole('button', { name: 'Shift 1 nuit : Bernard' }),
     )
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('un poste à venir garde Échanger / Céder / Donner ; un mois clôturé : pas de bulle, même passé', async () => {
+    planningApi.getAssignments.mockResolvedValue(assignments)
+    const { unmount } = renderPlanning()
+    await userEvent.click(await myCell())
+    const bubble = screen.getByRole('dialog', { name: 'Échanger ou céder' })
+    for (const name of ['Échanger', 'Céder', 'Donner des heures']) {
+      expect(within(bubble).getByRole('radio', { name })).toBeInTheDocument()
+    }
     unmount()
 
     monthsApi.getMonth.mockResolvedValue({ status: 'cloture', correctedAfterClose: false, closedAt: null })
@@ -516,6 +537,10 @@ describe('Planning → « Échanger / Céder »', () => {
     await screen.findByText('Clôturé')
     await userEvent.click(
       within(screen.getByRole('row', { name: 'mercredi 20 janvier' })).getByRole('button', { name: 'Shift 1 jour : Martin' }),
+    )
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await userEvent.click(
+      within(screen.getByRole('row', { name: 'mardi 5 janvier' })).getByRole('button', { name: 'Shift 1 jour : Martin' }),
     )
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
