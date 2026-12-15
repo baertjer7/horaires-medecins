@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { datesOfMonth } from './calendar'
 import { DEFAULT_SETTINGS, type Assignment, type Doctor, type PostCode } from './types'
-import { structuralTargets } from './structural'
 import { activeMonthsIn, clipToStatsStart, computeEquity, deviationLevel, samePeriodLastYear, statsPeriod } from './stats'
 
 const doc = (id: string, over: Partial<Doctor> = {}): Doctor => ({
@@ -82,8 +81,8 @@ describe('computeEquity', () => {
     expect(m.posts).toBe(2)
     expect(m.holidayCount).toBe(1)
     expect(m.holidayHours).toBe(12)
-    // brut 1,5 ÷ pénibilité structurelle de l'année (normalisée : 1 = part équitable)
-    expect(m.penibilite).toBeCloseTo(1.5 / structuralTargets(year, S).penibiliteRaw, 6)
+    // brut 1,5 ÷ moyenne brute du pool (ici lui seul) = 1
+    expect(m.penibilite).toBeCloseTo(1, 9) // seul médecin compté : sa moyenne est celle du pool
     expect(m.weekdayHours[2].jour).toBe(12)
   })
 })
@@ -170,13 +169,35 @@ describe('pénibilité normalisée (cible équitable = 1)', () => {
     }
   })
 
-  it('un médecin qui ne fait que des mardis de jour est sous 1 ; sans heures : null', () => {
+  it('la moyenne pondérée par les heures des médecins comptés vaut 1 ; léger < 1 < lourd ; sans heures : null', () => {
     const p = { from: '2027-03-01', to: '2027-03-31' }
+    const a = [asg('2027-03-02', 'J1', 'A'), asg('2027-03-06', 'N1', 'B'), asg('2027-03-13', 'J1', 'B')]
+    const r = computeEquity({ assignments: a, doctors: [doc('A'), doc('B'), doc('C')], settings: S, period: p })
+    const [A, B] = [row(r, 'A'), row(r, 'B')]
+    expect(A.penibilite!).toBeLessThan(1)
+    expect(B.penibilite!).toBeGreaterThan(1)
+    const hours = A.totalHours + B.totalHours
+    expect((A.penibilite! * A.totalHours + B.penibilite! * B.totalHours) / hours).toBeCloseTo(1, 9)
+    expect(r.pool!.penibilite).toBe(1)
+    expect(row(r, 'C').penibilite).toBeNull()
+  })
+
+  it('les occasionnels et externes ne comptent pas dans le pool ni dans le groupe', () => {
+    const p = { from: '2027-03-01', to: '2027-03-31' }
+    const a = [asg('2027-03-02', 'J1', 'A'), asg('2027-03-06', 'N1', 'O'), asg('2027-03-07', 'N1', 'X')]
     const r = computeEquity({
-      assignments: [asg('2027-03-02', 'J1', 'A')], doctors: [doc('A'), doc('B')], settings: S, period: p,
+      assignments: a, doctors: [doc('A'), doc('O', { isOccasional: true }), doc('X', { isExternal: true })],
+      settings: S, period: p,
     })
-    expect(row(r, 'A').penibilite).toBeCloseTo(1 / structuralTargets(p, S).penibiliteRaw, 9)
-    expect(row(r, 'A').penibilite!).toBeLessThan(1)
-    expect(row(r, 'B').penibilite).toBeNull()
+    expect(r.pool).toMatchObject({ pctNight: 0, pctWeekend: 0, penibilite: 1 })
+    expect(r.pool!.penibiliteRaw).toBeCloseTo(1, 9) // mardi J1 : coefficient 1,0
+    expect(row(r, 'A').penibilite).toBeCloseTo(1, 9)
+  })
+
+  it('le pool est nul sans aucune heure comptée', () => {
+    const p = { from: '2027-03-01', to: '2027-03-31' }
+    const r = computeEquity({ assignments: [], doctors: [doc('A')], settings: S, period: p })
+    expect(r.pool).toBeNull()
+    expect(r.group.penibilite).toBeNull()
   })
 })

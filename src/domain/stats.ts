@@ -1,7 +1,6 @@
 import { holidaysAround, isHolidayPost, isWeekendPost, partOf, postHours, weekday } from './calendar'
 import { countsInStats } from './doctors'
 import { coefficientFor } from './penibilite'
-import { structuralTargets } from './structural'
 import type { Assignment, Doctor, IsoDate, Settings, Thresholds } from './types'
 
 export interface Period { from: IsoDate; to: IsoDate }
@@ -26,6 +25,19 @@ export interface DoctorMetrics {
   monthlyAvgPosts: number | null
   weekdayHours: Record<1 | 2 | 3 | 4 | 5 | 6 | 7, { jour: number; nuit: number }>
   j3Hours: number
+}
+
+/**
+ * Cibles = le « pool » : ce que tiennent réellement les médecins comptés (ni externes ni occasionnels) sur la période,
+ * pondéré par les heures. `penibilite` est sur l'échelle normalisée (toujours 1) ; `penibiliteRaw` est la moyenne brute
+ * des coefficients du pool, référence de la normalisation et de la comparaison d'un shift (lourd / léger).
+ */
+export interface Targets {
+  pctNight: number
+  pctWeekend: number
+  pctHoliday: number
+  penibilite: number
+  penibiliteRaw: number
 }
 
 export interface GroupMetrics {
@@ -102,7 +114,7 @@ export function computeEquity(input: {
   settings: Settings
   /** `null` : aucune période à compter (année antérieure à `stats_start`) — lignes vides. */
   period: Period | null
-}): { rows: DoctorMetrics[]; group: GroupMetrics } {
+}): { rows: DoctorMetrics[]; group: GroupMetrics; pool: Targets | null } {
   const { assignments, doctors, settings, period } = input
 
   const holidays = new Map<IsoDate, string>()
@@ -167,22 +179,40 @@ export function computeEquity(input: {
     }
   }
 
-  // Pénibilité normalisée : ÷ la pénibilité structurelle de CETTE période → la cible équitable vaut toujours 1.
-  const penibiliteRaw = period ? structuralTargets(period, settings).penibiliteRaw : 0
-  if (penibiliteRaw > 0) {
-    for (const r of rows.values()) if (r.penibilite !== null) r.penibilite /= penibiliteRaw
+  // Pool : somme des heures des médecins comptés sur la période ; `null` sans aucune heure.
+  let poolHours = 0, poolNight = 0, poolWeekend = 0, poolHoliday = 0, poolWeighted = 0
+  for (const r of rows.values()) {
+    poolHours += r.totalHours
+    poolNight += r.nightHours
+    poolWeekend += r.weekendHours
+    poolHoliday += r.holidayHours
+    poolWeighted += weightedCoef.get(r.doctorId)!
+  }
+  const pool: Targets | null = poolHours > 0
+    ? {
+        pctNight: (poolNight / poolHours) * 100,
+        pctWeekend: (poolWeekend / poolHours) * 100,
+        pctHoliday: (poolHoliday / poolHours) * 100,
+        penibilite: 1,
+        penibiliteRaw: poolWeighted / poolHours,
+      }
+    : null
+  // Pénibilité normalisée : ÷ la moyenne brute du pool de CETTE période → la moyenne pondérée du pool vaut 1.
+  if (pool) {
+    for (const r of rows.values()) if (r.penibilite !== null) r.penibilite /= pool.penibiliteRaw
   }
 
   const list = [...rows.values()]
   const active = list.filter((r) => r.totalHours > 0)
   const nn = (f: (r: DoctorMetrics) => number | null) =>
     mean(active.map(f).filter((v): v is number => v !== null))
+  // « Groupe » = le pool (pondéré par les heures), cohérent avec les cibles ; la charge mensuelle reste une moyenne simple.
   const group: GroupMetrics = {
-    pctNight: nn((r) => r.pctNight),
-    pctWeekend: nn((r) => r.pctWeekend),
-    pctHoliday: nn((r) => r.pctHoliday),
-    penibilite: nn((r) => r.penibilite),
+    pctNight: pool?.pctNight ?? null,
+    pctWeekend: pool?.pctWeekend ?? null,
+    pctHoliday: pool?.pctHoliday ?? null,
+    penibilite: pool ? 1 : null,
     monthlyAvgHours: nn((r) => r.monthlyAvgHours),
   }
-  return { rows: list, group }
+  return { rows: list, group, pool }
 }

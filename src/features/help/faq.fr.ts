@@ -111,15 +111,15 @@ Si plusieurs coefficients s'appliquent à un shift, seul le plus élevé compte.
 
 Votre pénibilité est la moyenne de ces coefficients sur toutes vos heures, présentée sur une échelle où votre part équitable vaut toujours 1,00. Au-dessus de 1, vos heures sont plus lourdes que votre part équitable ; en dessous de 1, elles sont plus légères. Par exemple, 1,08 = 8 % de plus que votre part équitable.
 
-Trois cibles décrivent la part équitable de chacun, calculées sur tous les shifts de la période (cinq shifts par jour, week-ends et fériés compris) :
-- environ 42 % de vos heures la nuit ;
-- environ 35 % de vos heures le week-end ;
+Trois cibles décrivent la part équitable de chacun : la moyenne réelle des médecins comptés, depuis le 1er janvier (ou la date de début des statistiques) :
+- la part des heures de nuit (par exemple 42 %) ;
+- la part des heures de week-end (par exemple 35 %) ;
 - une pénibilité de 1,00, par définition (c'est l'échelle elle-même).
-Les chiffres exacts varient un peu selon le calendrier de l'année.
+Ces chiffres varient un peu au fil de l'année, à mesure que les shifts sont remplis.
 
 L'équilibre se fait depuis le 1er janvier, mois après mois : si quelqu'un a eu beaucoup de nuits un mois, il en reçoit moins ensuite. Pour cela, quand ils remplissent un mois, les admins voient pour chaque médecin combien de nuits ou de week-ends il a en trop ou en moins, et des couleurs dans la grille montrent les shifts qu'il serait utile d'échanger.
 
-Les médecins occasionnels et les médecins extérieurs ne sont pas comptés dans ces calculs.`,
+Les shifts des médecins occasionnels et des médecins extérieurs sont laissés de côté : l'équilibre se fait entre les collègues comptés.`,
   },
   {
     id: 'echanger-pas-a-pas',
@@ -351,15 +351,15 @@ Pour un mois antérieur à la date de début des statistiques, le tableau affich
   {
     id: 'admin-cibles',
     audience: 'admin',
-    q: 'D’où viennent les cibles (42 %, 35 %, 1,00) ?',
-    a: `Une cible est la valeur qu'aurait chaque médecin si tous les shifts de la période étaient répartis à parts égales. Elle se calcule sur toutes les heures théoriques (cinq shifts chaque jour, week-ends et fériés compris), avec les durées et les coefficients de « Réglages ».
+    q: 'D’où viennent les cibles (nuits, week-ends, pénibilité 1,00) ?',
+    a: `Une cible est la moyenne réelle des médecins comptés sur la période (depuis le 1er janvier ou la date de début des statistiques) : l'ensemble de leurs shifts, pondéré par les heures, avec les durées et les coefficients de « Réglages ». Les shifts des médecins occasionnels et extérieurs sont laissés de côté, pour que l'équilibre se fasse entre les collègues comptés. Les écarts des médecins comptés s'annulent donc à peu près.
 
-Avec les réglages actuels, sur une année :
-- « Nuits » : environ 42 % des heures sont des heures de nuit ;
-- « Week-ends » : environ 35 % des heures tombent un week-end ;
+Par exemple :
+- « Nuits » : 42 % des heures des médecins comptés sont des heures de nuit ;
+- « Week-ends » : 35 % de leurs heures tombent un week-end ;
 - « Pénibilité » : 1,00, toujours. La pénibilité est le coefficient moyen de vos heures divisé par celui d'une répartition parfaitement égale de la période : au-dessus de 1, vos heures sont plus lourdes que votre part équitable ; 1,08 = 8 % de plus.
 
-Un médecin à temps plein qui reçoit sa part équitable se retrouve donc près de ces trois chiffres. Les chiffres exacts changent avec les durées des shifts, les coefficients et le calendrier de l'année ; ils sont affichés dans le titre du tableau.
+Un médecin qui reçoit sa part équitable se retrouve donc près de ces trois chiffres. Ils varient un peu au fil des shifts remplis ; les chiffres du moment sont affichés dans le titre du tableau.
 
 Les seuils de couleur (« Seuils de couleur » dans « Réglages ») fixent l'écart à partir duquel un médecin n'est plus « dans la cible » : seulement des indicateurs, rien ne se bloque.`,
   },

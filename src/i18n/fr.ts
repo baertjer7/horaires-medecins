@@ -163,6 +163,7 @@ export const fr = {
   'balance.pen.tooLight': 'pas assez de shifts lourds',
   'balance.pen.action.lighter': 'lui en donner des plus légers',
   'balance.pen.action.heavier': 'il peut en prendre des plus lourds',
+  'balance.noData': 'Aucun shift rempli depuis le début des statistiques : les cibles apparaissent dès les premiers shifts.',
   'balance.target': 'cible {v}',
   'balance.month.label': 'Ce mois-ci :',
   'balance.month.closer.one': 'ça se rapproche de la cible ({what})',

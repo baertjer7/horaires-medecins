@@ -1,6 +1,5 @@
 import { addDays, belgianHolidays, isHolidayPost, isWeekendPost, partOf } from './calendar'
 import { countsInStats } from './doctors'
-import { structuralTargets } from './balance'
 import { computeEquity, type DoctorMetrics, type Period } from './stats'
 import type {
   Assignment, Desideratum, Doctor, IsoDate, LeaveRequest, PostCode, Settings,
@@ -13,7 +12,7 @@ export interface Candidate {
   indicator: Indicator
   before: number | null
   after: number | null
-  /** Cible structurelle de l'indicateur sur la période cumulée ; `null` sans période. */
+  /** Cible de l'indicateur : moyenne réelle des médecins comptés sur la période cumulée ; `null` sans période ni heures. */
   target: number | null
   /** Moyenne des fériés tenus par les médecins internes ayant des heures ; `null` si aucun. */
   holidayAverage: number | null
@@ -89,7 +88,7 @@ export function rankCandidates(input: {
     : lastYearHolders(holidayLabel, year, input.lastYearAssignments, settings)
 
   const current = computeEquity({ assignments, doctors, settings, period: yearPeriod })
-  const target = yearPeriod ? structuralTargets(yearPeriod, settings)[indicator] : null
+  const target = current.pool ? current.pool[indicator] : null
   const withHours = current.rows.filter((r) => r.totalHours > 0)
   const holidayAverage = withHours.length === 0
     ? null

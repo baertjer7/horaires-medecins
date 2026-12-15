@@ -175,6 +175,7 @@ export default function StatsPage() {
       {data && selectedDoctor && (
         <DoctorSheet
           doctor={selectedDoctor}
+          doctors={doctors}
           year={year}
           assignments={data.assignments}
           settings={data.settings}

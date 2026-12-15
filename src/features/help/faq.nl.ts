@@ -106,15 +106,15 @@ Als meerdere coëfficiënten gelden voor een shift, telt alleen de hoogste. Dit 
 
 Uw zwaarte is het gemiddelde van die coëfficiënten over al uw uren, weergegeven op een schaal waar uw eerlijk deel altijd 1,00 is. Boven 1 zijn uw uren zwaarder dan uw eerlijk deel; onder 1 zijn ze lichter. Bijvoorbeeld: 1,08 = 8 % meer dan uw eerlijk deel.
 
-Drie doelen beschrijven ieders eerlijk deel, berekend op alle shifts van de periode (vijf shifts per dag, weekends en feestdagen inbegrepen):
-- ongeveer 42 % van uw uren 's nachts;
-- ongeveer 35 % van uw uren in het weekend;
+Drie doelen beschrijven ieders eerlijk deel: het werkelijke gemiddelde van de getelde artsen sinds 1 januari (of de startdatum van de statistieken):
+- het aandeel nachturen (bijvoorbeeld 42 %);
+- het aandeel weekenduren (bijvoorbeeld 35 %);
 - een zwaarte van 1,00, per definitie (dat is de schaal zelf).
-De exacte cijfers schommelen wat met de kalender van het jaar.
+Die cijfers veranderen wat in de loop van het jaar, naarmate er shifts worden ingevuld.
 
 Het evenwicht wordt gezocht sinds 1 januari, maand na maand: wie een maand veel nachten had, krijgt er daarna minder. Daarvoor zien de admins bij het invullen van een maand per arts hoeveel nachten of weekends hij te veel of te weinig heeft, en kleuren in het rooster tonen welke shifts nuttig zijn om te ruilen.
 
-Occasionele artsen en externe artsen tellen niet mee in deze berekeningen.`,
+De shifts van occasionele en externe artsen worden buiten beschouwing gelaten: het evenwicht wordt gezocht tussen de getelde collega's.`,
   },
   {
     id: 'echanger-pas-a-pas',
@@ -346,15 +346,15 @@ Voor een maand vóór de startdatum van de statistieken staat er "Statistieken v
   {
     id: 'admin-cibles',
     audience: 'admin',
-    q: 'Waar komen de doelen vandaan (42 %, 35 %, 1,00)?',
-    a: `Een doel is de waarde die elke arts zou hebben als alle shifts van de periode gelijk verdeeld waren. Het wordt berekend op alle theoretische uren (vijf shifts per dag, weekends en feestdagen inbegrepen), met de duur en de coëfficiënten uit "Instellingen".
+    q: 'Waar komen de doelen vandaan (nachten, weekends, zwaarte 1,00)?',
+    a: `Een doel is het werkelijke gemiddelde van de getelde artsen over de periode (sinds 1 januari of de startdatum van de statistieken): al hun shifts, gewogen naar uren, met de duur en de coëfficiënten uit "Instellingen". De shifts van occasionele en externe artsen worden buiten beschouwing gelaten, zodat het evenwicht tussen de getelde collega's wordt gezocht. De verschillen van de getelde artsen heffen elkaar dus ongeveer op.
 
-Met de huidige instellingen, over een jaar:
-- "Nachten": ongeveer 42 % van de uren zijn nachturen;
-- "Weekends": ongeveer 35 % van de uren valt in een weekend;
+Bijvoorbeeld:
+- "Nachten": 42 % van de uren van de getelde artsen zijn nachturen;
+- "Weekends": 35 % van hun uren valt in een weekend;
 - "Zwaarte": altijd 1,00. De zwaarte is de gemiddelde coëfficiënt van uw uren gedeeld door die van een perfect gelijke verdeling van de periode: boven 1 zijn uw uren zwaarder dan uw eerlijk deel; 1,08 = 8 % meer.
 
-Een voltijdse arts die zijn billijk deel krijgt, zit dus dicht bij die drie cijfers. De exacte cijfers veranderen met de duur van de shifts, de coëfficiënten en de kalender van het jaar; ze staan in de titel van de tabel.
+Een arts die zijn billijk deel krijgt, zit dus dicht bij die drie cijfers. Ze veranderen wat naarmate er shifts worden ingevuld; de cijfers van het moment staan in de titel van de tabel.
 
 De kleurdrempels ("Kleurdrempels" in "Instellingen") bepalen vanaf welk verschil een arts niet meer "binnen het doel" zit: enkel indicatoren, er wordt niets geblokkeerd.`,
   },

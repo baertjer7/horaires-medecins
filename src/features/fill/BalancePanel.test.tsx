@@ -69,14 +69,14 @@ describe('BalancePanel', () => {
   it('affiche l’en-tête avec les cibles (FR)', () => {
     renderPanel()
     expect(
-      screen.getByRole('heading', { name: nbsp('Vers où on va · cible : nuits 42 % · week-ends 37 % · pénibilité 1,00') }),
+      screen.getByRole('heading', { name: nbsp('Vers où on va · cible : nuits 33 % · week-ends 33 % · pénibilité 1,00') }),
     ).toBeInTheDocument()
   })
 
   it('affiche l’en-tête avec les cibles (NL)', () => {
     renderPanel({}, 'nl')
     expect(
-      screen.getByRole('heading', { name: nbsp('Waar gaan we naartoe · doel: nachten 42 % · weekends 37 % · zwaarte 1,00') }),
+      screen.getByRole('heading', { name: nbsp('Waar gaan we naartoe · doel: nachten 33 % · weekends 33 % · zwaarte 1,00') }),
     ).toBeInTheDocument()
   })
 
@@ -148,15 +148,15 @@ describe('BalancePanel', () => {
 
   it('avec de vraies attributions : écarts en shifts calculés par le domaine', () => {
     renderPanel()
-    // Petit : 2 shifts dont 1 nuit sur 2 ; cible 42 % → 1 − round(0,84) = 0
+    // Petit : 2 shifts dont 1 nuit sur 2 ; cible = pool des médecins comptés (33 %) → 1 − round(0,67) = 0
     expect(line('Petit', 'Nuits')).toHaveTextContent('✓ juste')
-    expect(line('Petit', 'Nuits')).toHaveTextContent('67 % · cible 42 %')
+    expect(line('Petit', 'Nuits')).toHaveTextContent('67 % · cible 33 %')
   })
 
   it('suit l’ordre de rows (les plus éloignés d’abord)', () => {
     renderPanel()
     const names = screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)
-    expect(names).toEqual(['Dupont', 'Bernard', 'Petit', 'Martin', 'Leroy', 'Remy'])
+    expect(names).toEqual(['Dupont', 'Petit', 'Bernard', 'Remy', 'Martin', 'Leroy'])
   })
 
   it('un médecin sans aucun shift : « pas encore d’historique », aucune phrase d’écart', () => {
@@ -171,12 +171,18 @@ describe('BalancePanel', () => {
     expect(card('Remy')).toHaveTextContent('pas encore d’historique')
     update({ assignments: [...january, ...february, a('2027-02-20', 'N1', 'd5')] })
     expect(card('Remy')).not.toHaveTextContent('pas encore d’historique')
-    expect(line('Remy', 'Nuits')).toHaveTextContent('100 % · cible 42 %')
+    expect(line('Remy', 'Nuits')).toHaveTextContent('100 % · cible 38 %')
   })
 
   it('premier mois de la période : pas de ligne « Ce mois-ci »', () => {
     renderPanel({ month: 1, assignments: january })
     expect(screen.queryByText(/Ce mois-ci/)).not.toBeInTheDocument()
+  })
+
+  it('période valide mais aucun shift compté : message « aucun shift », pas de cibles inventées', () => {
+    renderPanel({ month: 1, assignments: [] })
+    expect(screen.getByText(/Aucun shift rempli depuis le début des statistiques/)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 4 })).not.toBeInTheDocument()
   })
 
   it('mois antérieur à statsStart : message, aucune carte', () => {

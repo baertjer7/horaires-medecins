@@ -2,11 +2,10 @@
 import { datesOfMonth, holidaysAround, isWeekendPost, partOf } from './calendar'
 import { countsInStats } from './doctors'
 import { coefficientFor } from './penibilite'
-import { clipToStatsStart, computeEquity, type DoctorMetrics, type Period } from './stats'
-import { structuralTargets, type Targets } from './structural'
+import { clipToStatsStart, computeEquity, type DoctorMetrics, type Period, type Targets } from './stats'
 import type { Assignment, Doctor, IsoDate, PostCode, Settings, Thresholds } from './types'
 
-export { structuralTargets, type Targets }
+export type { Targets }
 
 export type BalanceIndicator = 'pctNight' | 'pctWeekend' | 'penibilite'
 export const BALANCE_INDICATORS: BalanceIndicator[] = ['pctWeekend', 'pctNight', 'penibilite']
@@ -130,15 +129,16 @@ export function doctorBalances(input: {
   const { assignments, doctors, settings, year, month } = input
   const afterPeriod = cumulativePeriod(year, month, settings.statsStart)
   const beforePeriod = previousCumulativePeriod(year, month, settings.statsStart)
-  const targets = afterPeriod ? structuralTargets(afterPeriod, settings) : null
   const eligible = doctors.filter((d) => countsInStats(d) && activeInMonth(d, year, month))
 
-  const metricsOf = (period: Period | null): Map<string, DoctorMetrics> =>
-    new Map(
-      computeEquity({ assignments, doctors: eligible, settings, period }).rows.map((r) => [r.doctorId, r]),
-    )
-  const before = metricsOf(beforePeriod)
-  const after = metricsOf(afterPeriod)
+  // Le pool de chaque période regroupe TOUS les médecins comptés (même ceux qui ne sont plus actifs ce mois-ci) :
+  // les externes et occasionnels en sont exclus ; les cibles sont donc la moyenne réelle des médecins comptés.
+  const metricsOf = (period: Period | null) => {
+    const eq = computeEquity({ assignments, doctors, settings, period })
+    return { metrics: new Map<string, DoctorMetrics>(eq.rows.map((r) => [r.doctorId, r])), pool: eq.pool }
+  }
+  const { metrics: before } = metricsOf(beforePeriod)
+  const { metrics: after, pool: targets } = metricsOf(afterPeriod)
 
   const rows = eligible.map((d): DoctorBalance => {
     const indicators = {} as Record<BalanceIndicator, IndicatorBalance>

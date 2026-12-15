@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, type Assignment, type Doctor, type PostCode } from '.
 import { datesOfMonth, isWeekendPost } from './calendar'
 import {
   BALANCE_INDICATORS, cumulativePeriod, doctorBalances, excessCells, isMonthComplete, penibiliteExcessLevel, shiftExcessLevel,
-  penibiliteWord, previousCumulativePeriod, structuralTargets,
+  penibiliteWord, previousCumulativePeriod,
 } from './balance'
 
 const S = DEFAULT_SETTINGS
@@ -19,6 +19,16 @@ const asg = (date: string, post: PostCode, doctorId: string | null): Assignment 
 })
 const forDates = (dates: string[], posts: PostCode[], id: string) =>
   dates.flatMap((d) => posts.map((p) => asg(d, p, id)))
+const R = doc('R')
+/** Complète chaque case vide des mois 1..m de 2027 avec le médecin « R » : le pool redevient tout le calendrier. */
+const withRest = (assignments: Assignment[], upToMonth: number): Assignment[] => {
+  const taken = new Set(assignments.map((x) => `${x.date}|${x.post}`))
+  const rest: Assignment[] = []
+  for (let m = 1; m <= upToMonth; m++) {
+    for (const d of datesOfMonth(2027, m)) for (const p of POSTS) if (!taken.has(`${d}|${p}`)) rest.push(asg(d, p, 'R'))
+  }
+  return [...assignments, ...rest]
+}
 const rowOf = (r: ReturnType<typeof doctorBalances>, id: string) => r.rows.find((x) => x.doctorId === id)!
 
 describe('périodes cumulées', () => {
@@ -43,28 +53,6 @@ describe('périodes cumulées', () => {
   })
 })
 
-describe('structuralTargets', () => {
-  it('valeurs 2027 avec les réglages par défaut', () => {
-    const t = structuralTargets({ from: '2027-01-01', to: '2027-12-31' }, S)
-    expect(t.pctNight).toBeCloseTo(42.105, 2)
-    expect(t.pctWeekend).toBeCloseTo(34.6, 1)
-    expect(t.penibilite).toBe(1)
-    expect(t.penibiliteRaw).toBeCloseTo(1.301, 2)
-    expect(t.pctHoliday).toBeCloseTo(3.3, 1)
-  })
-})
-
-describe('structuralTargets : période à cheval sur deux années', () => {
-  it('du 2026-12-01 au 2027-01-31 (fériés des deux années)', () => {
-    const t = structuralTargets({ from: '2026-12-01', to: '2027-01-31' }, S)
-    // 62 jours ; fériés : 24/12, 25/12, 31/12 (2026) et 01/01 (2027) → 4 jours sur 62
-    expect(t.pctHoliday).toBeCloseTo((4 / 62) * 100, 6)
-    expect(t.pctNight).toBeCloseTo(42.105, 2)
-    expect(t.penibilite).toBe(1)
-    expect(t.penibiliteRaw).toBeGreaterThan(1.2)
-  })
-})
-
 describe('pénibilité normalisée dans doctorBalances', () => {
   const allOf = (months: number[], id: string) =>
     months.flatMap((m) => forDates(datesOfMonth(2027, m), POSTS, id))
@@ -84,8 +72,8 @@ describe('pénibilité normalisée dans doctorBalances', () => {
   it('médecin sur les seuls mardis de jour : sous 1, « pas assez de shifts lourds »', () => {
     const tuesdays = datesOfMonth(2027, 1).filter((d) => new Date(`${d}T00:00:00Z`).getUTCDay() === 2)
     const r = doctorBalances({
-      assignments: [...forDates(tuesdays, ['J1'], 'A'), asg('2027-01-04', 'N1', 'B')],
-      doctors: [doc('A'), doc('B')], settings: S, year: 2027, month: 1,
+      assignments: withRest([...forDates(tuesdays, ['J1'], 'A'), asg('2027-01-04', 'N1', 'B')], 1),
+      doctors: [doc('A'), doc('B'), R], settings: S, year: 2027, month: 1,
     })
     const ib = rowOf(r, 'A').indicators.penibilite
     expect(ib.after!).toBeCloseTo(1 / r.targets!.penibiliteRaw, 9)
@@ -142,8 +130,8 @@ describe('doctorBalances', () => {
   const base = [...forDates(febWeekend, ['J1', 'J2'], 'A'), ...forDates(febWeek, ['J1', 'J2'], 'A')] // 50 % week-end
 
   it('closer : moins de week-ends en mars', () => {
-    const a = [...base, ...forDates(['2027-03-02', '2027-03-09'], ['J1', 'J2'], 'A')]
-    const r = doctorBalances({ assignments: a, doctors: [doc('A')], settings: S, year: 2027, month: 3 })
+    const a = withRest([...base, ...forDates(['2027-03-02', '2027-03-09'], ['J1', 'J2'], 'A')], 3)
+    const r = doctorBalances({ assignments: a, doctors: [doc('A'), R], settings: S, year: 2027, month: 3 })
     const w = rowOf(r, 'A').indicators.pctWeekend
     expect(w.before).toBe(50)
     expect(w.after).toBe(25)
@@ -151,8 +139,8 @@ describe('doctorBalances', () => {
   })
 
   it('further : plus de week-ends en mars', () => {
-    const a = [...base, ...forDates(['2027-03-06', '2027-03-13'], ['J1', 'J2'], 'A')]
-    const r = doctorBalances({ assignments: a, doctors: [doc('A')], settings: S, year: 2027, month: 3 })
+    const a = withRest([...base, ...forDates(['2027-03-06', '2027-03-13'], ['J1', 'J2'], 'A')], 3)
+    const r = doctorBalances({ assignments: a, doctors: [doc('A'), R], settings: S, year: 2027, month: 3 })
     const w = rowOf(r, 'A').indicators.pctWeekend
     expect(w.after).toBe(75)
     expect(w.status).toBe('further')
@@ -169,14 +157,14 @@ describe('doctorBalances', () => {
       .map((p) => asg(d, p, 'A')))
   }
   const quarterGap = (settings = S) => {
-    const r = doctorBalances({ assignments: fullQuarter(8), doctors: [doc('A')], settings, year: 2027, month: 3 })
+    const r = doctorBalances({ assignments: withRest(fullQuarter(8), 3), doctors: [doc('A'), R], settings, year: 2027, month: 3 })
     return rowOf(r, 'A').indicators.pctWeekend
   }
 
   it('ok : écart de moins de 3 points', () => {
-    const W = (structuralTargets({ from: '2027-01-01', to: '2027-03-31' }, S).pctWeekend / 100) * 5130
-    const expected = ((W - 96) / (5130 - 96) - W / 5130) * 100
     const w = quarterGap()
+    const W = (w.target! / 100) * 5130 // le pool couvre tout le calendrier : cible = part des heures de week-end
+    const expected = ((W - 96) / (5130 - 96) - W / 5130) * 100
     expect(w.gap).toBeCloseTo(expected, 9)
     expect(Math.abs(expected)).toBeLessThan(3)
     expect(w.status).toBe('ok')
@@ -246,9 +234,10 @@ describe('doctorBalances', () => {
       doc('Alice'), doc('Bob'), doc('Zoe'), doc('Ext', { isExternal: true }), doc('Occ', { isOccasional: true }),
       doc('Parti', { endDate: '2027-02-15' }), doc('Futur', { startDate: '2027-04-01' }),
     ]
-    const r = doctorBalances({ assignments: a, doctors: docs, settings: S, year: 2027, month: 3 })
-    expect(r.rows.map((x) => x.doctorId)).toEqual(['Zoe', 'Alice', 'Bob'])
-    expect(r.rows[0].score).toBeGreaterThan(r.rows[1].score)
+    const r = doctorBalances({ assignments: withRest(a, 3), doctors: [...docs, R], settings: S, year: 2027, month: 3 })
+    const named = r.rows.filter((x) => x.doctorId !== 'R') // R : le reste du calendrier, hors sujet ici
+    expect(named.map((x) => x.doctorId)).toEqual(['Zoe', 'Alice', 'Bob'])
+    expect(named[0].score).toBeGreaterThan(named[1].score)
   })
 })
 
@@ -364,7 +353,7 @@ describe('écart en shifts et pénibilité en mots', () => {
   const jan = (days: number[], post: PostCode, id: string) =>
     days.map((d) => asg(`2027-01-${String(d).padStart(2, '0')}`, post, id))
   const run = (assignments: Assignment[], ids: string[]) =>
-    doctorBalances({ assignments, doctors: ids.map((i) => doc(i)), settings: S, year: 2027, month: 1 })
+    doctorBalances({ assignments: withRest(assignments, 1), doctors: [...ids.map((i) => doc(i)), R], settings: S, year: 2027, month: 1 })
 
   it('shiftGap nuits : +2 pour 6 nuits sur 10 shifts (cible ≈ 42 %)', () => {
     const a = [...jan([4, 5, 6, 7, 8, 11], 'N1', 'A'), ...jan([12, 13, 14, 15], 'J1', 'A')]
@@ -399,5 +388,53 @@ describe('écart en shifts et pénibilité en mots', () => {
     expect(penibiliteWord(ib(-0.07), T)).toBe('tooLight')
     expect(penibiliteWord(ib(-0.03), T)).toBe('ok')
     expect(penibiliteWord(ib(null), T)).toBe('unknown')
+  })
+})
+
+describe('cibles = pool des médecins comptés', () => {
+  // Janvier 2027, tous en J1 (même durée) : l'occasionnel O tient tous les week-ends ; A et B les jours de semaine.
+  const jan = datesOfMonth(2027, 1)
+  const weekend = jan.filter((d) => isWeekendPost(d, 'J1'))
+  const weekdays = jan.filter((d) => !isWeekendPost(d, 'J1'))
+  const a = [
+    ...forDates(weekend, ['J1'], 'O'),
+    ...forDates(weekdays.slice(0, 8), ['J1'], 'A'),
+    ...forDates(weekdays.slice(8, 16), ['J1'], 'B'),
+    ...forDates(weekend.slice(0, 2), ['J1'], 'A'),
+  ].filter((x, i, all) => all.findIndex((y) => y.date === x.date && y.post === x.post) === i)
+  // A prend 2 week-ends de O.
+  const assignments = a.map((x) => (x.doctorId === 'O' && weekend.slice(0, 2).includes(x.date) ? { ...x, doctorId: 'A' } : x))
+  const doctors = [doc('A'), doc('B'), doc('O', { isOccasional: true }), doc('X', { isExternal: true })]
+  const r = doctorBalances({ assignments, doctors, settings: S, year: 2027, month: 1 })
+
+  it('la cible week-end est la part réelle des médecins comptés, pas celle du calendrier', () => {
+    expect(r.targets!.pctWeekend).toBeCloseTo((2 / 18) * 100, 9)
+    expect(r.targets!.pctWeekend).toBeLessThan(15) // le calendrier complet donne ~35 %
+    expect(r.rows.map((x) => x.doctorId).sort()).toEqual(['A', 'B'])
+  })
+
+  it('les écarts des médecins comptés s’annulent', () => {
+    const t = r.targets!.pctWeekend / 100
+    const net = r.rows.reduce((sum, row) => {
+      const w = row.indicators.pctWeekend
+      const posts = row.doctorId === 'A' ? 10 : 8
+      const wk = row.doctorId === 'A' ? 2 : 0
+      expect(w.after).toBeCloseTo((wk / posts) * 100, 9)
+      return sum + (wk - t * posts)
+    }, 0)
+    expect(net).toBeCloseTo(0, 9)
+  })
+
+  it('pénibilité : moyenne pondérée par les heures des médecins comptés = 1', () => {
+    const [pa, pb] = [rowOf(r, 'A').indicators.penibilite.after!, rowOf(r, 'B').indicators.penibilite.after!]
+    expect((pa * 10 + pb * 8) / 18).toBeCloseTo(1, 9)
+    expect(rowOf(r, 'A').indicators.penibilite.target).toBe(1)
+  })
+
+  it('sans heure comptée : pas de cible (aucun médecin compté n’a de shift)', () => {
+    const only = forDates(weekend, ['J1'], 'O')
+    const b = doctorBalances({ assignments: only, doctors, settings: S, year: 2027, month: 1 })
+    expect(b.targets).toBeNull()
+    expect(rowOf(b, 'A').indicators.pctWeekend.target).toBeNull()
   })
 })

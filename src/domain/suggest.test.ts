@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, type Assignment, type Doctor, type PostCode } from './types'
 import { candidateGap, indicatorFor, rankCandidates, upcomingHolidays } from './suggest'
 import { belgianHolidays } from './calendar'
-import { statsPeriod } from './stats'
-import { structuralTargets } from './balance'
+import { computeEquity, statsPeriod } from './stats'
 
 const doc = (id: string, over: Partial<Doctor> = {}): Doctor => ({
   id, displayName: id, shortName: id, color: '#000', role: 'utilisateur',
@@ -16,6 +15,8 @@ const asg = (date: string, post: PostCode, doctorId: string | null): Assignment 
 // Les tests historiques comptent depuis 2020 ; stats_start a son propre bloc en bas.
 const S = { ...DEFAULT_SETTINGS, statsStart: '2020-01-01' }
 const year = { from: '2027-01-01', to: '2027-12-31' }
+const poolOf = (a: Assignment[], doctors = [doc('A'), doc('B'), doc('C')]) =>
+  computeEquity({ assignments: a, doctors, settings: S, period: year }).pool!
 const H = belgianHolidays(2027, S.holidayOverrides)
 const base = {
   lastYearAssignments: [] as Assignment[], validatedLeaves: [], desiderata: [],
@@ -47,25 +48,25 @@ describe('rankCandidates', () => {
     const a = r.find((c) => c.doctorId === 'A')!
     expect(a.before).toBe(50)
     expect(a.after!).toBeGreaterThan(a.before!)
-    expect(a.target).toBeCloseTo(structuralTargets(year, S).pctWeekend)
+    expect(a.target).toBeCloseTo(poolOf(assignments).pctWeekend)
     expect(r.map((c) => c.doctorId)).toEqual(['B', 'C', 'A'])
   })
 
   it('candidateGap : négatif pour un médecin en retard, null si inconnu', () => {
     const r = rankCandidates({ ...base, date: '2027-03-06', post: 'J1', assignments, doctors })
-    const target = structuralTargets(year, S).pctWeekend
+    const target = poolOf(assignments).pctWeekend
     expect(candidateGap(r.find((c) => c.doctorId === 'B')!)).toBeCloseTo(0 - target)
     expect(candidateGap(r.find((c) => c.doctorId === 'A')!)).toBeCloseTo(50 - target)
     expect(candidateGap({ ...r[0], before: null })).toBeNull()
   })
 
-  it('le médecin le plus sous la cible est premier, la cible est structurelle', () => {
+  it('le médecin le plus sous la cible est premier, la cible est le pool des médecins comptés', () => {
     // Nuit de semaine : A 100 % de nuits (au-dessus), B 0 % (sous la cible), C sans heures.
     const a = [asg('2027-03-02', 'N1', 'A'), asg('2027-03-03', 'J1', 'B')]
     const r = rankCandidates({ ...base, date: '2027-03-09', post: 'N1', assignments: a, doctors })
     expect(r.every((c) => c.indicator === 'pctNight')).toBe(true)
     expect(r.map((c) => c.doctorId)).toEqual(['C', 'B', 'A'])
-    expect(r[0].target).toBeCloseTo(structuralTargets(year, S).pctNight)
+    expect(r[0].target).toBeCloseTo(poolOf(a).pctNight)
   })
 
   it('shift férié : classement contre la cible fériée, moyenne des fériés', () => {
@@ -73,7 +74,7 @@ describe('rankCandidates', () => {
       asg('2027-03-02', 'J1', 'A')]
     const r = rankCandidates({ ...base, date: '2027-12-25', post: 'J1', assignments: cur, doctors: [doc('A'), doc('B')] })
     expect(r.every((c) => c.indicator === 'pctHoliday')).toBe(true)
-    expect(r[0].target).toBeCloseTo(structuralTargets(year, S).pctHoliday)
+    expect(r[0].target).toBeCloseTo(poolOf(cur).pctHoliday)
     expect(r.map((c) => c.doctorId)).toEqual(['A', 'B'])
     // A : 0 férié, B : 2 fériés (1/11 et 11/11) → moyenne 1.
     expect(r[0].holidayAverage).toBe(1)

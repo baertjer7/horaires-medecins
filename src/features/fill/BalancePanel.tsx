@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { doctorBalances, penibiliteWord } from '../../domain/balance'
+import { cumulativePeriod, doctorBalances, penibiliteWord } from '../../domain/balance'
 import type { BalanceIndicator, BalanceStatus, DoctorBalance, IndicatorBalance } from '../../domain/balance'
 import { fmtPct, fmtScore } from '../../domain/format'
 import type { Assignment, Doctor, IsoDate, Settings } from '../../domain/types'
@@ -187,6 +187,11 @@ export default function BalancePanel({
   )
   const names = useMemo(() => new Map(doctors.map((d) => [d.id, d.displayName])), [doctors])
 
+  if (!targets && cumulativePeriod(year, month, settings.statsStart) !== null) {
+    return (
+      <p className="px-4 py-3 text-[13px] text-[var(--color-text-muted)]">{t('balance.noData')}</p>
+    )
+  }
   if (!targets) {
     return (
       <p className="px-4 py-3 text-[13px] text-[var(--color-text-muted)]">

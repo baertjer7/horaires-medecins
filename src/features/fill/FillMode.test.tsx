@@ -202,12 +202,12 @@ describe('mode « Modifier » du Planning', () => {
     await enterEditMode()
     await screen.findByRole('heading', { name: /^Vers où on va/ })
     const bernard = () => screen.getByRole('heading', { name: 'Bernard' }).closest('li')!
-    expect(within(bernard()).getByText('Week-ends').closest('li')).toHaveTextContent('25 % · cible 39 %')
+    expect(within(bernard()).getByText('Week-ends').closest('li')).toHaveTextContent('25 % · cible 43 %')
 
     await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
     const panel = await screen.findByRole('dialog')
     await userEvent.click(await within(panel).findByRole('button', { name: /^Bernard/ }))
-    expect(within(bernard()).getByText('Week-ends').closest('li')).toHaveTextContent('40 % · cible 39 %')
+    expect(within(bernard()).getByText('Week-ends').closest('li')).toHaveTextContent('40 % · cible 50 %')
   })
 
   it('un médecin occasionnel est dans « Hors statistiques » et attribuable', async () => {

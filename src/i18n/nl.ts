@@ -162,6 +162,7 @@ export const nl: Dictionary = {
   'balance.pen.tooLight': 'te weinig zware shifts',
   'balance.pen.action.lighter': 'geef hem lichtere',
   'balance.pen.action.heavier': 'hij kan zwaardere nemen',
+  'balance.noData': 'Nog geen shifts ingevuld sinds de start van de statistieken: de doelen verschijnen zodra de eerste shifts er zijn.',
   'balance.target': 'doel {v}',
   'balance.month.label': 'Deze maand:',
   'balance.month.closer.one': 'dichter bij het doel ({what})',

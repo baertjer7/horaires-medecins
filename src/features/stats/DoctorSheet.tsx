@@ -9,6 +9,8 @@ import { useNarrowScreen } from '../../lib/useNarrowScreen'
 
 export interface DoctorSheetProps {
   doctor: Doctor
+  /** Médecins comptés : leur pool sert de référence (cibles et pénibilité normalisée) ; par défaut, le médecin seul. */
+  doctors?: Doctor[]
   year: number
   /** Postes des mois publiés et clôturés, cette année et l'an dernier. */
   assignments: Assignment[]
@@ -35,7 +37,7 @@ const card = 'overflow-x-auto rounded-[var(--radius-lg)] bg-[var(--color-surface
 type MonthRow = { month: number; m: DoctorMetrics | undefined }
 
 /** Métriques mois par mois d'un seul médecin, sur les mois de la période. */
-function monthlyRows(doctor: Doctor, year: number, period: Period | null, assignments: Assignment[], settings: Settings): MonthRow[] {
+function monthlyRows(doctor: Doctor, pool: Doctor[], year: number, period: Period | null, assignments: Assignment[], settings: Settings): MonthRow[] {
   const out: MonthRow[] = []
   if (!period) return out
   const firstMonth = Number(period.from.slice(5, 7))
@@ -45,13 +47,13 @@ function monthlyRows(doctor: Doctor, year: number, period: Period | null, assign
     const monthEnd = `${key}-31`
     const m = computeEquity({
       assignments: assignments.filter((a) => a.date.startsWith(key)),
-      doctors: [doctor],
+      doctors: pool,
       settings,
       period: {
         from: `${key}-01` > period.from ? `${key}-01` : period.from,
         to: monthEnd < period.to ? monthEnd : period.to,
       },
-    }).rows[0]
+    }).rows.find((r) => r.doctorId === doctor.id)
     out.push({ month, m })
   }
   return out
@@ -121,17 +123,18 @@ function Evolution({ title, rows, t, lang }: { title: string; rows: MonthRow[]; 
 
 /** Fiche d'un médecin : répartition de la semaine, part de J3, évolution mensuelle, fériés. */
 export default function DoctorSheet({
-  doctor, year, assignments, settings, period, lastPeriod, metrics, lastMetrics, onClose,
+  doctor, doctors, year, assignments, settings, period, lastPeriod, metrics, lastMetrics, onClose,
 }: DoctorSheetProps) {
   const t = useT()
   const { lang } = useLang()
+  const pool = useMemo(() => doctors ?? [doctor], [doctors, doctor])
   const thisYear = useMemo(
-    () => monthlyRows(doctor, year, period, assignments, settings),
-    [doctor, year, period, assignments, settings],
+    () => monthlyRows(doctor, pool, year, period, assignments, settings),
+    [doctor, pool, year, period, assignments, settings],
   )
   const lastYear = useMemo(
-    () => monthlyRows(doctor, year - 1, lastPeriod, assignments, settings),
-    [doctor, year, lastPeriod, assignments, settings],
+    () => monthlyRows(doctor, pool, year - 1, lastPeriod, assignments, settings),
+    [doctor, pool, year, lastPeriod, assignments, settings],
   )
   const total = metrics?.totalHours ?? 0
 
