@@ -42,6 +42,12 @@ Décisions de l'utilisateur :
 | Bouton d'envoi · statuts d'un don | Envoyer le don · En attente · Acceptée · Refusée · Annulée | Schenking verzenden · In afwachting · Aanvaard · Geweigerd · Geannuleerd |
 | Mention sur la case du planning (donné / reçu) | −2 h · +2 h | −2 u · +2 u |
 | Export PDF page 2 : colonne et tableau des dons | Dont dons · Heures données entre collègues | Waarvan schenkingen · Tussen collega’s geschonken uren |
+| Desiderata visibles des admins sous chaque jour (mode Modifier) ; partie jour / nuit | Souhaite éviter : Alba (nuit), Kenzo · jour · nuit | Wil vermijden: Alba (nacht), Kenzo · dag · nacht |
+| Groupe et étiquette de la bulle : médecins du staff déjà titulaires d'un shift du même long week-end | Déjà ce long week-end · 🏖 déjà ce long week-end | Al dit lange weekend · 🏖 al dit lange weekend |
+| Ligne « Vers où on va » par long week-end du mois | {férié} : {n} médecin(s) du staff concerné(s) | {férié}: {n} arts(en) van het staff betrokken |
+| Synthèse d'une campagne de desiderata (Gestion › Congés et campagnes) | {n} médecins sur {m} ont répondu · pas encore : … · Desiderata respectés dans le planning : {a} sur {b} | {n} van de {m} artsen hebben geantwoord · nog niet: … · Gerespecteerde desiderata in de planning: {a} op {b} |
+| Résultat d'un desiderata dans « Mes congés » (mois publié ou clôturé) | ✓ respecté · non respecté | ✓ gerespecteerd · niet gerespecteerd |
+| Titre de la bulle du planning pour un shift déjà passé (seul le don est possible) | Donner des heures | Uren schenken |
 
 Les autres termes reprennent la proposition initiale (Ruil, Overdracht, Open aanvraag, Aanbod, Verlof,
 Aanvraagronde, Logboek, Beheer…) sauf correction ultérieure.

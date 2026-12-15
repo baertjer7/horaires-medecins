@@ -3,11 +3,12 @@ import type { CSSProperties } from 'react'
 import type { Alert } from '../../domain/alerts'
 import type { BalanceIndicator, ExcessLevel } from '../../domain/balance'
 import { belgianHolidays, datesOfMonth, weekday } from '../../domain/calendar'
+import { avoidByDate } from '../../domain/desiderata'
 import { colorVar, todayIso } from '../../domain/doctors'
 import { fmtGiftHours, fmtSignedGiftHours } from '../../domain/format'
 import type { HourGift } from '../../domain/gifts'
 import { DEFAULT_SETTINGS } from '../../domain/types'
-import type { Assignment, Doctor, IsoDate, LeaveRequest, PostCode, Settings } from '../../domain/types'
+import type { Assignment, Desideratum, Doctor, IsoDate, LeaveRequest, PostCode, Settings } from '../../domain/types'
 import { holidayName, monthNames, postName, useLang, useT, weekdayNames, weekdayShortNames } from '../../i18n'
 import type { MessageKey } from '../../i18n'
 
@@ -22,6 +23,11 @@ export interface MonthGridProps {
   doctors: Doctor[]
   /** Congés à afficher (seuls les validés sont montrés). */
   leaves?: LeaveRequest[]
+  /**
+   * Desiderata de tous (campagne et dernière minute) : sous chaque jour, « Souhaite éviter : Alba (nuit), Kenzo ».
+   * Réservé au mode « Modifier » des admins : absent, rien n'est montré.
+   */
+  desiderata?: Desideratum[]
   alerts?: Alert[]
   /** Médecins dont les cases sont colorées. */
   highlighted?: Set<string>
@@ -168,6 +174,7 @@ export default function MonthGrid({
   assignments,
   doctors,
   leaves = [],
+  desiderata,
   alerts = [],
   highlighted = new Set<string>(),
   onPostClick,
@@ -196,6 +203,7 @@ export default function MonthGrid({
     }
     return net
   }, [gifts, meId])
+  const avoid = useMemo(() => (desiderata ? avoidByDate(desiderata) : null), [desiderata])
   const alerted = useMemo(() => new Set(alerts.flatMap((a) => a.assignmentIds)), [alerts])
   const validLeaves = useMemo(() => leaves.filter((l) => l.status === 'valide'), [leaves])
   const today = todayIso()
@@ -232,6 +240,11 @@ export default function MonthGrid({
           const onLeave = validLeaves
             .filter((l) => l.startDate <= date && date <= l.endDate)
             .map((l) => doctorsById.get(l.doctorId)?.shortName ?? '?')
+          // « Alba (nuit), Kenzo » : nom par ordre alphabétique, partie seulement si elle n'est pas « jour et nuit ».
+          const wishes = (avoid?.get(date) ?? [])
+            .map((e) => ({ name: doctorsById.get(e.doctorId)?.shortName ?? '?', part: e.part }))
+            .sort((x, y) => x.name.localeCompare(y.name, lang))
+            .map((e) => (e.part ? `${e.name} (${t(e.part === 'jour' ? 'grid.avoid.day' : 'grid.avoid.night')})` : e.name))
           return (
             <div
               key={date}
@@ -297,6 +310,11 @@ export default function MonthGrid({
                 <p className="col-start-2 col-end-5 flex gap-2 truncate px-1 pb-0.5 text-[11px] leading-tight text-[var(--color-text-muted)]">
                   {holiday && <span className="text-[var(--color-holiday-text)]">{holiday}</span>}
                   {onLeave.length > 0 && <span className="truncate">{t('grid.onLeave', { names: onLeave.join(', ') })}</span>}
+                </p>
+              )}
+              {wishes.length > 0 && (
+                <p className="col-start-2 col-end-5 min-w-0 break-words px-1 pb-0.5 text-[11px] leading-tight text-[var(--color-text-muted)]">
+                  {t('grid.avoid', { names: wishes.join(', ') })}
                 </p>
               )}
             </div>

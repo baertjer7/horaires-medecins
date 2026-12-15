@@ -413,6 +413,7 @@ export default function FillMode({
           assignments={assignments}
           doctors={doctors}
           leaves={leaves}
+          desiderata={desiderata}
           alerts={alerts}
           highlighted={excess ? NO_HIGHLIGHT : highlighted}
           excess={excess}

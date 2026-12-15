@@ -3,8 +3,9 @@ import type { CSSProperties, ReactNode } from 'react'
 import LateBadge from '../../components/LateBadge'
 import MyHolidaysCard from './MyHolidaysCard'
 import { datesOfMonth, weekday } from '../../domain/calendar'
+import { isDesideratumRespected } from '../../domain/desiderata'
 import { todayIso } from '../../domain/doctors'
-import type { Desideratum, IsoDate, LeaveRequest, Part } from '../../domain/types'
+import type { Assignment, Desideratum, IsoDate, LeaveRequest, Part } from '../../domain/types'
 import {
   campaignCovers,
   campaignsCoverRange,
@@ -16,6 +17,8 @@ import {
   toggleDesideratum,
 } from '../../lib/api/leave'
 import type { Campaign, CampaignKind, LeaveRequestDetail } from '../../lib/api/leave'
+import { getMonth } from '../../lib/api/months'
+import { getAssignments } from '../../lib/api/planning'
 import { errorKey, useLang, useT, weekdayShortNames } from '../../i18n'
 import type { MessageKey, TFunction } from '../../i18n'
 import {
@@ -190,6 +193,28 @@ export default function MyCalendarPage() {
   }, [monthFrom, monthTo, key])
 
   useEffect(() => loadDesiderata(), [loadDesiderata])
+
+  // Planning du mois, seulement s'il est publié ou clôturé : de quoi dire si chaque desiderata est respecté.
+  const [planning, setPlanning] = useState<{ key: string; assignments: Assignment[] } | null>(null)
+  useEffect(() => {
+    let active = true
+    Promise.resolve()
+      .then(() => getMonth(ym.year, ym.month))
+      .then((info) => (info && info.status !== 'preparation' ? getAssignments(monthFrom, monthTo) : null))
+      .then((assignments) => active && setPlanning(assignments ? { key, assignments } : null))
+      // Information en plus : sans le planning, on n'affiche simplement rien.
+      .catch(() => active && setPlanning(null))
+    return () => {
+      active = false
+    }
+  }, [ym, monthFrom, monthTo, key])
+
+  const outcomes = useMemo(() => {
+    if (planning?.key !== key || desiderata?.key !== key) return []
+    return [...desiderata.list]
+      .sort((x, y) => x.date.localeCompare(y.date) || x.part.localeCompare(y.part))
+      .map((d) => ({ ...d, respected: isDesideratumRespected(d, planning.assignments) }))
+  }, [planning, desiderata, key])
 
   const openCampaigns = useMemo(() => (campaigns ?? []).filter((c) => c.status === 'ouverte'), [campaigns])
   const today = todayIso()
@@ -434,6 +459,31 @@ export default function MyCalendarPage() {
       <div className="mt-3">
         <Legend />
       </div>
+
+ {outcomes.length > 0 && (
+        <section aria-labelledby="mes-desiderata" className="mt-6 flex flex-col gap-2">
+          <h2 id="mes-desiderata" className="px-1 text-[13px] text-[var(--color-text-muted)]">
+            {t('leave.desiderata.outcomes')}
+          </h2>
+          <ul className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--color-surface)]">
+            {outcomes.map((o) => (
+              <li
+                key={`${o.date}-${o.part}`}
+                className="flex items-baseline justify-between gap-3 border-b border-[var(--color-separator)] px-4 py-2.5 last:border-b-0"
+              >
+                <span className="min-w-0 text-[15px]">
+                  {capitalize(longDate(o.date, lang))} · {t(o.part === 'jour' ? 'grid.avoid.day' : 'grid.avoid.night')}
+                </span>
+                <span
+                  className={`shrink-0 text-[13px] font-medium ${o.respected ? 'text-[var(--color-success)]' : 'text-[var(--color-danger)]'}`}
+                >
+                  {t(o.respected ? 'leave.desiderata.respected' : 'leave.desiderata.notRespected')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section aria-labelledby="mes-demandes" className="mt-6 flex flex-col gap-2">
         <h2 id="mes-demandes" className="px-1 text-[13px] text-[var(--color-text-muted)]">

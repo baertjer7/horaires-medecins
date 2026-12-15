@@ -108,7 +108,10 @@ beforeEach(() => {
   exchangesApi.monthHasConcludedExchanges.mockResolvedValue(false)
 })
 
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  localStorage.clear()
+})
 
 describe('mode « Modifier » du Planning', () => {
   it('un utilisateur ne voit pas le bouton « Modifier »', async () => {
@@ -430,6 +433,58 @@ describe('FillMode (menu complet)', () => {
     }
     await head('Shift 1 nuit : vide', 'Zoé')
     await head('Shift 2 nuit : vide', 'Alice')
+  })
+})
+
+describe('« Souhaite éviter » (desiderata visibles des admins)', () => {
+  const wish = (doctorId: string, date: string, part: 'jour' | 'nuit', lastMinute = false) => ({
+    doctorId, date, part, campaignId: lastMinute ? null : 'c1', lastMinute,
+  })
+  beforeEach(() => {
+    leaveApi.getAllDesiderata.mockResolvedValue([
+      wish('d1', '2027-01-12', 'nuit'),
+      wish('d0', '2027-01-12', 'jour'),
+      wish('d0', '2027-01-12', 'nuit', true), // dernière minute : jour + nuit → sans précision
+      wish('d2', '2027-01-13', 'jour', true),
+    ] as never)
+    leaveApi.getMyDesiderata.mockResolvedValue([wish('d0', '2027-01-12', 'jour')] as never)
+  })
+
+  it('mode « Modifier » : sous chaque jour, noms triés, (jour) / (nuit) ou rien si les deux ; campagne et dernière minute', async () => {
+    renderPage()
+    await enterEditMode()
+    expect(within(row('mardi 12 janvier')).getByText('Souhaite éviter : Bernard (nuit), Martin')).toBeInTheDocument()
+    expect(within(row('mercredi 13 janvier')).getByText('Souhaite éviter : Leroy (jour)')).toBeInTheDocument()
+    expect(within(row('jeudi 14 janvier')).queryByText(/Souhaite éviter/)).toBeNull()
+  })
+
+  it('hors mode « Modifier » (admin) : rien ; utilisateur : jamais', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Janvier 2027' })
+    await screen.findByRole('button', { name: 'Modifier' })
+    expect(screen.queryByText(/Souhaite éviter/)).toBeNull()
+  })
+
+  it('un utilisateur ne voit jamais cette ligne', async () => {
+    auth.value = { doctor: martin, isAdmin: false }
+    renderPage()
+    await screen.findByRole('table')
+    expect(screen.queryByText(/Souhaite éviter/)).toBeNull()
+  })
+
+  it('en néerlandais', async () => {
+    localStorage.setItem('langue', 'nl')
+    render(<I18nProvider><MemoryRouter><PlanningPage /></MemoryRouter></I18nProvider>)
+    await userEvent.click(await screen.findByRole('button', { name: 'Bewerken' }))
+    expect(await screen.findByText('Wil vermijden: Bernard (nacht), Martin')).toBeInTheDocument()
+  })
+
+  it('le texte passe à la ligne : jamais tronqué ni plus large que l’écran', async () => {
+    renderPage()
+    await enterEditMode()
+    const line = within(row('mardi 12 janvier')).getByText(/Souhaite éviter/)
+    expect(line.className).not.toContain('truncate')
+    expect(line.className).toContain('break-words')
   })
 })
 

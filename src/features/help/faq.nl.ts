@@ -250,7 +250,11 @@ U kunt ze intrekken ("Aanvraag intrekken") zolang ze in behandeling is en het ve
 
 Zodra de aanvraagronde gesloten is, kunt u een desiderata van de ronde niet meer wegnemen of wijzigen: vraag het aan een admin.
 
-Tijdens een aanvraagronde voor desiderata houden de admins er eerst rekening mee: bij het invullen van de planning staat uw desiderata naast uw naam voor dat vakje. Het is geen garantie: de admin beslist.`,
+Tijdens een aanvraagronde voor desiderata houden de admins er eerst rekening mee: bij het invullen van de planning staat uw desiderata naast uw naam voor dat vakje. Het is geen garantie: de admin beslist.
+
+De admins zien uw desiderata (van de aanvraagronde of last-minute) ook dag per dag in de planning, onder de datum, in de modus "Bewerken": "Wil vermijden" gevolgd door de namen. De andere artsen zien ze niet.
+
+Is de maand eenmaal "Gepubliceerd", dan toont "Mijn verlof" bij elke desiderata "✓ gerespecteerd" (u hebt die dag geen shift in dat deel van de dag) of "niet gerespecteerd".`,
   },
   {
     id: 'desiderata-derniere-minute',
@@ -258,7 +262,7 @@ Tijdens een aanvraagronde voor desiderata houden de admins er eerst rekening mee
     q: 'En desiderata buiten een aanvraagronde (last-minute)?',
     a: `U kunt ook een desiderata doorgeven voor een datum in de toekomst als er geen aanvraagronde open is. Ze wordt dan gemarkeerd als "Last-minute desiderata".
 
-Het is enkel een signaal voor de admin: die ziet het bij het invullen van de planning ("desiderata · last-minute"), zonder verplichting. U kunt ze weghalen zolang de datum niet voorbij is.`,
+Het is enkel een signaal voor de admin: die ziet het bij het invullen van de planning ("desiderata · last-minute"), zonder verplichting. Ze verschijnt ook onder de datum bij "Wil vermijden". U kunt ze weghalen zolang de datum niet voorbij is.`,
   },
   {
     id: 'notifications',
@@ -376,9 +380,9 @@ U hoeft niet alles in één maand recht te zetten: het evenwicht komt over 12 ma
 
 Eén uitzondering, voor de 24 uur: in een nachtvakje staat de arts die dezelfde dag al op de overeenkomstige dagshift staat bovenaan. De D1 staat bovenaan bij de N1, de D2 bij de N2, ook voor een arts "Buiten de statistieken". De X heeft geen overeenkomstige nacht.
 
-In een vakje van een lang weekend (het weekend vast aan een feestdag op een vrijdag of een maandag) verandert de volgorde: de uitzondering voor de 24 uur blijft helemaal bovenaan, daarna komt de groep "Buiten de statistieken" vóór de getelde artsen, zodat u eerst aan hen denkt. Elke getelde arts draagt dan een label zoals 🏖 2 vrij: het aantal lange weekends waarin hij geen enkele shift had over de laatste 12 rollende maanden. Zie de vraag over de vrije lange weekends.
+In een vakje van een lang weekend (het weekend vast aan een feestdag op een vrijdag of een maandag) verandert de volgorde: de uitzondering voor de 24 uur blijft helemaal bovenaan, daarna komt de groep "Buiten de statistieken" vóór de getelde artsen, zodat u eerst aan hen denkt. Daarna komen de getelde artsen die al minstens één shift hebben in hetzelfde blok van het lange weekend, in de groep "Al dit lange weekend" (label 🏖 al dit lange weekend): een gewerkt lang weekend telt maar één keer, geef hun dus beter andere shifts van het blok, of spaar ze net. Ten slotte de andere getelde artsen, met een label zoals 🏖 2 vrij: het aantal lange weekends waarin ze geen enkele shift hadden over de laatste 12 rollende maanden. Zie de vraag over de vrije lange weekends.
 
-Labels naast de namen waarschuwen voor een hindernis, zonder de volgorde te veranderen: "verlof" (goedgekeurd verlof), "desiderata", "al die dag" (al een andere shift op dezelfde dag). Het label "desiderata · last-minute", in amber, is enkel een signaal.
+Labels naast de namen waarschuwen voor een hindernis, zonder de volgorde te veranderen: "verlof" (goedgekeurd verlof), "desiderata", "al die dag" (al een andere shift op dezelfde dag). Het label "desiderata · last-minute", in amber, is enkel een signaal. Een arts met een desiderata op het vakje blijft op zijn alfabetische plaats staan, maar zijn naam is vervaagd: hij blijft kiesbaar en het label "desiderata" zegt waarom.
 
 De vermeldingen (buiten periode), nog niet in dienst en vertrokken gaan over data buiten de periode dat de arts er is. U kunt altijd kiezen wie u wilt.`,
   },
@@ -437,7 +441,8 @@ Een arts is vrij als hij geen enkele shift heeft in het hele blok, om welke rede
 
 Waar u het ziet:
 - in "Waar gaan we naartoe", de regel "Lange weekends";
-- in het keuzevenster van een vakje van een lang weekend, met het label 🏖 N vrij (zie de vraag over de volgorde van het keuzevenster);
+- ook in "Waar gaan we naartoe", onder de legende, een regel 🏖 per lang weekend waarvan de feestdag in de getoonde maand valt, bv. Paasmaandag: 3 artsen van het staff betrokken: het aantal getelde artsen met minstens één shift in het blok, ook als het nog niet helemaal ingevuld is;
+- in het keuzevenster van een vakje van een lang weekend, met het label 🏖 N vrij, of 🏖 al dit lange weekend (zie de vraag over de volgorde van het keuzevenster);
 - bij het goedkeuren van verlof dat een lang weekend raakt;
 - in "Statistieken" › "Medailles", de kolom "Vrije lange weekends";
 - elke getelde arts ziet zijn regel op de kaart "Mijn feestdagen".`,
@@ -487,7 +492,9 @@ Hij blijft grijs ("Beschikbaar zodra de maand volledig is") zolang niet alle vak
 3. Kies de "Soort" (verlof of desiderata), de "Uiterste datum", de "Eerste maand" en de "Laatste maand".
 4. Tik op "Aanvraagronde openen".
 
-De artsen zien de aanvraagronde in "Mijn verlof". Is de invulperiode voorbij, tik dan op "Vergrendelen"; met "Heropenen" gaat de aanvraagronde weer open.`,
+De artsen zien de aanvraagronde in "Mijn verlof". Is de invulperiode voorbij, tik dan op "Vergrendelen"; met "Heropenen" gaat de aanvraagronde weer open.
+
+Onder elke aanvraagronde voor desiderata toont een samenvatting hoeveel artsen geantwoord hebben (bv. 6 van de 8 artsen hebben geantwoord · nog niet: Alba, Kenzo). Verwacht worden de getelde artsen met een login die tijdens de maanden van de ronde in dienst zijn; occasionele en toegelaten artsen niet. Geantwoord hebben betekent minstens één desiderata in die ronde hebben doorgegeven: een arts die niets te melden heeft staat dus ook bij "nog niet". De regel "Gerespecteerde desiderata in de planning" geeft het aantal desiderata van de ronde dat gerespecteerd is (de arts heeft die dag geen shift in dat deel van de dag), onder die van maanden die "Gepubliceerd" of "Afgesloten" zijn. Tik erop om de andere te zien: datum, arts, deel van de dag en de shift die hij toch heeft.`,
   },
   {
     id: 'admin-conges-valider',

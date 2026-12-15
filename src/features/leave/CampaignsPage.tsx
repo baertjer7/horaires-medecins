@@ -1,19 +1,123 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { fieldClass } from '../../components/ui'
-import { createCampaign, listCampaigns, setCampaignStatus } from '../../lib/api/leave'
+import { datesOfMonth } from '../../domain/calendar'
+import { campaignRespect, campaignRespondents } from '../../domain/desiderata'
+import type { MissedDesideratum } from '../../domain/desiderata'
+import { isSingular } from '../../domain/format'
+import type { Doctor } from '../../domain/types'
+import { listDoctors } from '../../lib/api/doctors'
+import { createCampaign, getAllDesiderata, listCampaigns, setCampaignStatus } from '../../lib/api/leave'
 import type { Campaign, CampaignKind, CampaignStatus } from '../../lib/api/leave'
-import { useLang, useT } from '../../i18n'
+import { getPublishedMonths } from '../../lib/api/months'
+import { getAssignments } from '../../lib/api/planning'
+import { postName, useLang, useT } from '../../i18n'
 import type { MessageKey } from '../../i18n'
-import { campaignLabel, numericDate, primaryPill, secondaryPill } from './shared'
+import { campaignLabel, longDate, numericDate, primaryPill, secondaryPill } from './shared'
 
 const labelClass = 'flex flex-col gap-1 text-[13px] text-[var(--color-text-muted)]'
+
+interface Summary {
+  total: number
+  answered: number
+  missing: string[]
+  respect: { total: number; respected: number; missed: MissedDesideratum[] }
+}
+
+/**
+ * Synthèse d'une campagne de desiderata : qui a répondu, et combien de desiderata sont respectés dans le planning
+ * (mois publiés ou clôturés seulement). Indisponible (erreur de chargement) : rien n'est affiché.
+ */
+function DesiderataSummary({ campaign, doctors }: { campaign: Campaign; doctors: Doctor[] }) {
+  const { lang } = useLang()
+  const t = useT()
+  const [summary, setSummary] = useState<Summary | null>(null)
+  const [expanded, setExpanded] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    const days = datesOfMonth(Number(campaign.lastMonth.slice(0, 4)), Number(campaign.lastMonth.slice(5, 7)))
+    const from = campaign.firstMonth
+    const to = days[days.length - 1]
+    ;(async () => {
+      const desiderata = await getAllDesiderata(from, to)
+      const published = await getPublishedMonths(Number(from.slice(0, 4)), Number(to.slice(0, 4)))
+      const hasPublished = desiderata.some((d) => d.campaignId === campaign.id && published.has(d.date.slice(0, 7)))
+      const assignments = hasPublished ? await getAssignments(from, to) : []
+      const who = campaignRespondents(campaign, doctors, desiderata)
+      if (active) {
+        setSummary({
+          total: who.total,
+          answered: who.answered,
+          missing: who.missing.map((d) => d.shortName),
+          respect: campaignRespect(campaign.id, desiderata, assignments, published),
+        })
+      }
+    })().catch(() => active && setSummary(null))
+    return () => {
+      active = false
+    }
+  }, [campaign, doctors])
+
+  if (!summary) return null
+  const { respect } = summary
+  const names = new Map(doctors.map((d) => [d.id, d.shortName]))
+  const respectedText = t('campaigns.respected', { a: respect.respected, b: respect.total })
+  const listId = `manques-${campaign.id}`
+  return (
+    <div className="flex flex-col gap-1 text-[13px]">
+      <p>
+        {t(isSingular(summary.answered, lang) ? 'campaigns.answered.one' : 'campaigns.answered.other', {
+          n: summary.answered,
+          m: summary.total,
+        })}
+        {summary.missing.length > 0 && ` · ${t('campaigns.notYet', { names: summary.missing.join(', ') })}`}
+      </p>
+      {respect.total === 0 ? (
+        <p className="text-[var(--color-text-muted)]">{t('campaigns.respected.none')}</p>
+      ) : respect.missed.length === 0 ? (
+        <p>{respectedText}</p>
+      ) : (
+        <>
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={listId}
+            onClick={() => setExpanded((v) => !v)}
+            className="flex items-baseline gap-1 self-start text-left active:opacity-60"
+          >
+            <span aria-hidden="true" className={`inline-block transition-transform ${expanded ? 'rotate-90' : ''}`}>
+              ›
+            </span>
+            {respectedText}
+          </button>
+          {expanded && (
+            <ul id={listId} className="flex flex-col gap-0.5 pl-4 text-[var(--color-text-muted)]">
+              {respect.missed.map((m) => (
+                <li key={`${m.date}-${m.doctorId}-${m.part}`}>
+                  {t('campaigns.missed', {
+                    date: longDate(m.date, lang),
+                    name: names.get(m.doctorId) ?? '?',
+                    part: t(m.part === 'jour' ? 'grid.avoid.day' : 'grid.avoid.night'),
+                    shifts: m.posts.map((p) => postName(p, lang)).join(', '),
+                  })}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
 
 /** Campagnes de congés et de desiderata (admins) : ouvrir, verrouiller, rouvrir. */
 export default function CampaignsPage() {
   const { lang } = useLang()
   const t = useT()
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null)
+  /** Pour la synthèse des desiderata ; indisponibles : pas de synthèse. */
+  const [doctors, setDoctors] = useState<Doctor[] | null>(null)
   const [kind, setKind] = useState<CampaignKind>('conges')
   const [firstMonth, setFirstMonth] = useState('')
   const [lastMonth, setLastMonth] = useState('')
@@ -31,6 +135,10 @@ export default function CampaignsPage() {
 
   useEffect(() => {
     void reload()
+    Promise.resolve()
+      .then(listDoctors)
+      .then((list) => setDoctors(list ?? null))
+      .catch(() => setDoctors(null))
   }, [reload])
 
   async function changeStatus(id: string, status: CampaignStatus) {
@@ -103,8 +211,9 @@ export default function CampaignsPage() {
               <li
                 key={c.id}
                 aria-label={campaignLabel(c, lang)}
-                className="flex items-center justify-between gap-3 border-b border-[var(--color-separator)] px-4 py-3 last:border-b-0"
+                className="flex flex-col gap-2 border-b border-[var(--color-separator)] px-4 py-3 last:border-b-0"
               >
+                <div className="flex items-center justify-between gap-3">
                 <span className="flex min-w-0 flex-col">
                   <span className="text-[15px]">{campaignLabel(c, lang)}</span>
                   <span className="text-[13px] text-[var(--color-text-muted)]">
@@ -120,6 +229,8 @@ export default function CampaignsPage() {
                 >
                   {t(open ? 'campaigns.lock' : 'campaigns.reopen')}
                 </button>
+                </div>
+                {c.kind === 'desiderata' && doctors && <DesiderataSummary campaign={c} doctors={doctors} />}
               </li>
             )
           })}

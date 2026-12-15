@@ -30,7 +30,7 @@ const leaveApi = vi.hoisted(() => ({
 }))
 const doctorsApi = vi.hoisted(() => ({ listDoctors: vi.fn() }))
 const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn(), setAssignment: vi.fn(), getAssignmentsOnDates: vi.fn(async (): Promise<unknown[]> => []) }))
-const monthsApi = vi.hoisted(() => ({ getMonth: vi.fn(), setMonthStatus: vi.fn() }))
+const monthsApi = vi.hoisted(() => ({ getMonth: vi.fn(), setMonthStatus: vi.fn(), getPublishedMonths: vi.fn() }))
 const settingsApi = vi.hoisted(() => ({ getSettings: vi.fn(), saveSettings: vi.fn() }))
 const auth = vi.hoisted(() => ({ value: { doctor: null as unknown, isAdmin: false } }))
 
@@ -95,6 +95,7 @@ beforeEach(() => {
   leaveApi.adminSetLeave.mockResolvedValue(undefined)
   leaveApi.adminCancelLeave.mockResolvedValue(undefined)
   monthsApi.getMonth.mockResolvedValue({ status: 'publie', correctedAfterClose: false, closedAt: null })
+  monthsApi.getPublishedMonths.mockResolvedValue(new Set<string>())
   planningApi.getAssignments.mockResolvedValue([])
   settingsApi.getSettings.mockResolvedValue(DEFAULT_SETTINGS)
 })
@@ -365,6 +366,113 @@ describe('CampaignsPage', () => {
     expect(leaveApi.createCampaign).toHaveBeenCalledWith({
       kind: 'desiderata', firstMonth: '2027-04-01', lastMonth: '2027-06-01', deadline: '2027-02-15',
     })
+  })
+})
+
+describe('MyCalendarPage : desiderata respectés', () => {
+  const mine = [
+    { doctorId: 'd0', date: '2027-01-12', part: 'jour', campaignId: 'c9', lastMinute: false },
+    { doctorId: 'd0', date: '2027-01-13', part: 'nuit', campaignId: 'c9', lastMinute: false },
+  ]
+  beforeEach(() => {
+    leaveApi.getMyDesiderata.mockResolvedValue(mine as never)
+    planningApi.getAssignments.mockResolvedValue([{ id: 'x1', date: '2027-01-12', post: 'J1', doctorId: 'd0' }])
+  })
+
+  it('mois publié : chaque desiderata dit « ✓ respecté » ou « non respecté »', async () => {
+    renderIn(<MyCalendarPage />)
+    const section = await screen.findByRole('region', { name: 'Mes desiderata de ce mois' })
+    const items = within(section).getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent(/^Mardi 12 janvier · jour\s*non respecté$/)
+    expect(items[1]).toHaveTextContent(/^Mercredi 13 janvier · nuit\s*✓ respecté$/)
+    expect(planningApi.getAssignments).toHaveBeenCalledWith('2027-01-01', '2027-01-31')
+  })
+
+  it('mois clôturé aussi ; mois en préparation : rien', async () => {
+    monthsApi.getMonth.mockResolvedValue({ status: 'cloture', correctedAfterClose: false, closedAt: null })
+    const { unmount } = renderIn(<MyCalendarPage />)
+    expect(await screen.findByRole('region', { name: 'Mes desiderata de ce mois' })).toBeInTheDocument()
+    unmount()
+    monthsApi.getMonth.mockResolvedValue({ status: 'preparation', correctedAfterClose: false, closedAt: null })
+    renderIn(<MyCalendarPage />)
+    await screen.findByRole('button', { name: /^mardi 12 janvier/ })
+    expect(screen.queryByRole('region', { name: 'Mes desiderata de ce mois' })).toBeNull()
+    expect(screen.queryByText(/respecté/)).toBeNull()
+  })
+
+  it('en cas d’échec de chargement du planning : la page reste, sans mention', async () => {
+    planningApi.getAssignments.mockRejectedValue(new Error('x'))
+    renderIn(<MyCalendarPage />)
+    await screen.findByRole('button', { name: /^mardi 12 janvier/ })
+    expect(screen.queryByText(/respecté/)).toBeNull()
+  })
+})
+
+describe('CampaignsPage : synthèse des desiderata', () => {
+  const wish = (doctorId: string, date: string, part: 'jour' | 'nuit', campaignId: string | null = 'cd') => ({
+    doctorId, date, part, campaignId, lastMinute: campaignId === null,
+  })
+  const cd = campaign({ id: 'cd', kind: 'desiderata', firstMonth: '2027-02-01', lastMonth: '2027-03-01', status: 'verrouillee' })
+  beforeEach(() => {
+    auth.value = { doctor: martin, isAdmin: true }
+    leaveApi.listCampaigns.mockResolvedValue([cd])
+    leaveApi.getAllDesiderata.mockResolvedValue([
+      wish('d0', '2027-02-10', 'jour'), wish('d0', '2027-03-10', 'nuit'), wish('d1', '2027-02-12', 'nuit'),
+      wish('d2', '2027-02-15', 'jour', null), // dernière minute : ne vaut pas réponse
+    ] as never)
+    monthsApi.getPublishedMonths.mockResolvedValue(new Set(['2027-02']))
+    planningApi.getAssignments.mockResolvedValue([
+      { id: 'x1', date: '2027-02-12', post: 'N1', doctorId: 'd1' }, // non respecté
+      { id: 'x2', date: '2027-02-10', post: 'J1', doctorId: 'd2' },
+    ])
+  })
+
+  it('qui a répondu, qui manque, et le nombre de desiderata respectés (mois publiés seulement)', async () => {
+    renderIn(<CampaignsPage />)
+    const item = await screen.findByRole('listitem', { name: /Desiderata/ })
+    expect(await within(item).findByText('2 médecins sur 3 ont répondu · pas encore : Leroy')).toBeInTheDocument()
+    expect(within(item).getByRole('button', { name: 'Desiderata respectés dans le planning : 1 sur 2' })).toBeInTheDocument()
+    expect(leaveApi.getAllDesiderata).toHaveBeenCalledWith('2027-02-01', '2027-03-31')
+  })
+
+  it('toucher la ligne déplie les non respectés : date, médecin, partie, shift tenu', async () => {
+    renderIn(<CampaignsPage />)
+    const item = await screen.findByRole('listitem', { name: /Desiderata/ })
+    const toggle = await within(item).findByRole('button', { name: /respectés dans le planning/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(within(item).queryByText(/vendredi 12 février/)).toBeNull()
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(within(item).getByText('vendredi 12 février · Bernard · nuit · Shift 1 nuit')).toBeInTheDocument()
+    await userEvent.click(toggle)
+    expect(within(item).queryByText(/vendredi 12 février/)).toBeNull()
+  })
+
+  it('tous ont répondu et tous respectés : pas de « pas encore », ligne non dépliable ; singulier', async () => {
+    leaveApi.getAllDesiderata.mockResolvedValue([wish('d0', '2027-02-10', 'jour')] as never)
+    doctorsApi.listDoctors.mockResolvedValue([martin])
+    renderIn(<CampaignsPage />)
+    const item = await screen.findByRole('listitem', { name: /Desiderata/ })
+    expect(await within(item).findByText('1 médecin sur 1 a répondu')).toBeInTheDocument()
+    expect(within(item).getByText('Desiderata respectés dans le planning : 1 sur 1')).toBeInTheDocument()
+    expect(within(item).queryByRole('button', { name: /respectés/ })).toBeNull()
+  })
+
+  it('aucun mois publié ; pas de synthèse pour une campagne de congés', async () => {
+    monthsApi.getPublishedMonths.mockResolvedValue(new Set<string>())
+    leaveApi.listCampaigns.mockResolvedValue([cd, campaign({ id: 'cc' })])
+    renderIn(<CampaignsPage />)
+    expect(await screen.findByText('Desiderata respectés dans le planning : aucun mois publié pour l’instant')).toBeInTheDocument()
+    expect(screen.getAllByText(/ont répondu/)).toHaveLength(1)
+  })
+
+  it('en néerlandais', async () => {
+    localStorage.setItem('langue', 'nl')
+    renderIn(<I18nProvider><CampaignsPage /></I18nProvider>)
+    expect(await screen.findByText('2 van de 3 artsen hebben geantwoord · nog niet: Leroy')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Gerespecteerde desiderata in de planning: 1 op 2' })).toBeInTheDocument()
+    localStorage.clear()
   })
 })
 

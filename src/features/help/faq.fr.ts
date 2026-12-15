@@ -255,7 +255,11 @@ Vous pouvez la retirer (« Retirer la demande ») tant qu'elle est en attente et
 
 Une fois la campagne clôturée, vous ne pouvez plus retirer ni modifier un desiderata de campagne : demandez à un admin.
 
-Pendant une campagne de desiderata, les admins en tiennent compte en priorité : au moment de remplir le planning, votre desiderata s'affiche à côté de votre nom pour cette case. Ce n'est pas une garantie : l'admin décide.`,
+Pendant une campagne de desiderata, les admins en tiennent compte en priorité : au moment de remplir le planning, votre desiderata s'affiche à côté de votre nom pour cette case. Ce n'est pas une garantie : l'admin décide.
+
+Les admins voient aussi vos desiderata (de campagne ou de dernière minute) jour par jour dans le planning, sous la date, en mode « Modifier » : « Souhaite éviter » suivi des noms. Les autres médecins ne les voient pas.
+
+Une fois le mois « Publié », « Mes congés » indique pour chacun de vos desiderata « ✓ respecté » (vous n'avez aucun shift de cette partie ce jour-là) ou « non respecté ».`,
   },
   {
     id: 'desiderata-derniere-minute',
@@ -263,7 +267,7 @@ Pendant une campagne de desiderata, les admins en tiennent compte en priorité :
     q: 'Et les desiderata hors campagne (dernière minute) ?',
     a: `Vous pouvez aussi marquer un desiderata pour une date à venir quand aucune campagne n'est ouverte. Il est alors marqué « Desiderata de dernière minute ».
 
-C'est un simple signal pour l'admin : il le voit au moment de remplir le planning (« desiderata · dernière minute »), sans obligation pour lui. Vous pouvez le retirer tant que la date n'est pas passée.`,
+C'est un simple signal pour l'admin : il le voit au moment de remplir le planning (« desiderata · dernière minute »), sans obligation pour lui. Il apparaît aussi sous la date dans « Souhaite éviter ». Vous pouvez le retirer tant que la date n'est pas passée.`,
   },
   {
     id: 'notifications',
@@ -381,9 +385,9 @@ Inutile de tout corriger en un seul mois : l'équilibre se fait sur 12 mois, un 
 
 Une seule exception, pour les 24 heures : sur une case de nuit, le médecin déjà encodé le même jour sur le shift de jour correspondant est proposé en tête. Le J1 est proposé en tête du N1, le J2 en tête du N2, y compris pour un médecin « Hors statistiques ». Le X n'a pas de nuit correspondante.
 
-Sur une case de long week-end (le week-end collé à un férié qui tombe un vendredi ou un lundi), l'ordre change : l'exception des 24 heures reste tout en haut, puis le groupe « Hors statistiques » passe avant les médecins comptés, pour penser d'abord à eux. Chaque médecin compté porte alors une étiquette comme 🏖 2 libres : le nombre de longs week-ends où il n'a eu aucun shift sur les 12 derniers mois glissants. Voir la question sur les longs week-ends libres.
+Sur une case de long week-end (le week-end collé à un férié qui tombe un vendredi ou un lundi), l'ordre change : l'exception des 24 heures reste tout en haut, puis le groupe « Hors statistiques » passe avant les médecins comptés, pour penser d'abord à eux. Viennent ensuite les médecins comptés qui ont déjà au moins un shift dans le même bloc de long week-end, dans le groupe « Déjà ce long week-end » (étiquette 🏖 déjà ce long week-end) : un long week-end travaillé ne compte qu'une fois, mieux vaut donc leur donner d'autres shifts du bloc, ou au contraire les ménager. Enfin les autres médecins comptés, avec une étiquette comme 🏖 2 libres : le nombre de longs week-ends où ils n'ont eu aucun shift sur les 12 derniers mois glissants. Voir la question sur les longs week-ends libres.
 
-Des étiquettes à côté des noms préviennent d'un obstacle, sans changer l'ordre : « congé » (congé validé), « desiderata », « déjà ce jour » (un autre shift le même jour). L'étiquette « desiderata · dernière minute », en ambre, est un simple signal.
+Des étiquettes à côté des noms préviennent d'un obstacle, sans changer l'ordre : « congé » (congé validé), « desiderata », « déjà ce jour » (un autre shift le même jour). L'étiquette « desiderata · dernière minute », en ambre, est un simple signal. Un médecin qui a un desiderata sur la case reste à sa place alphabétique, mais son nom est estompé : il reste choisissable, et l'étiquette « desiderata » dit pourquoi.
 
 Les mentions (hors période), pas encore arrivé et parti concernent les dates hors de la présence du médecin. Vous pouvez toujours choisir qui vous voulez.`,
   },
@@ -442,7 +446,8 @@ Un médecin est libre s'il n'a aucun shift dans tout le bloc, quelle qu'en soit 
 
 Où le voir :
 - dans « Vers où on va », la ligne « Longs week-ends » ;
-- dans la bulle d'une case de long week-end, avec l'étiquette 🏖 N libres (voir la question sur l'ordre de la bulle) ;
+- toujours dans « Vers où on va », sous la légende, une ligne 🏖 par long week-end dont le férié tombe dans le mois affiché, par exemple Lundi de Pâques : 3 médecins du staff concernés : le nombre de médecins comptés ayant au moins un shift dans le bloc, même s'il n'est pas encore entièrement rempli ;
+- dans la bulle d'une case de long week-end, avec l'étiquette 🏖 N libres, ou 🏖 déjà ce long week-end (voir la question sur l'ordre de la bulle) ;
 - à la validation d'un congé qui touche un long week-end ;
 - dans « Statistiques » › « Médailles », la colonne « Longs week-ends libres » ;
 - chaque médecin compté voit sa ligne sur la carte « Mes fériés ».`,
@@ -492,7 +497,9 @@ Il reste grisé (« Disponible quand le mois est complet ») tant que toutes les
 3. Choisissez le « Type » (congés ou desiderata), la « Date limite », le « Premier mois » et le « Dernier mois ».
 4. Touchez « Ouvrir la campagne ».
 
-Les médecins voient la campagne dans « Mes congés ». Quand la période de saisie est finie, touchez « Verrouiller » ; « Rouvrir » remet la campagne en route.`,
+Les médecins voient la campagne dans « Mes congés ». Quand la période de saisie est finie, touchez « Verrouiller » ; « Rouvrir » remet la campagne en route.
+
+Sous chaque campagne de desiderata, une synthèse indique combien de médecins ont répondu (par exemple 6 médecins sur 8 ont répondu · pas encore : Alba, Kenzo). Sont attendus les médecins comptés avec un login, en poste pendant les mois de la campagne ; les médecins occasionnels et extérieurs ne le sont pas. Avoir répondu, c'est avoir posé au moins un desiderata dans cette campagne : un médecin qui n'a rien à signaler apparaît donc aussi dans « pas encore ». La ligne « Desiderata respectés dans le planning » donne le nombre de desiderata de la campagne respectés (le médecin n'a aucun shift de cette partie ce jour-là), parmi ceux des mois « Publié » ou « Clôturé ». Touchez-la pour voir les autres : date, médecin, partie et shift tenu malgré le desiderata.`,
   },
   {
     id: 'admin-conges-valider',
