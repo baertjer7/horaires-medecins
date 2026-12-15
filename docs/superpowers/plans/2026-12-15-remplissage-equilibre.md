@@ -26,7 +26,7 @@
   - Excès = « Excès » / « Teveel ».
   - « se rapproche » / « komt dichterbij », « s'éloigne » / « gaat verder weg », « dans la cible » / « binnen het doel ».
   - Week-ends / Weekends, Nuits / Nachten, Pénibilité / Zwaarte.
-- Aucune modification de la base ni de la fonction `admin-users`.
+- Aucune modification de la fonction `admin-users`. Une seule modification de base : `supabase/migrations/0008_derniere_minute.sql` (Task 7), ajoutée aussi à la fin de `supabase/installation.sql`. Les migrations 0001–0007 ne sont jamais modifiées.
 - Les 5 shifts (J1, J2, J3 « X », N1, N2) existent tous les jours de l'année, week-ends et fériés compris.
 - Période cumulée : de `max(1er janvier de l'année, settings.statsStart)` à la fin du mois rempli. Elle vaut `null` si cette fin précède `statsStart`.
 - Cible structurelle : part de l'indicateur dans **toutes** les heures théoriques de la période (5 shifts × chaque jour), avec `settings.postHours`, `isWeekendPost`, `isHolidayPost` et `coefficientFor`. Avec les réglages actuels sur 2027 : nuits 42,1 %, week-ends ≈ 34,6 %, pénibilité ≈ 1,29.
@@ -303,3 +303,109 @@
   - Ajouter un test de rendu (Testing Library) par tableau : la version cartes contient les mêmes valeurs.
 - [ ] **Step 4 :** `npm run test:largeur` → 0 débordement. `npx vitest run` et `npx tsc -b` passent.
 - [ ] **Step 5 :** commit `Téléphone : tout tient dans la largeur, vérification automatique`.
+
+### Task 7 : Congés et desiderata de dernière minute
+
+**Files :**
+- Create : `supabase/migrations/0008_derniere_minute.sql`, `tests/db/derniere-minute.test.ts` (suivre le style de `tests/db/*.test.ts`, banc Postgres local : `npm run test:db`)
+- Modify :
+  - `supabase/installation.sql` (ajouter 0008 à la fin) ;
+  - `src/lib/api/leave.ts` (`requestLeave`, `toggleDesideratum`, lecture du drapeau) ;
+  - `src/domain/types.ts` (`LeaveRequest.lastMinute`, `Desideratum.lastMinute`) ;
+  - `src/domain/suggest.ts` (`Candidate.lastMinuteDesiderata`) ;
+  - `src/features/fill/ShiftPopover.tsx` et `src/features/fill/reason.ts` (étiquette) ;
+  - `src/features/leave/MyCalendarPage.tsx` (demande et desiderata hors campagne) ;
+  - `src/features/leave/LeaveValidationPage.tsx` (étiquette) ;
+  - `src/theme.css` (`--color-late`, `--color-late-ink`) ;
+  - dictionnaires.
+- Test : tests unitaires des écrans touchés, `suggest.test.ts`, `theme.test.ts`.
+
+**Interfaces :**
+- Consumes : `ShiftPopover`, `Candidate` (Tasks 2–3), `withdraw_leave_request` (0006).
+- Produces :
+  - colonnes `leave_requests.last_minute boolean not null default false` et `desiderata.last_minute boolean not null default false` ;
+  - `desiderata.campaign_id` devient nullable ;
+  - TS : `lastMinute: boolean` sur `LeaveRequest` et `Desideratum`, `lastMinuteDesiderata: boolean` sur `Candidate`.
+- **Règles en base (0008) :**
+  - **Trigger `BEFORE INSERT` sur `leave_requests`.** Pour un non-admin, `last_minute := not open_campaign_covers('conges', start_date, end_date)`. Le client ne peut pas imposer la valeur : le trigger l'écrase.
+  - **Trigger équivalent sur `desiderata`.** Pour un non-admin, `last_minute := campaign_id is null`.
+  - **Remplacer `leave_requests_own_insert`.**
+    - Conditions actuelles, **ou** hors campagne : `campaign_id is null and start_date >= public.today_local()`.
+    - Dans les deux cas, toujours `status = 'en_attente'` et sans décision.
+  - **Remplacer `desiderata_own_insert`** (et `_own_delete` si elle exige la campagne).
+    - Autoriser `campaign_id is null and date >= public.today_local()` pour soi.
+    - Le retrait d'un desiderata de dernière minute est autorisé tant que `date >= today_local()`.
+  - **`withdraw_leave_request` (`create or replace`).**
+    - Autoriser aussi le retrait quand `last_minute and status = 'en_attente' and start_date >= today_local()`.
+    - Garder le message d'erreur existant à l'identique : il est traduit côté client.
+  - **Clause d'en-tête** de la migration : elle s'exécute une seule fois et reste sûre sur la base de production. Les `drop policy` et `create policy` sont explicites, les `alter table` utilisent `add column if not exists`.
+
+- [ ] **Step 1 : tests base qui échouent** (`tests/db/derniere-minute.test.ts`).
+  - **Congés :**
+    - un utilisateur, sans campagne, insère une demande de congé à venir ; la ligne a `last_minute = true` et `status = 'en_attente'` ;
+    - même demande pour une date passée : refusée ;
+    - pendant une campagne ouverte qui couvre les dates : `last_minute = false` ;
+    - un utilisateur qui tente `status = 'valide'` : refusé ;
+    - un utilisateur qui force `last_minute = false` hors campagne : la ligne a quand même `true` ;
+    - retrait d'une demande dernière minute en attente à venir : OK, statut `annule` ;
+    - retrait de la même demande déjà commencée : refusé.
+  - **Desiderata :**
+    - sans campagne, à venir : OK, avec `last_minute = true` ;
+    - date passée : refusé ;
+    - suppression de son desiderata dernière minute à venir : OK ;
+    - sur le desiderata d'un autre médecin : refusé.
+  - **Admin :** l'admin qui encode un congé validé (le chemin `adminSetLeave` existant) continue de fonctionner, avec `last_minute = false`.
+- [ ] **Step 2 :** `npm run test:db` → les nouveaux tests échouent.
+- [ ] **Step 3 :** écrire 0008, puis l'ajouter à la fin de `installation.sql`. Vérifier sur une base neuve que `installation.sql` s'exécute en une transaction.
+- [ ] **Step 4 :** `npm run test:db` → tout passe.
+- [ ] **Step 5 : tests front qui échouent.**
+  - **MyCalendarPage, sans campagne ouverte :**
+    - le formulaire de demande est disponible pour des dates à venir ;
+    - il porte le libellé « Demande de dernière minute » (NL « Last-minute aanvraag ») ;
+    - toucher un jour ou une nuit à venir crée un desiderata dernière minute.
+  - **LeaveValidationPage :** une demande `lastMinute` affiche l'étiquette « dernière minute » / « last minute ».
+  - **`rankCandidates` :**
+    - un médecin avec un desiderata `lastMinute` sur la date n'est **pas** repoussé, et `lastMinuteDesiderata` est `true` ;
+    - avec un desiderata de campagne, il est repoussé, comme aujourd'hui.
+  - **`ShiftPopover`** : l'étiquette « desiderata · dernière minute » utilise la classe ou variable `--color-late`.
+  - **`theme.test.ts`** : `--color-late` et `--color-late-ink` existent, avec un contraste ≥ 4.5:1 en clair et en sombre.
+- [ ] **Step 6 :** implémenter le front.
+  - `requestLeave` n'envoie plus `campaign_id` quand aucune campagne ne couvre les dates.
+  - `toggleDesideratum` insère avec `campaign_id: null` quand aucune campagne n'est ouverte et que la date est à venir.
+  - Les textes passent par `t()`, en FR et en NL.
+- [ ] **Step 7 :** `npx vitest run`, `npx tsc -b` et `npm run test:db` passent.
+- [ ] **Step 8 :** commit `Congés et desiderata de dernière minute`.
+
+### Task 8 : FAQ intégrée bilingue
+
+**Files :**
+- Create :
+  - `src/features/help/HelpPage.tsx` ;
+  - `src/features/help/faq.fr.ts` et `faq.nl.ts`. Typés : `export interface FaqEntry { id: string; audience: 'all' | 'admin'; q: string; a: string /* paragraphes séparés par \n\n, listes '- ' */ }` et `export const FAQ: FaqEntry[]`. Les deux fichiers ont les mêmes `id`, dans le même ordre ;
+  - `src/features/help/HelpPage.test.tsx`.
+- Modify :
+  - `src/routes.tsx` (route `/aide`) ;
+  - `src/components/Layout.tsx` (« ? » dans la bande mobile à côté de FR | NL, lien « Aide » / « Hulp » dans la colonne lg) ;
+  - `e2e/largeur.mjs` (ajouter `#/aide`) ;
+  - dictionnaires (titres, recherche, sections).
+
+**Interfaces :**
+- Consumes : `useT`, `useLang`, le rôle courant (`useAuth`). Le contenu de la spec, section 8.
+- Produces : la route `#/aide`.
+
+- [ ] **Step 1 : tests qui échouent.**
+  - Les ids de `faq.fr` et de `faq.nl` sont identiques et dans le même ordre, sans doublon.
+  - Un `utilisateur` ne voit aucune entrée `admin` ; un admin voit les deux sections.
+  - Taper « échange » filtre les questions qui contiennent le mot dans la question ou la réponse, sans tenir compte des accents ni de la casse. En NL, « ruil » filtre pareillement.
+  - Le bouton « ? » mène à `#/aide`.
+  - Chaque libellé d'écran entre guillemets « … » dans `faq.fr` (ou "…" dans `faq.nl`) existe parmi les valeurs du dictionnaire de la même langue. Le test extrait les citations et vérifie leur présence. Une liste blanche est permise pour les libellés de l'iPhone (« Sur l'écran d'accueil »…).
+- [ ] **Step 2 :** lancer → échec.
+- [ ] **Step 3 : écrire le contenu.**
+  - Couvrir tous les points de la spec, section 8, en français simple (phrases courtes, étapes numérotées).
+  - Le NL est une traduction naturelle, flamande, suivant le glossaire.
+  - Relire l'app réelle, écran par écran, pour que chaque étape soit exacte : libellés, emplacements, conditions (par exemple, le bouton « Échanger / Céder » n'apparaît que pour son propre shift, dans un mois publié, à une date à venir).
+- [ ] **Step 4 :** implémenter la page.
+  - Elle est sobre, avec la recherche en haut et des `<details>` par question.
+  - Elle tient à 320 px.
+- [ ] **Step 5 :** `npx vitest run`, `npx tsc -b` et `npm run test:largeur` passent.
+- [ ] **Step 6 :** commit `Aide : FAQ bilingue intégrée`.

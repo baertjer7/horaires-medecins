@@ -189,3 +189,49 @@ Pour la bulle :
 - Les valeurs exactes des teintes rouge, mauve et violet et des paliers, dans `theme.css`, lisibles en clair et en sombre.
 - La forme du sélecteur de mois sous 640 px et des sous-onglets d'Échanges.
 - Le texte exact des raisons et du tableau, dans l'esprit des exemples ci-dessus.
+
+## Ajouts décidés le 15/12 (après approbation du design)
+
+### 7. Congés et desiderata de dernière minute
+
+- **Congés.** Un médecin peut demander un congé pour des dates à venir (début ≥ aujourd'hui, heure de Bruxelles) même sans campagne de congés ouverte.
+  - La demande est en attente et marquée « dernière minute ». L'admin la valide ou la refuse dans la liste existante « Demandes en attente », où elle porte l'étiquette « dernière minute ».
+  - Le médecin la retire tant qu'elle est en attente et que le congé n'a pas commencé.
+  - Pendant une campagne ouverte qui couvre les dates, le comportement actuel ne change pas.
+- **Desiderata.** Un médecin peut marquer un desiderata (jour ou nuit) pour une date à venir même sans campagne de desiderata ouverte. Il est marqué « dernière minute », et le médecin le retire tant que la date n'est pas passée.
+  - **Juste un signal pour l'admin.** Dans la bulle de choix, l'étiquette est « desiderata · dernière minute » dans la couleur dernière minute, et le médecin **n'est pas repoussé** dans le classement des suggestions.
+  - Un desiderata de campagne reste prioritaire : il repousse le médecin, comme aujourd'hui.
+- **Couleur commune « dernière minute ».** Ambre (`--color-late`), distincte du rouge des alertes et des congés et des teintes Excès. Lisible en clair et en sombre.
+- **Base.** Une migration `0008_derniere_minute.sql`, ajoutée aussi à la fin de `installation.sql`, que l'utilisateur exécute une fois. Les migrations 0001–0007 ne sont jamais modifiées.
+- **Ce qui ne change pas.** Un congé validé ne vide pas le planning : l'alerte « ! » signale le conflit à l'admin.
+
+### 8. FAQ intégrée, bilingue
+
+- **Accès.** Une page « Aide » / « Hulp », sur la route `#/aide`.
+  - Sur téléphone, un bouton « ? » à côté de FR | NL dans la bande du haut.
+  - Sur Mac, un lien en bas de la colonne de gauche.
+- **Forme.** Un champ de recherche filtre les questions par texte, dans la langue choisie. Les questions s'ouvrent d'un toucher, avec un `<details>` par question.
+- **Contenu en deux sections.**
+  - **« Pour tous »**, visible par tout le monde :
+    - installer l'app sur iPhone et Android ;
+    - la langue ;
+    - le mot de passe (oublié : demander à un admin ; changer) ;
+    - lire le planning (codes, couleurs, mise en avant, « ! ») ;
+    - échanger ou céder un shift, pas à pas, et pourquoi le bouton n'apparaît pas ;
+    - accepter, refuser, retirer ; demandes à tous ;
+    - congés et desiderata, de campagne et de dernière minute ;
+    - statuts ;
+    - pastilles ;
+    - imprimer.
+  - **« Pour les admins »**, visible seulement par les admins :
+    - médecins (créer, login, mot de passe, parti, supprimer) ;
+    - remplir un mois (bulle, suggestions, « Vers où on va », cibles 42 % / 35 % / 1,29 et leur sens, Excès) ;
+    - publier, clôturer, corriger après clôture ;
+    - campagnes ;
+    - encoder un congé validé (en bas de Congés et campagnes) ;
+    - demandes de dernière minute ;
+    - alertes ;
+    - statistiques et début des statistiques ;
+    - réglages ;
+    - journal, export Excel, sauvegarde nocturne.
+- **Exactitude.** Le texte décrit l'app telle qu'elle est à la fin de la v1.2. Chaque libellé d'écran cité correspond exactement aux libellés de l'app dans la même langue.
