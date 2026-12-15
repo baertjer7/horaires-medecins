@@ -177,9 +177,7 @@ export interface DoctorUpdate {
   color: string
   role: Doctor['role']
   fixedDays: boolean
-  /** Médecin autorisé (hors statistiques) ; exclusif avec isOccasional. */
-  isExternal: boolean
-  /** Médecin occasionnel (hors statistiques). */
+  /** Médecin occasionnel : avec login, hors statistiques. is_external n'est jamais modifié ici. */
   isOccasional: boolean
 }
 
@@ -193,7 +191,6 @@ export async function updateDoctor(id: string, u: DoctorUpdate): Promise<void> {
       color: u.color,
       role: u.role,
       fixed_days: u.fixedDays,
-      is_external: u.isExternal,
       is_occasional: u.isOccasional,
     })
     .eq('id', id)

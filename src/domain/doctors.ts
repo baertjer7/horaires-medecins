@@ -48,14 +48,14 @@ export function todayIso(now = new Date()): IsoDate {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
-/** Entre dans les statistiques (équité, congés, balance, cibles, moyennes) : ni autorisé/extérieur, ni occasionnel. */
+/** Entre dans les statistiques (équité, congés, balance, cibles, moyennes) : ni extérieur (sans login), ni occasionnel. */
 export function countsInStats(d: Pick<Doctor, 'isExternal' | 'isOccasional'>): boolean {
   return !d.isExternal && !d.isOccasional
 }
 
 export type DoctorGroup = 'actif' | 'exterieur' | 'occasionnel' | 'parti'
 
-/** Parti = date de départ passée ; sinon extérieur/autorisé, occasionnel ou actif. */
+/** Parti = date de départ passée ; sinon extérieur, occasionnel ou actif. */
 export function doctorGroup(d: Doctor, today: IsoDate): DoctorGroup {
   if (d.endDate !== null && d.endDate < today) return 'parti'
   if (d.isExternal) return 'exterieur'

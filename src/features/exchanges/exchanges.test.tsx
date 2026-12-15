@@ -97,17 +97,16 @@ describe('NewRequestDialog', () => {
     )
   }
 
-  it('collègues : les médecins autorisés et occasionnels AVEC login y sont, pas ceux sans login', () => {
+  it('collègues : un médecin occasionnel (avec login) y est, pas un médecin extérieur sans login', () => {
     const withLogin = (d: Doctor, over: Partial<Doctor>): Doctor => ({ ...d, ...over })
     renderDialog([
       ...doctors, // Dupont : extérieur, hasLogin non renseigné → exclu
-      withLogin(doctor('x2', 'Autorise', true), { hasLogin: true }),
       withLogin(doctor('o1', 'Occasionnel'), { isOccasional: true, hasLogin: true }),
       withLogin(doctor('x3', 'SansLogin', true), { hasLogin: false }),
     ])
     const colleague = screen.getByRole('combobox', { name: 'Collègue' })
     const options = within(colleague).getAllByRole('option').map((o) => o.textContent)
-    expect(options).toEqual(['Choisir…', 'Autorise', 'Bernard', 'Leroy', 'Occasionnel'])
+    expect(options).toEqual(['Choisir…', 'Bernard', 'Leroy', 'Occasionnel'])
   })
 
   it('n’affiche le choix du shift en retour que pour « Échanger » + « À un collègue »', async () => {

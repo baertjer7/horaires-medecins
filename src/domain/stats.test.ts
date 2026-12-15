@@ -44,9 +44,9 @@ describe('computeEquity', () => {
     expect(r.group.pctNight).toBe(0)
   })
 
-  it('médecins autorisés (avec login) et occasionnels exclus des statistiques', () => {
+  it('médecins extérieurs et occasionnels exclus des statistiques', () => {
     const a = [asg('2027-03-02', 'J1', 'A'), asg('2027-03-02', 'N1', 'X'), asg('2027-03-03', 'N1', 'O')]
-    const doctors = [doc('A'), doc('X', { isExternal: true, hasLogin: true }), doc('O', { isOccasional: true })]
+    const doctors = [doc('A'), doc('X', { isExternal: true }), doc('O', { isOccasional: true })]
     const r = computeEquity({ assignments: a, doctors, settings: S, period: year })
     expect(r.rows.map((x) => x.doctorId)).toEqual(['A'])
     expect(r.group.pctNight).toBe(0)

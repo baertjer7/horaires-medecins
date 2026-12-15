@@ -8,10 +8,8 @@ Décisions de l'utilisateur :
 | Poste de jour / de nuit | Shift jour / Shift nuit | Dagshift / Nachtshift |
 | Colonne « 9 h » (J3) | X-shift | X-shift |
 | Codes des shifts (affichage) | J1 J2 X N1 N2 | D1 D2 X N1 N2 |
-| Médecin extérieur (sans login) | Médecin extérieur | Toegelaten arts |
-| Médecin autorisé (avec ou sans login, hors statistiques) | Médecin autorisé | Toegelaten arts |
+| Médecin extérieur (sans login, hors statistiques) | Médecin extérieur | Toegelaten arts |
 | Médecin occasionnel (avec login, hors statistiques) | Médecin occasionnel | Occasionele arts |
-| Médecin classique (dans les statistiques) | Médecin classique | Gewone arts |
 | Hors statistiques (groupe de la bulle, indication de la fiche) | Hors statistiques | Buiten de statistieken |
 | Desiderata | Desiderata | Desiderata |
 | Équité | Équité | Verdeling |

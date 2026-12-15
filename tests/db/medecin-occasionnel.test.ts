@@ -9,7 +9,6 @@ interface Doc {
 let admin: Doc
 let A: Doc
 let occ: Doc
-let aut: Doc
 
 beforeAll(resetDb)
 afterAll(closeDb)
@@ -24,7 +23,6 @@ beforeEach(async () => {
   admin = await doc('Admin', { role: 'admin1' })
   A = await doc('Aubry')
   occ = await doc('Occasionnel', { occasional: true })
-  aut = await doc('Autorise', { authorized: true })
 })
 
 async function post(date: string, p: string, doctorId: string): Promise<string> {
@@ -51,11 +49,10 @@ test('la colonne is_occasional existe, faux par défaut, non nulle', async () =>
   expect(d.rows[0].is_occasional).toBe(false)
 })
 
-test('un admin peut cocher occasionnel et autorisé sur un médecin avec login', async () => {
+test('un admin peut cocher occasionnel sur un médecin avec login (qui garde son login)', async () => {
   await asUser(admin.userId, (c) => c.query('update doctors set is_occasional = true where id = $1', [A.doctorId]))
-  await asUser(admin.userId, (c) => c.query('update doctors set is_external = true where id = $1', [A.doctorId]))
   const r = await asService((c) => c.query('select is_occasional, is_external, user_id from doctors where id = $1', [A.doctorId]))
-  expect(r.rows[0]).toMatchObject({ is_occasional: true, is_external: true })
+  expect(r.rows[0]).toMatchObject({ is_occasional: true, is_external: false })
   expect(r.rows[0].user_id).not.toBeNull()
 })
 
@@ -68,26 +65,24 @@ test('un utilisateur ne peut pas modifier is_occasional (ni le sien)', async () 
   expect(r.rows[0].is_occasional).toBe(false)
 })
 
-test('échanges : les médecins occasionnels et autorisés avec login participent', async () => {
+test('échanges : les médecins occasionnels (avec login) participent', async () => {
   const mine = await post('2027-01-16', 'J1', A.doctorId)
   const theirs = await post('2027-01-19', 'J2', occ.doctorId)
   await expect(create(A, mine, 'cession', 'cible', occ.doctorId)).resolves.toBeTruthy()
-  await expect(create(A, mine, 'cession', 'cible', aut.doctorId)).resolves.toBeTruthy()
   await expect(create(A, mine, 'echange', 'cible', occ.doctorId, theirs)).resolves.toBeTruthy()
   // Ils peuvent aussi être demandeurs, et reçoivent les demandes à la cantonade.
-  const own = await post('2027-01-23', 'J1', aut.doctorId)
-  await expect(create(aut, own, 'cession', 'cantonade')).resolves.toBeTruthy()
+  const own = await post('2027-01-23', 'J1', occ.doctorId)
+  await expect(create(occ, own, 'cession', 'cantonade')).resolves.toBeTruthy()
 })
 
-test('demande à la cantonade et congés : les médecins avec login non classiques sont notifiés', async () => {
+test('demande à la cantonade et congés : un médecin occasionnel est notifié', async () => {
   const mine = await post('2027-01-16', 'J1', A.doctorId)
   await create(A, mine, 'cession', 'cantonade')
   const n = await asService((c) => c.query(`select doctor_id from notifications where kind = 'echange_demande'`))
   const ids = n.rows.map((r) => r.doctor_id)
   expect(ids).toContain(occ.doctorId)
-  expect(ids).toContain(aut.doctorId)
   const a = await asService((c) => c.query('select public.active_doctor_ids() as ids'))
-  expect(a.rows[0].ids).toEqual(expect.arrayContaining([occ.doctorId, aut.doctorId]))
+  expect(a.rows[0].ids).toEqual(expect.arrayContaining([occ.doctorId]))
 })
 
 test('un médecin sans login reste exclu des échanges', async () => {

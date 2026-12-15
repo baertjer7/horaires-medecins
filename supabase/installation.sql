@@ -1518,11 +1518,11 @@ create policy desiderata_own_delete on public.desiderata for delete to authentic
 update public.desiderata set last_minute = true where campaign_id is null and not last_minute;
 
 -- ═══════════ supabase/migrations/0010_medecin_occasionnel.sql
--- Médecin occasionnel + médecins hors statistiques avec login (v1.3).
+-- Médecin occasionnel : un login, mais hors statistiques (v1.3).
 -- · Nouvelle colonne doctors.is_occasional : un médecin occasionnel a un login mais n'entre pas dans les statistiques
---   (comme un médecin autorisé, is_external avec login). L'application les écarte des statistiques.
--- · Être « extérieur » (is_external) ne signifie plus « sans login » : seule l'absence de login exclut des échanges
---   et des notifications. Les trois fonctions ci-dessous testaient is_external en plus de user_id ; seul user_id compte.
+--   (comme un médecin extérieur, is_external sans login). L'application les écarte des statistiques.
+-- · Les échanges et les notifications ne dépendent que de la présence d'un login (user_id), pas de is_external :
+--   les trois fonctions ci-dessous testaient is_external en plus de user_id ; seul user_id compte.
 -- La fonction admin-users ne change pas : il n'y a rien à recoller.
 -- Peut être rejouée sans dommage.
 

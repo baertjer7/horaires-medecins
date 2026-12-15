@@ -220,7 +220,7 @@ export async function buildWorkbook(data: ExportData): Promise<ArrayBuffer> {
 
   addSheet(
     wb, 'Médecins',
-    ['Nom', 'Nom complet', 'Rôle', 'Extérieur/autorisé', 'Occasionnel', 'Jours fixes', 'Arrivée', 'Départ', 'E-mail'],
+    ['Nom', 'Nom complet', 'Rôle', 'Extérieur', 'Occasionnel', 'Jours fixes', 'Arrivée', 'Départ', 'E-mail'],
     [...data.doctors]
       .sort((a, b) => a.short_name.localeCompare(b.short_name, 'fr'))
       .map((d) => [

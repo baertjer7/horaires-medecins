@@ -15,7 +15,7 @@ export const FAQ: FaqEntry[] = [
 2. Tik op "Aanmelden".
 3. Bij de eerste aanmelding vraagt de app u een persoonlijk wachtwoord te kiezen (minstens 8 tekens): voer het twee keer in.
 
-Uw login en uw tijdelijk wachtwoord krijgt u van een admin. Toegelaten artsen die zonder login zijn aangemaakt hebben geen login: ze staan wel in de planning, maar gebruiken de app niet. Toegelaten en occasionele artsen kunnen wel een login hebben, zoals de anderen.`,
+Uw login en uw tijdelijk wachtwoord krijgt u van een admin. Toegelaten artsen, aangemaakt zonder login, hebben geen login: ze staan wel in de planning, maar gebruiken de app niet. Een occasionele arts heeft wel een login, zoals de anderen.`,
   },
   {
     id: 'mot-de-passe-oublie',
@@ -112,7 +112,7 @@ Daarna volgt u uw aanvraag op in het tabblad "Ruilen", onder "Verzonden".`,
 - de maand is "Gepubliceerd": niet "In voorbereiding" en niet "Afgesloten";
 - de datum van de shift is vandaag of later: een shift uit het verleden kan niet meer geruild worden.
 
-Een admin ziet de knop niet zolang de modus "Bewerken" actief is: tik eerst op "Klaar". Artsen zonder login nemen niet deel aan ruilen; toegelaten en occasionele artsen, die een login hebben, doen mee zoals de anderen.`,
+Een admin ziet de knop niet zolang de modus "Bewerken" actief is: tik eerst op "Klaar". Artsen zonder login nemen niet deel aan ruilen; een occasionele arts, die een login heeft, doet mee zoals de anderen.`,
   },
   {
     id: 'echange-reponse',
@@ -247,15 +247,12 @@ Uw eigen rol en uw eigen login kunt u niet vanuit dit scherm wijzigen.`,
   {
     id: 'admin-externes',
     audience: 'admin',
-    q: 'Hoe beheer ik een gewone, toegelaten of occasionele arts?',
-    a: `Sommige artsen doen maar af en toe een shift (af en toe een weekend): ze mogen de statistieken van de anderen niet vertekenen. Open in "Beheer" › "Artsen" het overzicht van de arts en kies zijn "Categorie", tik daarna op "Opslaan":
-- "Gewone arts": hij telt mee in de statistieken;
-- "Toegelaten arts": hij kan een login hebben, maar valt buiten de statistieken;
-- "Occasionele arts": hij heeft een login, maar valt buiten de statistieken.
+    q: 'Hoe beheer ik een occasionele of toegelaten arts?',
+    a: `Sommige artsen doen maar af en toe een shift (af en toe een weekend): ze mogen de statistieken van de anderen niet vertekenen. Open in "Beheer" › "Artsen" het overzicht van de arts, vink "Occasionele arts" aan en tik op "Opslaan". De arts behoudt zijn login, maar de vermelding "Buiten de statistieken" herinnert eraan dat hij uit alle statistieken wordt gehaald: verdeling, verlof, balans, streefcijfers en gemiddelden. Vink het vakje uit om hem weer als gewone arts te behandelen. In de lijst staat hij onder "Occasionele artsen".
 
-De vermelding "Buiten de statistieken" herinnert eraan dat de arts uit alle statistieken wordt gehaald: verdeling, verlof, balans, streefcijfers en gemiddelden. Hij blijft toewijsbaar aan een vakje zoals de anderen.
+Vink bij het aanmaken "Toegelaten arts (zonder login)" aan voor een arts zonder e-mailadres of wachtwoord die de app niet gebruikt (bijvoorbeeld een algemene vervanger). Ook hij valt buiten de statistieken en staat onder "Toegelaten artsen".
 
-Vink bij het aanmaken "Toegelaten arts (zonder login)" aan voor een arts zonder e-mailadres of wachtwoord die de app niet gebruikt. In de lijst staan de toegelaten artsen in "Toegelaten artsen", de occasionele in "Occasionele artsen". In het keuzevenster staan ze apart, onder "Buiten de statistieken", onder de andere artsen. Elke arts met een login kan aan ruilen deelnemen, wat zijn categorie ook is; zonder login kan dat niet.`,
+In het keuzevenster staan deze artsen apart, onder "Buiten de statistieken", onder de andere: u kunt ze aan een vakje toewijzen zoals de anderen. Elke arts met een login, ook een occasionele, kan aan ruilen deelnemen; zonder login kan dat niet.`,
   },
   {
     id: 'admin-depart',
@@ -401,7 +398,7 @@ Tik op "Bekijken in de planning" om het vakje te corrigeren, of op "Melding wegn
 - "Verlof": goedgekeurd verlof, schoolvakanties en geweigerde aanvragen;
 - "Komende feestdagen".
 
-Toegelaten en occasionele artsen ("Buiten de statistieken") komen er niet in voor en tellen in geen enkel gemiddelde mee.\n\nDe kleuren zijn indicatoren: ze blokkeren niets.`,
+Occasionele en toegelaten artsen ("Buiten de statistieken") komen er niet in voor en tellen in geen enkel gemiddelde mee.\n\nDe kleuren zijn indicatoren: ze blokkeren niets.`,
   },
   {
     id: 'admin-stats-debut',

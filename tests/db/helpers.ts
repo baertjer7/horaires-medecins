@@ -107,8 +107,6 @@ export interface CreateDoctorOpts {
   role?: 'utilisateur' | 'admin1' | 'admin2'
   /** Médecin extérieur sans login. */
   external?: boolean
-  /** Médecin autorisé : is_external = true, mais avec login. */
-  authorized?: boolean
   /** Médecin occasionnel : is_occasional = true, avec login. */
   occasional?: boolean
   startDate?: string
@@ -137,7 +135,7 @@ export async function createDoctor(
         opts.name,
         email,
         opts.role ?? 'utilisateur',
-        (opts.external ?? false) || (opts.authorized ?? false),
+        opts.external ?? false,
         opts.startDate ?? null,
         opts.endDate ?? null,
         opts.occasional ?? false,

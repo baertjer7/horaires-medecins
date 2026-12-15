@@ -25,7 +25,7 @@ export interface ShiftPopoverProps {
   currentDoctorId: string | null
   /** `null` : statistiques de l'année en cours de chargement. */
   candidates: Candidate[] | null
-  /** Médecins hors statistiques (extérieurs, autorisés, occasionnels). */
+  /** Médecins hors statistiques (extérieurs sans login, occasionnels). */
   externals: Doctor[]
   /** Médecins comptant dans les statistiques hors de leur période à cette date : toujours attribuables. */
   outOfPeriod: Doctor[]

@@ -64,7 +64,7 @@ Les comptes sont créés uniquement par les admins : personne ne doit pouvoir s'
 
    **Correctif v1.2.1** : exécutez seulement `supabase/migrations/0009_desiderata_retrait.sql`, une seule fois (elle peut être rejouée sans dommage). Elle permet de toujours retirer un desiderata hors campagne. Rien d'autre à faire.
 
-   **Correctif v1.3** (médecins autorisés et occasionnels) : exécutez seulement `supabase/migrations/0010_medecin_occasionnel.sql`, dans le **SQL Editor**, **avant** de publier la nouvelle version sur `main` (la nouvelle application lit la colonne `is_occasional`, qui doit déjà exister). Elle peut être rejouée sans dommage. Ne rejouez pas `installation.sql`. La fonction `admin-users` ne change pas : il n'y a rien à recoller.
+   **Correctif v1.3** (médecins occasionnels) : exécutez seulement `supabase/migrations/0010_medecin_occasionnel.sql`, dans le **SQL Editor**, **avant** de publier la nouvelle version sur `main` (la nouvelle application lit la colonne `is_occasional`, qui doit déjà exister). Elle peut être rejouée sans dommage. Ne rejouez pas `installation.sql`. La fonction `admin-users` ne change pas : il n'y a rien à recoller.
 
    Ne les exécutez **qu'une fois chacun**. Si un message d'erreur rouge apparaît, arrêtez-vous et envoyez-le à la personne qui vous aide.
 

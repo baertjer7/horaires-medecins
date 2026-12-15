@@ -9,7 +9,7 @@ export interface Doctor {
   shortName: string
   color: string
   role: 'utilisateur' | 'admin1' | 'admin2'
-  /** Médecin autorisé (ou extérieur sans login) : hors statistiques. */
+  /** Médecin extérieur (sans login, ex. un remplaçant générique) : hors statistiques. */
   isExternal: boolean
   /** Médecin occasionnel : avec login, hors statistiques. */
   isOccasional: boolean
