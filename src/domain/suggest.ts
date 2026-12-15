@@ -118,7 +118,8 @@ export function rankCandidates(input: {
   })
 
   const gap = candidateGap
-  const blocked = (c: Candidate): number => (c.onLeave || c.hasDesiderata ? 1 : 0)
+  // Du moins gênant au plus gênant : libre < desiderata < déjà un autre shift ce jour < congé.
+  const blocked = (c: Candidate): number => (c.onLeave ? 3 : c.alreadyThatDay ? 2 : c.hasDesiderata ? 1 : 0)
   // Tri stable : l'ordre alphabétique de départ départage les égalités.
   return candidates.sort((a, b) => {
     if (blocked(a) !== blocked(b)) return blocked(a) - blocked(b)

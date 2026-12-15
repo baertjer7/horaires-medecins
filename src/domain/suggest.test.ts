@@ -97,10 +97,31 @@ describe('rankCandidates', () => {
       validatedLeaves: [{ id: 'l', doctorId: 'B', startDate: '2027-03-05', endDate: '2027-03-08', status: 'valide' }],
       desiderata: [{ doctorId: 'C', date: '2027-03-06', part: 'jour' }],
     })
-    expect(r.map((c) => c.doctorId)).toEqual(['A', 'B', 'C'])
+    // Le congé pèse plus que le desiderata.
+    expect(r.map((c) => c.doctorId)).toEqual(['A', 'C', 'B'])
     expect(r.find((c) => c.doctorId === 'B')!.onLeave).toBe(true)
     expect(r.find((c) => c.doctorId === 'C')!.hasDesiderata).toBe(true)
     expect(r.find((c) => c.doctorId === 'A')!.onLeave).toBe(false)
+  })
+
+  it('déjà un autre shift ce jour : après les libres et le desiderata, avant le congé', () => {
+    // C n'a aucune heure (premier au classement) mais tient déjà N1 ce jour-là.
+    const a = [asg('2027-03-06', 'N1', 'C'), asg('2027-03-02', 'J1', 'A'), asg('2027-03-03', 'J1', 'B')]
+    const r = rankCandidates({
+      ...base, date: '2027-03-06', post: 'J1', assignments: a, doctors: [doc('A'), doc('B'), doc('C'), doc('D')],
+      validatedLeaves: [{ id: 'l', doctorId: 'D', startDate: '2027-03-06', endDate: '2027-03-06', status: 'valide' }],
+      desiderata: [{ doctorId: 'B', date: '2027-03-06', part: 'jour' }],
+    })
+    expect(r.find((c) => c.doctorId === 'C')!.alreadyThatDay).toBe(true)
+    expect(r.map((c) => c.doctorId)).toEqual(['A', 'B', 'C', 'D'])
+  })
+
+  it('un médecin déjà de garde ce jour n’est jamais dans les 3 premiers s’il y a assez de libres', () => {
+    const ds = ['A', 'B', 'C', 'D'].map((id) => doc(id))
+    const a = [asg('2027-03-06', 'N1', 'A')]
+    const r = rankCandidates({ ...base, date: '2027-03-06', post: 'J1', assignments: a, doctors: ds })
+    expect(r.slice(0, 3).some((c) => c.alreadyThatDay)).toBe(false)
+    expect(r[3].doctorId).toBe('A')
   })
 
   it('exclut les médecins partis, non commencés et externes', () => {
