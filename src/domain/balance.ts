@@ -12,7 +12,7 @@ export type BalanceStatus = 'ok' | 'closer' | 'further' | 'unknown'
 export interface IndicatorBalance {
   before: number | null
   after: number | null
-  target: number
+  target: number | null
   gap: number | null
   status: BalanceStatus
   level: 0 | 1 | 2 | 3
@@ -98,7 +98,7 @@ function indicatorBalance(
     if (Math.abs(after - target) < orange) status = 'ok'
     else status = Math.abs(after - target) < Math.abs(before - target) ? 'closer' : 'further'
   }
-  return { before, after, target: target ?? NaN, gap, status, level: excessLevel(gap, indicator, t) }
+  return { before, after, target, gap, status, level: excessLevel(gap, indicator, t) }
 }
 
 function activeInMonth(d: Doctor, year: number, month: number): boolean {

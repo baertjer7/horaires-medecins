@@ -137,6 +137,7 @@ describe('doctorBalances', () => {
     for (const k of BALANCE_INDICATORS) {
       expect(r.rows[0].indicators[k].status).toBe('unknown')
       expect(r.rows[0].indicators[k].after).toBeNull()
+      expect(r.rows[0].indicators[k].target).toBeNull()
     }
   })
 
