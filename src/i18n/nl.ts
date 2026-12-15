@@ -130,6 +130,8 @@ export const nl: Dictionary = {
   'balance.status.closer': '↗ komt dichterbij',
   'balance.status.further': '↘ gaat verder weg',
   'balance.status.unknown': '—',
+  'balance.side.above': '· erboven',
+  'balance.side.below': '· eronder',
   'balance.inTarget.one': '{n} arts binnen het doel',
   'balance.inTarget.other': '{n} artsen binnen het doel',
 

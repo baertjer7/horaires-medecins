@@ -84,13 +84,26 @@ describe('BalancePanel', () => {
     renderPanel()
     const closer = line('Bernard', 'Week-ends')
     expect(closer).toHaveTextContent('50 % → 33 %')
-    expect(closer).toHaveTextContent('↗ se rapproche')
+    expect(closer).toHaveTextContent('↗ se rapproche · en dessous')
     const further = line('Petit', 'Nuits')
     expect(further).toHaveTextContent('50 % → 67 %')
-    expect(further).toHaveTextContent('↘ s’éloigne')
+    expect(further).toHaveTextContent('↘ s’éloigne · au-dessus')
     expect(line('Bernard', 'Pénibilité')).toHaveTextContent('✓ dans la cible')
     expect(line('Dupont', 'Week-ends')).toHaveTextContent('0 % → 0 %')
-    expect(line('Dupont', 'Week-ends')).toHaveTextContent('= inchangé')
+    expect(line('Dupont', 'Week-ends')).toHaveTextContent('= inchangé · en dessous')
+    expect(line('Bernard', 'Nuits')).toHaveTextContent('= inchangé · au-dessus')
+  })
+
+  it('ne dit pas de côté quand le statut est « dans la cible » ou « — »', () => {
+    renderPanel()
+    expect(line('Bernard', 'Pénibilité').textContent).toMatch(/dans la cible$/)
+    expect(line('Remy', 'Nuits').textContent).toMatch(/—$/)
+  })
+
+  it('dit le côté de la cible en NL', () => {
+    renderPanel({}, 'nl')
+    expect(line('Petit', 'Nachten')).toHaveTextContent('↘ gaat verder weg · erboven')
+    expect(line('Dupont', 'Weekends')).toHaveTextContent('= onveranderd · eronder')
   })
 
   it('met la pénibilité avec deux décimales', () => {

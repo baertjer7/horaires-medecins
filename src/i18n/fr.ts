@@ -131,6 +131,8 @@ export const fr = {
   'balance.status.closer': '↗ se rapproche',
   'balance.status.further': '↘ s’éloigne',
   'balance.status.unknown': '—',
+  'balance.side.above': '· au-dessus',
+  'balance.side.below': '· en dessous',
   'balance.inTarget.one': '{n} médecin dans la cible',
   'balance.inTarget.other': '{n} médecins dans la cible',
 

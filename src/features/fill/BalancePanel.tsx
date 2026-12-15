@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { BALANCE_INDICATORS, doctorBalances } from '../../domain/balance'
-import type { BalanceIndicator, BalanceStatus, DoctorBalance } from '../../domain/balance'
+import type { BalanceIndicator, IndicatorBalance, BalanceStatus, DoctorBalance } from '../../domain/balance'
 import { fmtPct, fmtScore } from '../../domain/format'
 import type { Assignment, Doctor, IsoDate, Settings } from '../../domain/types'
 import { monthNames, useLang, useT } from '../../i18n'
@@ -48,6 +48,12 @@ function longDate(date: IsoDate, lang: Lang): string {
 
 const isInTarget = (row: DoctorBalance): boolean => BALANCE_INDICATORS.every((k) => row.indicators[k].status === 'ok')
 
+/** Côté de la cible (valeur « avec ce mois »), sauf si dans la cible ou inconnu. */
+function side(ib: IndicatorBalance): MessageKey | null {
+  if (ib.status === 'ok' || ib.status === 'unknown' || ib.gap === null || ib.gap === 0) return null
+  return ib.gap > 0 ? 'balance.side.above' : 'balance.side.below'
+}
+
 function DoctorCard({ row, name }: { row: DoctorBalance; name: string }) {
   const t = useT()
   return (
@@ -62,7 +68,10 @@ function DoctorCard({ row, name }: { row: DoctorBalance; name: string }) {
               <span className="tabular-nums">
                 {fmt(k, ib.before)} → {fmt(k, ib.after)}
               </span>
-              <span className={`ml-auto font-medium ${STATUS_COLOR[ib.status]}`}>{t(STATUS_KEY[ib.status])}</span>
+              <span className="ml-auto font-medium">
+                <span className={STATUS_COLOR[ib.status]}>{t(STATUS_KEY[ib.status])}</span>
+                {side(ib) && <span className="text-[var(--color-text-muted)]"> {t(side(ib)!)}</span>}
+              </span>
             </li>
           )
         })}
