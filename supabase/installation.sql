@@ -1732,7 +1732,7 @@ create policy doctor_rates_admin_delete on public.doctor_rates for delete to aut
 --   (calculés dans l'application, avec corrections manuelles) ne sont pas reproduisibles : la base applique un
 --   plafond prudent de 13 h (la plus longue nuit possible) et le total des dons non refusés d'un même shift
 --   ne peut pas le dépasser.
--- · Mêmes règles de mois que les échanges : on ne crée un don que sur un shift à venir d'un mois publié ;
+-- · On crée un don sur un shift passé ou à venir d'un mois publié (non clôturé) ;
 --   accepter exige que le mois soit encore publié. Annuler un don accepté (admin) reste possible quel que soit
 --   le statut du mois ; sur un mois clôturé, le mois est alors marqué « corrigé après clôture ».
 -- · Notifications in-app seulement (jamais d'e-mail), rangées avec celles des échanges (préfixe echange_).
@@ -1808,7 +1808,14 @@ begin
   if v_post.doctor_id is distinct from v_me then
     raise exception 'Ce poste ne vous appartient pas';
   end if;
-  perform public.exchange_assert_open_post(v_post.date);
+  -- Un don peut porter sur un shift passé (régularisation après coup) : seul compte le mois, publié et non clôturé.
+  if not exists (
+    select 1 from public.months
+    where year = extract(year from v_post.date)::int and month = extract(month from v_post.date)::int
+      and status = 'publie'
+  ) then
+    raise exception 'Le mois de ce poste n’est pas publié';
+  end if;
 
   select coalesce(sum(hours), 0) into v_already from public.hour_gifts
   where assignment_id = p_assignment_id and giver_id = v_me and status in ('en_attente', 'acceptee');

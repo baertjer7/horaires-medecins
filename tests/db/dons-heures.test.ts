@@ -140,13 +140,13 @@ describe("création", () => {
     ).rejects.toThrow();
   });
 
-  test("mois clôturé, en préparation ou shift passé : refusé", async () => {
+  test("mois clôturé ou en préparation : refusé ; shift passé d'un mois publié : accepté", async () => {
     const closed = await post("2027-01-20", "J1", A.doctorId, "cloture");
     await expect(give(A, closed, B, 2)).rejects.toThrow("n’est pas publié");
     const prep = await post("2027-02-20", "J1", A.doctorId, "preparation");
     await expect(give(A, prep, B, 2)).rejects.toThrow("n’est pas publié");
     const past = await post("2020-01-20", "J1", A.doctorId);
-    await expect(give(A, past, B, 2)).rejects.toThrow("déjà passé");
+    expect(await give(A, past, B, 2)).toBeTruthy();
   });
 });
 
