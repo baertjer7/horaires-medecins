@@ -198,6 +198,20 @@ describe('mode « Modifier » du Planning', () => {
     expect(planningApi.getAssignments).toHaveBeenCalledTimes(3) // mois + année + an dernier, aucun rechargement
   })
 
+  it('le tableau « Vers où on va » est sous la grille et se met à jour à chaque attribution', async () => {
+    renderPage()
+    expect(screen.queryByRole('heading', { name: /^Vers où on va/ })).not.toBeInTheDocument()
+    await enterEditMode()
+    await screen.findByRole('heading', { name: /^Vers où on va/ })
+    const bernard = () => screen.getByRole('heading', { name: 'Bernard' }).closest('li')!
+    expect(within(bernard()).getByText('Week-ends').closest('li')).toHaveTextContent('— → 25 %')
+
+    await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
+    const panel = await screen.findByRole('dialog')
+    await userEvent.click(await within(panel).findByRole('button', { name: /^Bernard/ }))
+    expect(within(bernard()).getByText('Week-ends').closest('li')).toHaveTextContent('— → 40 %')
+  })
+
   it('un médecin extérieur peut être attribué depuis le menu', async () => {
     renderPage()
     await enterEditMode()

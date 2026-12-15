@@ -14,6 +14,7 @@ import { holidayName, monthNames, useLang, useT, weekdayNames } from '../../i18n
 import type { Lang, MessageKey } from '../../i18n'
 import MonthGrid from '../planning/MonthGrid'
 import type { EmptyPost } from '../planning/MonthGrid'
+import BalancePanel from './BalancePanel'
 import { holidaysThisYearLabel } from './reason'
 import ShiftPopover from './ShiftPopover'
 
@@ -348,6 +349,10 @@ export default function FillMode({
           dense
           holidayOverrides={settings.holidayOverrides}
         />
+
+        {yearAssignments && (
+          <BalancePanel year={year} month={month} assignments={yearAssignments} doctors={doctors} settings={settings} />
+        )}
       </div>
 
       {selected && (
