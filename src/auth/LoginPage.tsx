@@ -27,7 +27,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 p-6">
+    <main className="mx-auto flex min-h-full max-w-sm flex-col justify-center gap-6 p-6">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-3xl font-semibold">{t('login.title')}</h1>
         <LanguageSwitch />

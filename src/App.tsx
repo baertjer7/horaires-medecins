@@ -7,7 +7,7 @@ import AppRoutes from './routes'
 function Misconfigured() {
   const t = useT()
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-3 p-6">
+    <main className="mx-auto flex min-h-full max-w-sm flex-col justify-center gap-3 p-6">
       <h1 className="text-2xl font-semibold">{t('app.misconfigured.title')}</h1>
       <p role="alert" className="text-[var(--color-text-muted)]">
         {t('app.misconfigured.body')}

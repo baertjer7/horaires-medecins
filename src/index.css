@@ -9,10 +9,29 @@
 /* Mise en page fixe, comme une app : pas d'agrandissement aux doigts ni de double-tap,
    et pas de rebond élastique en haut ou en bas (la barre d'onglets ne bouge plus). */
 html,
-body {
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
   overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
+
+/* Le document ne défile jamais : #root défile pour les écrans hors coque (connexion, impression),
+   et <main> (voir Layout) pour l'app, de sorte que la barre d'onglets reste hors de tout défilement. */
+@supports (height: 100dvh) {
+  html,
+  body,
+  #root {
+    height: 100dvh;
+  }
+}
+
+#root {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Chaque élément refuse le pincement et le double-tap (touch-action ne s'hérite pas). */
@@ -102,6 +121,14 @@ body {
     --color-row-weekend: rgba(120, 120, 128, 0.18);
     --color-row-holiday: rgba(120, 120, 128, 0.28);
     --color-holiday-text: #1d1d1f;
+  }
+
+  /* Le défilement interne ne doit rien couper à l'impression : le document reprend sa hauteur naturelle. */
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
   }
 
   body {

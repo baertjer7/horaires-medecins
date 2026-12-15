@@ -237,7 +237,7 @@ async function checkBubbleAt(page, origin, L, label, failures) {
   await cell.scrollIntoViewIfNeeded()
   const floor = await page.getByRole('navigation', { name: L['nav.label'] }).evaluate((el) => el.getBoundingClientRect().top)
   const bottom = await cell.evaluate((el) => el.getBoundingClientRect().bottom)
-  await page.evaluate((dy) => window.scrollBy(0, dy), bottom - (floor - 4))
+  await page.evaluate((dy) => document.querySelector('[data-app-scroll]').scrollBy(0, dy), bottom - (floor - 4))
   await cell.click()
   const dialog = page.getByRole('dialog')
   await dialog.waitFor()
@@ -277,6 +277,63 @@ async function checkBubbleClearsCell(page, origin, L, label, failures) {
     if (overlap) failures.push(`${label} bulle (${name}) couvre la case : bulle ${bubble.left.toFixed(0)}-${bubble.right.toFixed(0)} x ${bubble.top.toFixed(0)}-${bubble.bottom.toFixed(0)}, case ${anchor.left.toFixed(0)}-${anchor.right.toFixed(0)} x ${anchor.top.toFixed(0)}-${anchor.bottom.toFixed(0)}`)
     await page.keyboard.press('Escape')
     await dialog.waitFor({ state: 'detached' })
+  }
+}
+
+
+/**
+ * Le bas du planning n'est jamais caché : au bout du défilement, la dernière ligne du mois reste au moins 16 px
+ * au-dessus de l'élément flottant le plus haut (barre des médecins mis en avant, bouton « Échanger » ou barre
+ * d'onglets), et la barre d'onglets n'a pas bougé d'un pixel. Mois de 28 et de 31 jours, avec et sans médecin mis en avant.
+ */
+async function checkPlanningBottom(page, origin, L, label, failures, shot) {
+  const size = page.viewportSize()
+  const navSel = page.getByRole('navigation', { name: L['nav.label'] })
+  // 2026-02 : 28 jours ; 2026-12 (mois courant) : 31 jours.
+  for (const [monthName, steps] of [['février', 2], ['décembre', 0]]) {
+    for (const highlighted of [false, true]) {
+      await page.goto(`${origin}/#/planning`)
+      await page.reload()
+      await settle(page)
+      // Février = mois courant + 2 : deux balayages « mois suivant » (les mois se changent par les flèches).
+      for (let i = 0; i < steps; i++) await page.getByRole('button', { name: L['planning.nextMonth'] }).first().click()
+      await settle(page)
+      const cells = page.locator('button.planning-post')
+      if (highlighted) {
+        // Le chef connecté est mis en avant d'office ; on en ajoute d'autres pour une barre sur plusieurs lignes.
+        for (const i of [0, 1, 2, 3, 6, 7, 8]) await cells.nth(i).click()
+        await settle(page)
+      } else {
+        const clear = page.getByRole('button', { name: L['planning.clearHighlights'], exact: true })
+        if (await clear.count()) await clear.click()
+        await settle(page)
+      }
+      const tag = `${label} ${size.width}×${size.height} planning ${monthName}${highlighted ? ' mis en avant' : ''}`
+      const navBefore = await navSel.evaluate((el) => el.getBoundingClientRect().toJSON())
+      await page.evaluate(() => {
+        const sc = document.querySelector('[data-app-scroll]')
+        sc.scrollTop = sc.scrollHeight
+      })
+      await page.waitForTimeout(200)
+      const navAfter = await navSel.evaluate((el) => el.getBoundingClientRect().toJSON())
+      if (['top', 'bottom', 'left', 'right', 'height'].some((k) => Math.abs(navBefore[k] - navAfter[k]) > 0.01)) {
+        failures.push(`${tag} : la barre d'onglets a bougé (${navBefore.top} -> ${navAfter.top})`)
+      }
+      const m = await page.evaluate(() => {
+        const rows = [...document.querySelectorAll('button.planning-post')]
+        const last = rows[rows.length - 1]
+        const lastBottom = Math.max(...rows.slice(-5).map((el) => el.getBoundingClientRect().bottom))
+        const tops = [...document.querySelectorAll('[data-app-nav], section.fixed, .fixed.z-20')]
+          .filter((el) => el.getClientRects().length > 0)
+          .map((el) => el.getBoundingClientRect().top)
+        return { lastBottom, top: Math.min(...tops), count: rows.length, docScroll: window.scrollY, sc: document.querySelector('[data-app-scroll]').scrollTop, last: !!last }
+      })
+      const gap = m.top - m.lastBottom
+      if (m.docScroll !== 0) failures.push(`${tag} : le document a défilé (${m.docScroll})`)
+      if (gap < 16) failures.push(`${tag} : dernière ligne à ${gap.toFixed(1)} px sous le premier élément flottant (16 px requis)`)
+      console.log(`  ${tag} : marge ${gap.toFixed(0)} px`)
+      if (shot && monthName === 'février' && highlighted) await page.screenshot({ path: shot })
+    }
   }
 }
 
@@ -327,6 +384,7 @@ try {
       }
       try {
         await checkExchangeTabsVisible(page, preview.origin, label, failures)
+        await checkPlanningBottom(page, preview.origin, L, label, failures, lang === 'fr' && size.width === 390 ? process.env.SHOT : undefined)
         await checkBubbleClearsCell(page, preview.origin, L, label, failures)
         if (size.width === 390) await checkBubbleAboveTabBar(page, preview.origin, L, label, failures)
       } catch (e) {

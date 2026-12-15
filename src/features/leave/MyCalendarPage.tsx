@@ -48,7 +48,7 @@ const PART_CHOICES: [MessageKey, Part[]][] = [
 ]
 
 const floatingClass =
-  'fixed inset-x-3 bottom-[calc(var(--nav-height)+var(--space-2))] z-20 mx-auto flex max-w-xl flex-col gap-3 rounded-[var(--radius-lg)] bg-[var(--color-bar)] p-4 shadow-[var(--shadow-soft)] [backdrop-filter:var(--blur-bar)] lg:bottom-[var(--space-4)] lg:left-[calc(var(--sidebar-width)+var(--space-4))] lg:right-[var(--space-4)]'
+  'fixed inset-x-3 bottom-[calc(var(--nav-offset)+var(--space-2))] z-20 mx-auto flex max-w-xl flex-col gap-3 rounded-[var(--radius-lg)] bg-[var(--color-bar)] p-4 shadow-[var(--shadow-soft)] [backdrop-filter:var(--blur-bar)] lg:bottom-[var(--space-4)] lg:left-[calc(var(--sidebar-width)+var(--space-4))] lg:right-[var(--space-4)]'
 
 const statusStyle = (status: ShownStatus) => ({ '--status-color': STATUS_COLOR[status] }) as CSSProperties
 const tinted = 'bg-[color-mix(in_srgb,var(--status-color)_var(--leave-tint),transparent)]'

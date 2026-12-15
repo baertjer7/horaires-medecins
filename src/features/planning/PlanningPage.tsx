@@ -130,7 +130,7 @@ function HighlightBar({
     <section
       ref={ref}
       aria-label={t('planning.highlighted')}
-      className="fixed inset-x-3 bottom-[calc(var(--nav-height)+var(--space-2))] z-20 flex items-center gap-2 rounded-[22px] bg-[var(--color-bar)] py-1.5 pl-2 pr-1.5 shadow-[var(--shadow-soft)] [backdrop-filter:var(--blur-bar)] lg:bottom-[var(--space-4)] lg:left-[calc(var(--sidebar-width)+var(--space-4))] lg:right-[var(--space-4)] lg:mx-auto lg:max-w-2xl"
+      className="fixed inset-x-3 bottom-[calc(var(--nav-offset)+var(--space-2))] z-20 flex items-center gap-2 rounded-[22px] bg-[var(--color-bar)] py-1.5 pl-2 pr-1.5 shadow-[var(--shadow-soft)] [backdrop-filter:var(--blur-bar)] lg:bottom-[var(--space-4)] lg:left-[calc(var(--sidebar-width)+var(--space-4))] lg:right-[var(--space-4)] lg:mx-auto lg:max-w-2xl"
     >
       <ul className="flex min-w-0 flex-1 flex-wrap gap-1">
         {doctors.map((d) => (
@@ -160,6 +160,14 @@ function HighlightBar({
       </button>
     </section>
   )
+}
+
+/** Marge basse du contenu : au-dessus de la barre des médecins mis en avant et du bouton « Échanger » (le reste vient de <main>). */
+const PAGE_BOTTOM: Record<string, string> = {
+  'false-false': '',
+  'false-true': 'pb-12',
+  'true-false': 'pb-[var(--floating-stack-offset)]',
+  'true-true': 'pb-[calc(var(--floating-stack-offset)+3rem)]',
 }
 
 export default function PlanningPage() {
@@ -316,7 +324,7 @@ export default function PlanningPage() {
 
   return (
     <div
-      className={`mx-auto ${isEditing ? 'max-w-6xl' : 'max-w-3xl'} ${highlightedDoctors.length > 0 ? 'pb-[calc(var(--floating-stack-offset)+var(--space-6))]' : ''}`}
+      className={`mx-auto ${isEditing ? 'max-w-6xl' : 'max-w-3xl'} ${PAGE_BOTTOM[`${highlightedDoctors.length > 0}-${!isEditing && Boolean(exchangeable || requestSent)}`]}`}
     >
       <div className="flex h-11 items-center justify-end gap-1 px-2">
         {canEdit && (
@@ -412,8 +420,8 @@ export default function PlanningPage() {
         <div
           className={`pointer-events-none fixed inset-x-3 z-20 flex justify-center *:pointer-events-auto lg:left-[calc(var(--sidebar-width)+var(--space-4))] lg:right-[var(--space-4)] ${
             highlightedDoctors.length > 0
-              ? 'bottom-[calc(var(--nav-height)+var(--space-2)+var(--floating-stack-offset))] lg:bottom-[calc(var(--space-4)+var(--floating-stack-offset))]'
-              : 'bottom-[calc(var(--nav-height)+var(--space-2))] lg:bottom-[var(--space-4)]'
+              ? 'bottom-[calc(var(--nav-offset)+var(--space-2)+var(--floating-stack-offset))] lg:bottom-[calc(var(--space-4)+var(--floating-stack-offset))]'
+              : 'bottom-[calc(var(--nav-offset)+var(--space-2))] lg:bottom-[var(--space-4)]'
           }`}
         >
           {requestSent ? (

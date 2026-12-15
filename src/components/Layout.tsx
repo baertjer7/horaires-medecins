@@ -23,7 +23,7 @@ function TabLink({ tab }: { tab: Tab }) {
     <NavLink
       to={tab.to}
       className={({ isActive }) =>
-        `flex flex-1 items-center justify-center rounded-[var(--radius-md)] px-1 py-2 text-sm lg:flex-none lg:px-3 lg:justify-start lg:text-base ${
+        `flex flex-1 items-center justify-center rounded-[var(--radius-md)] h-full min-h-12 px-1 text-sm lg:h-auto lg:min-h-0 lg:flex-none lg:py-2 lg:px-3 lg:justify-start lg:text-base ${
           isActive
             ? 'font-semibold text-[var(--color-accent)] lg:bg-[var(--color-surface)]'
             : 'text-[var(--color-text-muted)]'
@@ -59,9 +59,13 @@ export default function Layout({ badges = {} }: { badges?: Badges }) {
     ...(isAdmin ? [{ to: '/gestion', label: t('nav.manage'), badge: badges.gestion }] : []),
   ]
 
+  // Coque d'app : le document ne défile pas, seul <main> défile ; la barre d'onglets est hors du défilement.
   return (
-    <div className="min-h-screen lg:pl-[var(--sidebar-width)]">
-      <main className="pb-[calc(var(--nav-height)+var(--space-4))] lg:pb-0">
+    <div className="h-full lg:pl-[var(--sidebar-width)] print:h-auto">
+      <main
+        data-app-scroll
+        className="h-full overflow-y-auto overscroll-contain pb-[calc(var(--nav-offset)+var(--space-6))] [-webkit-overflow-scrolling:touch] lg:pb-[var(--space-6)] print:h-auto print:overflow-visible print:pb-0"
+      >
         {/* Mobile : FR | NL dans un bandeau discret en haut du contenu (la barre d'onglets n'a pas la place). */}
         <div className="flex items-center justify-end gap-1 px-4 pt-2 lg:hidden">
           {/* Cible tactile de 44 px ; NavLink pose aria-current sur la page d'aide. */}
@@ -82,7 +86,8 @@ export default function Layout({ badges = {} }: { badges?: Badges }) {
       </main>
       <nav
         aria-label={t('nav.label')}
-        className="fixed inset-x-0 bottom-0 z-10 flex h-[var(--nav-height)] items-center gap-1 bg-[var(--color-surface)] px-2 shadow-[var(--shadow-soft)] lg:inset-y-0 lg:right-auto lg:h-auto lg:w-[var(--sidebar-width)] lg:flex-col lg:items-stretch lg:justify-start lg:gap-1 lg:p-4"
+        data-app-nav
+        className="fixed inset-x-0 bottom-0 z-10 flex h-[var(--nav-offset)] items-center gap-1 bg-[var(--color-surface)] px-2 pb-[var(--safe-bottom)] shadow-[var(--shadow-soft)] lg:inset-y-0 lg:right-auto lg:h-auto lg:pb-4 lg:w-[var(--sidebar-width)] lg:flex-col lg:items-stretch lg:justify-start lg:gap-1 lg:p-4"
       >
         {tabs.map((tab) => (
           <TabLink key={tab.to} tab={tab} />

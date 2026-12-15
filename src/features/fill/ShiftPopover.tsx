@@ -104,6 +104,9 @@ export default function ShiftPopover({
     const width = document.documentElement.clientWidth
     const height = vv?.height ?? window.innerHeight
     if (width >= LG_WIDTH) return { width, height }
+    // Hauteur réelle de la barre d'onglets (zone sûre comprise) ; `--safe-bottom` n'est qu'un `env(...)` non résolu.
+    const nav = document.querySelector('[data-app-nav]')
+    if (nav) return { width, height: height - nav.getBoundingClientRect().height }
     const css = getComputedStyle(document.documentElement)
     const px = (name: string) => parseFloat(css.getPropertyValue(name)) || 0
     return { width, height: height - px('--nav-height') - px('--safe-bottom') }
