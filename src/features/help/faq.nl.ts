@@ -194,7 +194,7 @@ U kunt ze intrekken ("Aanvraag intrekken") zolang ze in behandeling is en het ve
 
 Zodra de aanvraagronde gesloten is, kunt u een desiderata van de ronde niet meer wegnemen of wijzigen: vraag het aan een admin.
 
-Tijdens een aanvraagronde voor desiderata houden de admins er eerst rekening mee: een arts met een desiderata komt bij de suggesties voor dat vakje achteraan. Het is geen garantie: de admin beslist.`,
+Tijdens een aanvraagronde voor desiderata houden de admins er eerst rekening mee: bij het invullen van de planning staat uw desiderata naast uw naam voor dat vakje. Het is geen garantie: de admin beslist.`,
   },
   {
     id: 'desiderata-derniere-minute',
@@ -202,7 +202,7 @@ Tijdens een aanvraagronde voor desiderata houden de admins er eerst rekening mee
     q: 'En desiderata buiten een aanvraagronde (last-minute)?',
     a: `U kunt ook een desiderata doorgeven voor een datum in de toekomst als er geen aanvraagronde open is. Ze wordt dan gemarkeerd als "Last-minute desiderata".
 
-Het is enkel een signaal voor de admin: die ziet het bij het invullen van de planning ("desiderata · last-minute"), maar u komt er niet lager door in de suggesties. U kunt ze weghalen zolang de datum niet voorbij is.`,
+Het is enkel een signaal voor de admin: die ziet het bij het invullen van de planning ("desiderata · last-minute"), zonder verplichting. U kunt ze weghalen zolang de datum niet voorbij is.`,
   },
   {
     id: 'notifications',
@@ -250,7 +250,7 @@ Uw eigen rol en uw eigen login kunt u niet vanuit dit scherm wijzigen.`,
     q: 'Hoe beheer ik een toegelaten arts?',
     a: `Vink bij het aanmaken "Toegelaten arts (zonder login)" aan: de arts heeft geen e-mailadres of wachtwoord en gebruikt de app niet.
 
-Hij staat in de groep "Toegelaten artsen" van de lijst. In het keuzevenster staat hij onder "Toegelaten artsen", buiten de "Suggesties": u kunt hem aan een vakje toewijzen, maar de app stelt hem zelf niet voor. Hij neemt niet deel aan ruilen.`,
+Hij staat in de groep "Toegelaten artsen" van de lijst. In het keuzevenster staat hij apart, onder "Toegelaten artsen", onder de andere artsen: u kunt hem aan een vakje toewijzen zoals de anderen. Hij neemt niet deel aan ruilen.`,
   },
   {
     id: 'admin-depart',
@@ -277,18 +277,14 @@ Boven het rooster helpt de sectie "Komende feestdagen" om de feestdagen van de k
   {
     id: 'admin-suggestions',
     audience: 'admin',
-    q: 'Hoe lees ik de suggesties in het keuzevenster?',
-    a: `Het keuzevenster verdeelt de artsen in drie groepen: "Suggesties", "Andere artsen" en "Toegelaten artsen". De artsen bovenaan zijn het nuttigst om iedereen dichter bij zijn doelen te brengen.
+    q: 'In welke volgorde toont het keuzevenster de artsen?',
+    a: `Het keuzevenster doet geen suggesties: het toont alle artsen in alfabetische volgorde, daarna apart de "Toegelaten artsen". U kiest zelf.
 
-Elke suggestie wordt in een paar woorden uitgelegd, bijvoorbeeld:
-- 5 % nachten onder het doel, of 3 % weekends boven het doel;
-- zwaarte onder het doel (1,22 voor 1,29);
-- deed deze feestdag vorig jaar, of nog geen historiek;
-- binnen het doel.
+Eén uitzondering, voor de 24 uur: in een nachtvakje staat de arts die dezelfde dag al op de overeenkomstige dagshift staat bovenaan. De D1 staat bovenaan bij de N1, de D2 bij de N2. De X heeft geen overeenkomstige nacht.
 
-Labels waarschuwen voor een hindernis: "verlof" (goedgekeurd verlof), "desiderata", "al die dag" (al een andere shift op dezelfde dag). Een vrije arts komt vóór een desiderata, dan "al die dag", dan verlof. Het label "desiderata · last-minute" is enkel een signaal: het schuift de arts niet achteruit.
+Labels naast de namen waarschuwen voor een hindernis, zonder de volgorde te veranderen: "verlof" (goedgekeurd verlof), "desiderata", "al die dag" (al een andere shift op dezelfde dag). Het label "desiderata · last-minute", in amber, is enkel een signaal.
 
-De vermeldingen (buiten periode), nog niet in dienst en vertrokken gaan over data buiten de periode dat de arts er is. Het zijn maar raadgevingen: u kunt altijd kiezen wie u wilt.`,
+De vermeldingen (buiten periode), nog niet in dienst en vertrokken gaan over data buiten de periode dat de arts er is. U kunt altijd kiezen wie u wilt.`,
   },
   {
     id: 'admin-vers-ou-on-va',
@@ -376,7 +372,7 @@ Het verlof is meteen goedgekeurd, zonder aanvraag.`,
     audience: 'admin',
     q: 'Hoe behandel ik last-minute aanvragen?',
     a: `- Verlof buiten een aanvraagronde komt terecht in "Aanvragen in behandeling" ("Beheer" › "Verlof en aanvraagrondes"), met het label "Last-minute". Keur het goed of af zoals de andere.
-- Desiderata buiten een aanvraagronde hoeven niet goedgekeurd te worden: ze staan in het keuzevenster als "desiderata · last-minute", in de kleur amber. Het is een signaal voor u; het verandert de volgorde van de suggesties niet.`,
+- Desiderata buiten een aanvraagronde hoeven niet goedgekeurd te worden: ze staan in het keuzevenster als "desiderata · last-minute", in de kleur amber. Het is een signaal voor u, zonder verplichting.`,
   },
   {
     id: 'admin-alertes',
@@ -406,9 +402,9 @@ De kleuren zijn indicatoren: ze blokkeren niets.`,
     id: 'admin-stats-debut',
     audience: 'admin',
     q: 'Waarvoor dient de startdatum van de statistieken?',
-    a: `In "Beheer" › "Instellingen" bepaalt "Start van de statistieken" vanaf welke datum de shifts meetellen. Oudere shifts blijven zichtbaar in de planning, maar tellen niet mee in statistieken, gemiddelden of suggesties.
+    a: `In "Beheer" › "Instellingen" bepaalt "Start van de statistieken" vanaf welke datum de shifts meetellen. Oudere shifts blijven zichtbaar in de planning, maar tellen niet mee in statistieken of gemiddelden.
 
-Voor een maand vóór die datum heeft de tabel "Waar gaan we naartoe" geen doelen, ontbreekt de schakelaar "Teveel" en hebben de suggesties geen becijferde reden.`,
+Voor een maand vóór die datum heeft de tabel "Waar gaan we naartoe" geen doelen en ontbreekt de schakelaar "Teveel".`,
   },
   {
     id: 'admin-reglages',

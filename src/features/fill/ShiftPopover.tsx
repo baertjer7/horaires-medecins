@@ -4,13 +4,13 @@ import { createPortal } from 'react-dom'
 import LateBadge from '../../components/LateBadge'
 import type { Candidate } from '../../domain/suggest'
 import type { Doctor, IsoDate, PostCode } from '../../domain/types'
-import { LOCALES, useLang, useT } from '../../i18n'
-import { lastMinuteTag, optionLabel, periodSuffix, postTitle, reasonLabel } from './reason'
+import { LOCALES, postLabel, useLang, useT } from '../../i18n'
+import { lastMinuteTag, optionLabel, periodSuffix, postTitle } from './reason'
 import { placePopover } from './placePopover'
 import type { Placement } from './placePopover'
 
-/** Nombre de suggestions placées en tête de la bulle. */
-export const SUGGESTION_COUNT = 3
+/** Shift de jour dont le titulaire est proposé en tête de la nuit du même jour (24 h). */
+export const DAY_PARTNER: Partial<Record<PostCode, PostCode>> = { N1: 'J1', N2: 'J2' }
 
 const MARGIN = 8
 /** Largeur à partir de laquelle la barre d'onglets du bas devient latérale (`lg` de Tailwind). */
@@ -29,6 +29,8 @@ export interface ShiftPopoverProps {
   /** Médecins non extérieurs hors de leur période à cette date : toujours attribuables. */
   outOfPeriod: Doctor[]
   doctorsById: Map<string, Doctor>
+  /** Nuit : titulaire du jour correspondant (J1 → N1, J2 → N2), proposé seul en tête. */
+  dayPartnerId?: string | null
   onChoose(doctorId: string | null): void
   onClose(): void
 }
@@ -54,6 +56,7 @@ export default function ShiftPopover({
   externals,
   outOfPeriod,
   doctorsById,
+  dayPartnerId = null,
   onChoose,
   onClose,
 }: ShiftPopoverProps) {
@@ -65,23 +68,22 @@ export default function ShiftPopover({
   const anchorRect = useRef({ left: NaN, top: NaN })
   const [placement, setPlacement] = useState<Placement | null>(null)
 
-  const { suggestions, others } = useMemo(() => {
+  // Liste alphabétique (nom dans la grille). Seule exception : le médecin du jour, en tête de la nuit (24 h).
+  const { partner, others } = useMemo(() => {
     const known = (candidates ?? []).filter((c) => doctorsById.has(c.doctorId))
-    const entry = (c: Candidate): Entry => {
-      const d = doctorsById.get(c.doctorId)!
-      return {
-        id: d.id,
-        label: optionLabel(d.shortName, c, lang),
-        lateTag: lastMinuteTag(c, lang) ?? undefined,
-        reason: reasonLabel(c, lang),
-      }
-    }
-    const rest: (Entry & { sortKey: string })[] = [
-      ...known.slice(SUGGESTION_COUNT).map((c) => ({ ...entry(c), reason: undefined, sortKey: doctorsById.get(c.doctorId)!.displayName })),
-      ...outOfPeriod.map((d) => ({ id: d.id, label: `${d.shortName}${periodSuffix(d, date, lang)}`, sortKey: d.displayName })),
+    const all: (Entry & { sortKey: string })[] = [
+      ...known.map((c) => {
+        const d = doctorsById.get(c.doctorId)!
+        // Le médecin du jour (24 h) n'a pas besoin de l'étiquette « déjà ce jour » : c'est voulu.
+        const tags = d.id === dayPartnerId && DAY_PARTNER[post] ? { ...c, alreadyThatDay: false } : c
+        return { id: d.id, label: optionLabel(d.shortName, tags, lang), lateTag: lastMinuteTag(c, lang) ?? undefined, sortKey: d.shortName }
+      }),
+      ...outOfPeriod.map((d) => ({ id: d.id, label: `${d.shortName}${periodSuffix(d, date, lang)}`, sortKey: d.shortName })),
     ].sort((a, b) => a.sortKey.localeCompare(b.sortKey, LOCALES[lang]))
-    return { suggestions: known.slice(0, SUGGESTION_COUNT).map(entry), others: rest }
-  }, [candidates, doctorsById, outOfPeriod, date, lang])
+    const top = dayPartnerId ? all.find((e) => e.id === dayPartnerId) : undefined
+    return { partner: top ? [top] : [], others: top ? all.filter((e) => e !== top) : all }
+  }, [candidates, doctorsById, outOfPeriod, date, lang, dayPartnerId, post])
+  const partnerPost = DAY_PARTNER[post]
 
   const externalEntries: Entry[] = externals.map((d) => ({
     id: d.id,
@@ -260,8 +262,8 @@ export default function ShiftPopover({
           <p className="px-3 py-4 text-center text-[13px] text-[var(--color-text-muted)]">{t('common.loading')}</p>
         ) : (
           <>
-            {group(t('candidates.suggestions'), suggestions)}
-            {group(t('candidates.others'), others)}
+            {partnerPost && group(t('candidates.sameDay', { post: postLabel(partnerPost, lang) }), partner)}
+            {group(t(partner.length > 0 ? 'candidates.others' : 'candidates.doctors'), others)}
           </>
         )}
         {group(t('candidates.externals'), externalEntries)}

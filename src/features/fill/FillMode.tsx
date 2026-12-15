@@ -18,7 +18,7 @@ import BalancePanel from './BalancePanel'
 import ExcessSwitch from './ExcessSwitch'
 import type { ExcessChoice } from './ExcessSwitch'
 import { holidaysThisYearLabel } from './reason'
-import ShiftPopover from './ShiftPopover'
+import ShiftPopover, { DAY_PARTNER } from './ShiftPopover'
 
 export interface FillModeProps {
   year: number
@@ -217,6 +217,8 @@ export default function FillMode({
   }, [yearAssignments, yearData, monthFrom, doctors, settings, yearPeriod])
 
   const currentHolder = selected ? holderOf(assignments, selected.date, selected.post) : null
+  const partnerPost = selected ? DAY_PARTNER[selected.post] : undefined
+  const dayPartnerId = selected && partnerPost ? holderOf(assignments, selected.date, partnerPost) : null
 
   const closePopover = useCallback(() => setSelected(null), [])
 
@@ -398,6 +400,7 @@ export default function FillMode({
           externals={externals}
           outOfPeriod={outOfPeriod}
           doctorsById={doctorsById}
+          dayPartnerId={dayPartnerId}
           onChoose={choose}
           onClose={closePopover}
         />

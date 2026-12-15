@@ -144,6 +144,8 @@ export const fr = {
   'excess.legend.penibilite': 'Violet foncé = pénibilité très au-dessus de la cible',
 
   'candidates.leaveEmpty': 'Laisser vide',
+  'candidates.sameDay': 'Même médecin que le {post} (24 h)',
+  'candidates.doctors': 'Médecins',
   'candidates.suggestions': 'Suggestions',
   'candidates.others': 'Autres médecins',
   'candidates.externals': 'Médecins extérieurs',

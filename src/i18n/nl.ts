@@ -143,6 +143,8 @@ export const nl: Dictionary = {
   'excess.legend.penibilite': 'Donkerviolet = zwaarte ver boven het doel',
 
   'candidates.leaveEmpty': 'Leeg laten',
+  'candidates.sameDay': 'Zelfde arts als {post} (24 u)',
+  'candidates.doctors': 'Artsen',
   'candidates.suggestions': 'Suggesties',
   'candidates.others': 'Andere artsen',
   'candidates.externals': 'Toegelaten artsen',

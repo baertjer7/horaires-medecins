@@ -134,7 +134,7 @@ describe('mode « Modifier » du Planning', () => {
     expect(screen.getByText('Fériés à venir')).toBeInTheDocument()
   })
 
-  it('toucher un samedi vide → menu déroulant : suggestions classées par écart à la cible, extérieurs à part', async () => {
+  it('toucher un samedi vide → bulle : médecins par ordre alphabétique, extérieurs à part', async () => {
     renderPage()
     await enterEditMode()
     await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
@@ -144,9 +144,8 @@ describe('mode « Modifier » du Planning', () => {
       within(within(panel).getByRole('group', { name: group }))
         .getAllByRole('button')
         .map((o) => o.textContent)
-    // Week-end : Bernard 25 %, Martin 50 %, Leroy 100 % ; le plus sous la cible d'abord.
-    await waitFor(() => expect(labels('Suggestions').map((l) => l?.split(/(?=\d)/)[0])).toEqual(['Bernard', 'Martin', 'Leroy']))
-    expect(within(panel).queryByRole('group', { name: 'Autres médecins' })).not.toBeInTheDocument()
+    await waitFor(() => expect(labels('Médecins')).toEqual(['Bernard', 'Leroy', 'Martin']))
+    expect(within(panel).queryByRole('group', { name: 'Suggestions' })).not.toBeInTheDocument()
     expect(labels('Médecins extérieurs')).toEqual(['Dupont'])
     expect(within(panel).getByRole('button', { name: 'Laisser vide' })).toBeInTheDocument()
     // La case touchée est marquée tant que la bulle est ouverte.
@@ -172,7 +171,7 @@ describe('mode « Modifier » du Planning', () => {
       within(within(panel).getByRole('group', { name: group }))
         .getAllByRole('button')
         .map((o) => o.textContent)
-    await waitFor(() => expect(labels('Suggesties').map((l) => l?.split(/(?=\d)/)[0])).toEqual(['Bernard', 'Martin', 'Leroy']))
+    await waitFor(() => expect(labels('Artsen')).toEqual(['Bernard', 'Leroy', 'Martin']))
     expect(labels('Toegelaten artsen')).toEqual(['Dupont'])
     expect(within(panel).getByRole('button', { name: 'Leeg laten' })).toBeInTheDocument()
   })
@@ -330,14 +329,14 @@ describe('FillMode (congés et desiderata)', () => {
     render(<Harness leaves={[leave]} />)
     await userEvent.click(post('samedi 9 janvier', 'Shift 2 jour : vide'))
     const panel = await screen.findByRole('dialog')
-    // Un médecin en congé reste proposé, avec son marqueur, et passe en fin de suggestions.
+    // Un médecin en congé reste proposé à sa place alphabétique, avec son marqueur.
     const options = await waitFor(() => {
-      const list = within(within(panel).getByRole('group', { name: 'Suggestions' })).getAllByRole('button')
+      const list = within(within(panel).getByRole('group', { name: 'Médecins' })).getAllByRole('button')
       expect(list).toHaveLength(3)
       return list
     })
-    expect(options[options.length - 1].textContent).toMatch(/^Bernard · congé/)
-    await userEvent.click(options[options.length - 1])
+    expect(options[0].textContent).toMatch(/^Bernard · congé/)
+    await userEvent.click(options[0])
     expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-09', 'J2', 'd1')
     expect(within(post('samedi 9 janvier', 'Shift 2 jour : Bernard')).getByLabelText('Alerte à contrôler')).toBeInTheDocument()
   })
@@ -366,25 +365,40 @@ describe('FillMode (menu complet)', () => {
     )
   }
 
-  it('3 suggestions en tête (noms seuls), puis tous les autres par ordre alphabétique', async () => {
+  it('tous les médecins par ordre alphabétique, sans raison ; un médecin s’attribue', async () => {
     render(<Harness />)
-    // Mardi 12 janvier, nuit : indicateur « nuits ».
     await userEvent.click(post('mardi 12 janvier', 'Shift 1 nuit : vide'))
     const panel = await screen.findByRole('dialog')
     const group = (name: string) =>
       within(within(panel).getByRole('group', { name })).getAllByRole('button').map((o) => o.textContent)
-    await waitFor(() => expect(group('Suggestions')).toHaveLength(3))
-    // Chaque suggestion porte sa raison sous le nom ; les autres médecins n'ont que leur nom.
-    expect(group('Suggestions').every((t) => /(cible|historique)$/.test(t ?? ''))).toBe(true)
-    expect(group('Autres médecins')).toHaveLength(2)
-    const others = group('Autres médecins').map((t) => t?.split(' ')[0])
-    expect(others).toEqual([...others].sort((x, y) => x!.localeCompare(y!, 'fr')))
+    await waitFor(() => expect(group('Médecins')).toHaveLength(5))
+    const names = group('Médecins').map((t) => t?.split(' ')[0])
+    expect(names).toEqual([...names].sort((x, y) => x!.localeCompare(y!, 'fr')))
+    expect(group('Médecins').some((t) => /(cible|historique)/.test(t ?? ''))).toBe(false)
     expect(group('Médecins extérieurs')).toEqual(['Dupont'])
-    // Un médecin hors suggestions s'attribue comme les autres.
-    const outsider = within(within(panel).getByRole('group', { name: 'Autres médecins' })).getAllByRole('button')[0]
-    await userEvent.click(outsider)
-    const chosen = [...doctors, ...extra].find((d) => d.shortName === outsider.textContent)!
-    expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-12', 'N1', chosen.id)
+    await userEvent.click(within(within(panel).getByRole('group', { name: 'Médecins' })).getAllByRole('button')[0])
+    expect(planningApi.setAssignment).toHaveBeenCalledWith('2027-01-12', 'N1', 'd4')
+  })
+
+  it('24 h : en N1, le médecin du J1 du même jour est en tête ; en N2, celui du J2', async () => {
+    function Day() {
+      const [list, setList] = useState<Assignment[]>([...withExtra, a('2027-01-20', 'J1', 'd3'), a('2027-01-20', 'J2', 'd4')])
+      const [info, setInfo] = useState({ status: 'publie' as const, correctedAfterClose: false, closedAt: null })
+      return (
+        <FillMode year={2027} month={1} info={info} assignments={list} doctors={[...doctors, ...extra]} settings={DEFAULT_SETTINGS}
+          highlighted={new Set()} onAssignmentsChange={setList} onStatusChange={(i) => setInfo(i as typeof info)} />
+      )
+    }
+    render(<Day />)
+    const head = async (label: string, expected: string) => {
+      await userEvent.click(post('mercredi 20 janvier', label))
+      const panel = await screen.findByRole('dialog')
+      await waitFor(() => expect(within(panel).getAllByRole('button')[1].textContent).toBe(expected))
+      expect(within(panel).getByRole('group', { name: /^Même médecin que le/ })).toBeInTheDocument()
+      await userEvent.keyboard('{Escape}')
+    }
+    await head('Shift 1 nuit : vide', 'Zoé')
+    await head('Shift 2 nuit : vide', 'Alice')
   })
 })
 

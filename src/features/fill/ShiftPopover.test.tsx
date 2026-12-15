@@ -68,32 +68,34 @@ describe('ShiftPopover', () => {
     expect(document.body).toContainElement(dialog)
   })
 
-  it('ordre : titre, Laisser vide, 3 suggestions avec raison, autres par ordre alphabétique, extérieurs', () => {
+  it('ordre : titre, Laisser vide, tous les médecins par ordre alphabétique (sans suggestion ni raison), extérieurs', () => {
     renderPopover()
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByRole('heading').textContent).toBe('samedi 9 janvier — Shift 2 jour')
     const names = (el: HTMLElement) => within(el).getAllByRole('button').map((b) => b.textContent)
-    const suggestions = within(dialog).getByRole('group', { name: 'Suggestions' })
-    expect(names(suggestions)).toEqual([
-      'Carole4 % de week-ends sous la cible',
-      'Bernard4 % de week-ends sous la cible',
-      'Alice4 % de week-ends sous la cible',
-    ])
-    const others = within(dialog).getByRole('group', { name: 'Autres médecins' })
-    expect(names(others)).toEqual(['Denis', 'Étienne', 'Olivier · pas encore arrivé', 'Zoé'])
+    expect(within(dialog).queryByRole('group', { name: 'Suggestions' })).toBeNull()
+    expect(within(dialog).queryByRole('group', { name: /Même médecin/ })).toBeNull()
+    const doctors = within(dialog).getByRole('group', { name: 'Médecins' })
+    expect(names(doctors)).toEqual(['Alice', 'Bernard', 'Carole', 'Denis', 'Étienne', 'Olivier · pas encore arrivé', 'Zoé'])
     expect(names(within(dialog).getByRole('group', { name: 'Médecins extérieurs' }))).toEqual(['Dupont'])
-    const all = within(dialog).getAllByRole('button').map((b) => b.textContent?.slice(0, 6))
-    expect(all[0]).toBe('Laisse')
-    expect(all[1]).toBe('Carole')
-    expect(all[all.length - 1]).toBe('Dupont')
+    expect(within(dialog).queryByText(/sous la cible/)).toBeNull()
   })
 
-  it('« l’an dernier » n’apparaît qu’une fois (dans la raison)', () => {
-    const list = [cand('c', { indicator: 'pctHoliday', before: 0, lastYearSameHoliday: true }), ...candidates.slice(1)]
-    renderPopover({ candidates: list })
-    expect(screen.getAllByText(/l’an dernier/)).toHaveLength(1)
-    expect(screen.getByRole('button', { name: /^Carole/ }).textContent)
-      .toBe('Carole0 férié cette année · a fait ce férié l’an dernier')
+  it('nuit N2 : le médecin du J2 en tête (24 h), puis les autres par ordre alphabétique', () => {
+    renderPopover({ post: 'N2', dayPartnerId: 'z' })
+    const dialog = screen.getByRole('dialog')
+    const names = (el: HTMLElement) => within(el).getAllByRole('button').map((b) => b.textContent)
+    expect(names(within(dialog).getByRole('group', { name: 'Même médecin que le J2 (24 h)' }))).toEqual(['Zoé'])
+    expect(names(within(dialog).getByRole('group', { name: 'Autres médecins' }))).toEqual([
+      'Alice', 'Bernard', 'Carole', 'Denis', 'Étienne', 'Olivier · pas encore arrivé',
+    ])
+    const all = within(dialog).getAllByRole('button').map((b) => b.textContent)
+    expect(all.slice(0, 2)).toEqual(['Laisser vide', 'Zoé'])
+  })
+
+  it('jour : pas de médecin en tête, même si un partenaire est donné', () => {
+    renderPopover({ post: 'J1', dayPartnerId: 'z' })
+    expect(screen.queryByRole('group', { name: /Même médecin/ })).toBeNull()
   })
 
   it('étiquettes congé / desiderata / déjà ce jour conservées', () => {
@@ -231,7 +233,7 @@ describe('ShiftPopover', () => {
     renderPopover()
     expect(screen.getByRole('button', { name: 'Laisser vide' })).toHaveFocus()
     await userEvent.keyboard('{ArrowDown}')
-    expect(screen.getByRole('button', { name: /^Carole/ })).toHaveFocus()
+    expect(screen.getByRole('button', { name: /^Alice/ })).toHaveFocus()
     await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowUp}')
     expect(screen.getByRole('button', { name: /^Bernard/ })).toHaveFocus()
     await userEvent.keyboard('{Enter}')
@@ -254,8 +256,14 @@ describe('ShiftPopover', () => {
     renderPopover()
     expect(screen.getByRole('dialog', { name: 'zaterdag 9 januari — Dagshift 2' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Leeg laten' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Suggesties' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Andere artsen' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Artsen' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Toegelaten artsen' })).toBeInTheDocument()
+  })
+
+  it('en néerlandais, la tête de nuit est traduite', () => {
+    localStorage.setItem('langue', 'nl')
+    renderPopover({ post: 'N1', dayPartnerId: 'a' })
+    expect(screen.getByRole('group', { name: /^Zelfde arts als .*1 \(24 u\)$/ })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Andere artsen' })).toBeInTheDocument()
   })
 })

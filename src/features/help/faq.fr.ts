@@ -199,7 +199,7 @@ Vous pouvez la retirer (« Retirer la demande ») tant qu'elle est en attente et
 
 Une fois la campagne clôturée, vous ne pouvez plus retirer ni modifier un desiderata de campagne : demandez à un admin.
 
-Pendant une campagne de desiderata, les admins en tiennent compte en priorité : un médecin qui a un desiderata passe après les autres dans les suggestions pour cette case. Ce n'est pas une garantie : l'admin décide.`,
+Pendant une campagne de desiderata, les admins en tiennent compte en priorité : au moment de remplir le planning, votre desiderata s'affiche à côté de votre nom pour cette case. Ce n'est pas une garantie : l'admin décide.`,
   },
   {
     id: 'desiderata-derniere-minute',
@@ -207,7 +207,7 @@ Pendant une campagne de desiderata, les admins en tiennent compte en priorité :
     q: 'Et les desiderata hors campagne (dernière minute) ?',
     a: `Vous pouvez aussi marquer un desiderata pour une date à venir quand aucune campagne n'est ouverte. Il est alors marqué « Desiderata de dernière minute ».
 
-C'est un simple signal pour l'admin : il le voit au moment de remplir le planning (« desiderata · dernière minute »), mais cela ne vous place pas plus bas dans les suggestions. Vous pouvez le retirer tant que la date n'est pas passée.`,
+C'est un simple signal pour l'admin : il le voit au moment de remplir le planning (« desiderata · dernière minute »), sans obligation pour lui. Vous pouvez le retirer tant que la date n'est pas passée.`,
   },
   {
     id: 'notifications',
@@ -255,7 +255,7 @@ Votre propre rôle et votre propre login ne se modifient pas depuis cet écran.`
     q: 'Comment gérer un médecin extérieur ?',
     a: `À la création, cochez « Médecin extérieur (sans login) » : le médecin n'a ni e-mail ni mot de passe, et n'utilise pas l'app.
 
-Il est rangé dans le groupe « Extérieurs » de la liste. Dans la bulle de choix, il apparaît dans « Médecins extérieurs », hors des « Suggestions » : vous pouvez l'attribuer à une case, mais l'app ne le propose pas d'elle-même. Il ne participe pas aux échanges.`,
+Il est rangé dans le groupe « Extérieurs » de la liste. Dans la bulle de choix, il apparaît à part, dans « Médecins extérieurs », sous les autres médecins : vous pouvez l'attribuer à une case comme les autres. Il ne participe pas aux échanges.`,
   },
   {
     id: 'admin-depart',
@@ -282,18 +282,14 @@ Au-dessus de la grille, la section « Fériés à venir » aide à répartir les
   {
     id: 'admin-suggestions',
     audience: 'admin',
-    q: 'Comment lire les suggestions de la bulle ?',
-    a: `La bulle classe les médecins en trois groupes : « Suggestions », « Autres médecins » et « Médecins extérieurs ». Les médecins en tête sont les plus utiles pour rapprocher chacun de ses cibles.
+    q: 'Dans quel ordre la bulle présente-t-elle les médecins ?',
+    a: `La bulle ne fait pas de suggestion : elle présente tous les médecins par ordre alphabétique, puis les « Médecins extérieurs » à part. C'est vous qui choisissez.
 
-Chaque suggestion est expliquée en quelques mots, par exemple :
-- 5 % de nuits sous la cible, ou 3 % de week-ends au-dessus de la cible ;
-- pénibilité sous la cible (1,22 pour 1,29) ;
-- a fait ce férié l'an dernier, ou pas encore d'historique ;
-- dans la cible.
+Une seule exception, pour les 24 heures : sur une case de nuit, le médecin déjà encodé le même jour sur le shift de jour correspondant est proposé en tête. Le J1 est proposé en tête du N1, le J2 en tête du N2. Le X n'a pas de nuit correspondante.
 
-Des étiquettes préviennent d'un obstacle : « congé » (congé validé), « desiderata », « déjà ce jour » (un autre shift le même jour). Un médecin libre passe avant un desiderata, puis « déjà ce jour », puis un congé. L'étiquette « desiderata · dernière minute » est un simple signal : elle ne repousse pas le médecin.
+Des étiquettes à côté des noms préviennent d'un obstacle, sans changer l'ordre : « congé » (congé validé), « desiderata », « déjà ce jour » (un autre shift le même jour). L'étiquette « desiderata · dernière minute », en ambre, est un simple signal.
 
-Les mentions (hors période), pas encore arrivé et parti concernent les dates hors de la présence du médecin. Ce ne sont que des conseils : vous pouvez toujours choisir qui vous voulez.`,
+Les mentions (hors période), pas encore arrivé et parti concernent les dates hors de la présence du médecin. Vous pouvez toujours choisir qui vous voulez.`,
   },
   {
     id: 'admin-vers-ou-on-va',
@@ -381,7 +377,7 @@ Le congé est validé tout de suite, sans passer par une demande.`,
     audience: 'admin',
     q: 'Comment traiter les demandes de dernière minute ?',
     a: `- Les congés hors campagne arrivent dans « Demandes en attente » (« Gestion » › « Congés et campagnes »), avec l'étiquette « Dernière minute ». Validez ou refusez comme les autres.
-- Les desiderata hors campagne n'ont rien à valider : ils s'affichent dans la bulle de choix sous la forme « desiderata · dernière minute », en couleur ambre. C'est un signal pour vous ; il ne change pas le classement des suggestions.`,
+- Les desiderata hors campagne n'ont rien à valider : ils s'affichent dans la bulle de choix sous la forme « desiderata · dernière minute », en couleur ambre. C'est un signal pour vous, sans obligation.`,
   },
   {
     id: 'admin-alertes',
@@ -411,9 +407,9 @@ Les couleurs sont des indicateurs : elles ne bloquent rien.`,
     id: 'admin-stats-debut',
     audience: 'admin',
     q: 'À quoi sert la date de début des statistiques ?',
-    a: `Dans « Gestion » › « Réglages », « Début des statistiques » fixe la date à partir de laquelle les shifts comptent. Les shifts plus anciens restent visibles dans le planning, mais ne comptent dans aucune statistique, moyenne ni suggestion.
+    a: `Dans « Gestion » › « Réglages », « Début des statistiques » fixe la date à partir de laquelle les shifts comptent. Les shifts plus anciens restent visibles dans le planning, mais ne comptent dans aucune statistique ni moyenne.
 
-Pour un mois antérieur à cette date, le tableau « Vers où on va » n'a pas de cibles, l'interrupteur « Excès » est absent et les suggestions n'ont pas de raison chiffrée.`,
+Pour un mois antérieur à cette date, le tableau « Vers où on va » n'a pas de cibles, et l'interrupteur « Excès » est absent.`,
   },
   {
     id: 'admin-reglages',
