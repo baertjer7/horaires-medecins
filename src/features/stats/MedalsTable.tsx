@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import Medal from '../../components/Medal'
 import { fmtShare } from '../../domain/format'
 import { MEDAL_EMOJI } from '../../domain/medals'
@@ -5,6 +6,7 @@ import type { Medal as MedalKind, ShiftLetter } from '../../domain/medals'
 import type { MedalsReport, MedalsRow } from '../../domain/medalsReport'
 import type { Doctor } from '../../domain/types'
 import { holidayName, useLang, useT } from '../../i18n'
+import { useNarrowScreen } from '../../lib/useNarrowScreen'
 import type { TFunction } from '../../i18n'
 
 const LETTER_KEY = { J: 'medals.letter.J', N: 'medals.letter.N', X: 'medals.letter.X' } as const
@@ -58,6 +60,61 @@ function Row({
   )
 }
 
+/** Téléphone : une carte par médecin (pas de défilement horizontal) ; seuls les fériés tenus sont listés. */
+function Cards({
+  report, doctors, rows, staff, year,
+}: { report: MedalsReport; doctors: Map<string, Doctor>; rows: MedalsRow[]; staff: boolean; year: number; caption?: string }) {
+  const t = useT()
+  const never = t('medals.never')
+  return (
+    <ul className="flex flex-col gap-3">
+      {rows.map((row) => {
+        const held = report.holidays.filter((h) => row.cells.has(h.date))
+        return (
+          <li key={row.doctorId} className="rounded-[var(--radius-md)] bg-[var(--color-surface)] px-4 py-3">
+            <h3 className="text-[15px] font-semibold">{doctors.get(row.doctorId)?.shortName ?? t('common.unknownDoctor')}</h3>
+            <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[14px]">
+              <dt className="text-[var(--color-text-muted)]">{t('medals.col.year', { year })}</dt>
+              <dd className="text-right font-semibold tabular-nums">{row.yearPoints}</dd>
+              {staff && (
+                <>
+                  <dt className="text-[var(--color-text-muted)]">{t('medals.col.months12')}</dt>
+                  <dd className="text-right tabular-nums">{row.points12}</dd>
+                  <dt className="text-[var(--color-text-muted)]">{t('medals.col.share')}</dt>
+                  <dd className="text-right tabular-nums">{fmtShare(report.share)}</dd>
+                  <dt className="text-[var(--color-text-muted)]">{t('medals.col.gap')}</dt>
+                  <dd className="text-right">{gapText(row, t)}</dd>
+                </>
+              )}
+              <dt className="text-[var(--color-text-muted)]">{t('medals.col.noel')}</dt>
+              <dd className="text-right tabular-nums">{row.lastNoel ?? never}</dd>
+              <dt className="text-[var(--color-text-muted)]">{t('medals.col.nouvelAn')}</dt>
+              <dd className="text-right tabular-nums">{row.lastNouvelAn ?? never}</dd>
+            </dl>
+            <p className="mt-2 text-[13px]">
+              <span className="text-[var(--color-text-muted)]">{t('medals.held')} </span>
+              {held.length === 0
+                ? t('medals.noneHeld')
+                : held.map((h, i) => {
+                    const letters = row.cells.get(h.date)!
+                    return (
+                      <Fragment key={h.date}>
+                        {i > 0 && ' · '}
+                        <span className="whitespace-nowrap">
+                          <Medal medal={h.medal} /> {h.date.slice(8)}/{h.date.slice(5, 7)}{' '}
+                          <span className="font-semibold">{letters.map((l) => t(LETTER_KEY[l])).join('')}</span>
+                        </span>
+                      </Fragment>
+                    )
+                  })}
+            </p>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 function Matrix({
   report, doctors, rows, staff, year, caption,
 }: { report: MedalsReport; doctors: Map<string, Doctor>; rows: MedalsRow[]; staff: boolean; year: number; caption: string }) {
@@ -102,17 +159,19 @@ function Matrix({
 /** Statistiques › Médailles : médecins × fériés de l'année, points, part ; les hors statistiques à part, jamais classés. */
 export default function MedalsTable({ report, doctors, year }: { report: MedalsReport; doctors: Doctor[]; year: number }) {
   const t = useT()
+  const narrow = useNarrowScreen()
+  const Section = narrow ? Cards : Matrix
   const byId = new Map(doctors.map((d) => [d.id, d]))
   const pct = report.totalShifts === 0 ? 0 : Math.round((report.outsideShifts / report.totalShifts) * 100)
   return (
     <div className="flex flex-col gap-4">
       <p className="px-1 text-[13px] text-[var(--color-text-muted)]">{t('medals.note')}</p>
-      <Matrix report={report} doctors={byId} rows={report.staff} staff year={year} caption={t('medals.caption', { year })} />
+      <Section report={report} doctors={byId} rows={report.staff} staff year={year} caption={t('medals.caption', { year })} />
       {report.outside.length > 0 && (
         <section aria-labelledby="medals-outside" className="flex flex-col gap-2">
           <h2 id="medals-outside" className="px-1 text-[15px] font-semibold">{t('medals.outside.title')}</h2>
           <p className="px-1 text-[13px] text-[var(--color-text-muted)]">{t('medals.outside.note')}</p>
-          <Matrix report={report} doctors={byId} rows={report.outside} staff={false} year={year} caption={`${t('medals.outside.title')} · ${t('medals.caption', { year })}`} />
+          <Section report={report} doctors={byId} rows={report.outside} staff={false} year={year} caption={`${t('medals.outside.title')} · ${t('medals.caption', { year })}`} />
         </section>
       )}
       <p className="px-1 text-[13px] text-[var(--color-text-muted)]">

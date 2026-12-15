@@ -45,6 +45,23 @@ test('un utilisateur ne voit pas les postes d’un mois en préparation', async 
   expect(await count()).toBe(1)
 })
 
+test('historique des fériés Or : un utilisateur ne lit, aux dates demandées, que les mois publiés', async () => {
+  // La requête de l'app : « date in (…) » sur plusieurs années (carte « Mes fériés », rotation de Noël).
+  await insertPost('2025-12-25', 'J1', user.doctorId)
+  await insertPost('2026-12-25', 'J1', user.doctorId)
+  await insertPost('2026-12-26', 'J1', user.doctorId) // pas une date demandée
+  await asUser(admin.userId, (c) =>
+    c.query(`update months set status = 'publie' where year = 2025 and month = 12`),
+  )
+  const dates = ['2025-12-24', '2025-12-25', '2026-12-24', '2026-12-25']
+  const read = (userId: string) =>
+    asUser(userId, (c) =>
+      c.query('select date::text as date from assignments where date = any($1::date[]) order by date', [dates]),
+    ).then((r) => r.rows.map((x) => x.date as string))
+  expect(await read(user.userId)).toEqual(['2025-12-25']) // 2026-12 en préparation : masqué par la RLS
+  expect(await read(admin.userId)).toEqual(['2025-12-25', '2026-12-25'])
+})
+
 test('un utilisateur ne peut pas écrire un poste', async () => {
   await expect(
     asUser(user.userId, (c) =>

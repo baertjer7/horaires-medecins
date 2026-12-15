@@ -707,6 +707,8 @@ export const fr = {
   'medals.letter.J': 'J',
   'medals.letter.N': 'N',
   'medals.letter.X': 'X',
+  'medals.held': 'Fériés tenus :',
+  'medals.noneHeld': 'aucun',
   'medals.never': 'jamais',
   'medals.outside.title': 'Hors statistiques',
   'medals.outside.note': 'Jamais classés : leurs points n’entrent pas dans la part.',

@@ -144,7 +144,7 @@ export default function StatsPage() {
         <h1 className="text-[28px] font-bold leading-tight tracking-tight">{t('manage.stats')}</h1>
       </header>
 
-      <div role="tablist" aria-label={t('manage.stats')} className="flex gap-1 rounded-[var(--radius-md)] bg-[var(--color-surface)] p-1">
+      <div role="tablist" aria-label={t('manage.stats')} className="grid grid-cols-2 gap-1 rounded-[var(--radius-md)] bg-[var(--color-surface)] p-1 sm:grid-cols-4">
         {TABS.map(([key, label]) => (
           <button
             key={key}
@@ -152,7 +152,7 @@ export default function StatsPage() {
             role="tab"
             aria-selected={tab === key}
             onClick={() => setTab(key)}
-            className={`flex-1 rounded-[calc(var(--radius-md)-3px)] px-3 py-1.5 text-[14px] font-medium ${
+            className={`rounded-[calc(var(--radius-md)-3px)] px-3 py-1.5 text-[14px] font-medium ${
               tab === key
                 ? 'bg-[var(--color-bg)] text-[var(--color-text)] shadow-[var(--shadow-soft)]'
                 : 'text-[var(--color-text-muted)]'

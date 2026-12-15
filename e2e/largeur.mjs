@@ -157,7 +157,14 @@ function screens(L) {
       },
     },
     { name: 'échanges', hash: '#/echanges', each: 'tab', has: ['[role=tab]', '[role=tabpanel]'] },
-    { name: 'mes congés', hash: '#/mes-conges', has: ['main button'] },
+    {
+      name: 'mes congés',
+      hash: '#/mes-conges',
+      has: ['main button', 'section[aria-labelledby="mes-feries"] li', 'section[aria-labelledby="mes-feries"] [role=img]'],
+      shot: { env: 'SHOT_FERIES', selector: 'section[aria-labelledby="mes-feries"]' },
+      // La carte est bien celle du médecin connecté, chargée (ni « Chargement », ni erreur).
+      expectText: [L['myHolidays.share.title'], L['myHolidays.status.fait'], L['myHolidays.status.prevu']],
+    },
     {
       name: 'aide',
       hash: '#/aide',
@@ -171,6 +178,17 @@ function screens(L) {
     { name: 'mot de passe', hash: '#/mot-de-passe', has: ['form input'] },
     { name: 'gestion', hash: '#/gestion', has: ['main ul li'] },
     { name: 'gestion › statistiques', hash: '#/gestion/statistiques', each: 'tab', has: ['main ul li'] },
+    {
+      name: 'gestion › statistiques › médailles',
+      hash: '#/gestion/statistiques',
+      has: ['main ul li', 'main h2'],
+      setup: async (page) => {
+        await page.getByRole('tab', { name: L['stats.tab.medailles'], exact: true }).click()
+        await settle(page)
+      },
+      shot: { env: 'SHOT_MEDAILLES', selector: 'main' },
+      expectText: [L['medals.outside.title']],
+    },
     {
       name: 'gestion › statistiques › vue moyenne',
       hash: '#/gestion/statistiques',
@@ -215,6 +233,20 @@ async function runScreen(page, origin, screen, label, failures, L) {
     for (const p of await missingContent(page, L, screen)) failures.push(`${label} ${screen.name}${suffix} : contenu absent, ${p}`)
     const problems = await page.evaluate(measure)
     for (const p of problems) failures.push(`${label} ${screen.name}${suffix} : ${p}`)
+    for (const text of screen.expectText ?? []) {
+      if (!(await page.getByText(text, { exact: false }).first().isVisible().catch(() => false))) {
+        failures.push(`${label} ${screen.name}${suffix} : texte attendu absent « ${text} »`)
+      }
+    }
+    // Capture à 390 px en français quand la variable d'environnement est donnée (voir `screen.shot`).
+    if (screen.shot && !suffix && label.startsWith('[fr 390px]') && process.env[screen.shot.env]) {
+      // Viewport agrandi le temps de la capture : la carte entière tient, sans la barre d'onglets par-dessus.
+      const size = page.viewportSize()
+      await page.setViewportSize({ width: size.width, height: 1700 })
+      await page.waitForTimeout(250)
+      await page.locator(screen.shot.selector).first().screenshot({ path: process.env[screen.shot.env] })
+      await page.setViewportSize(size)
+    }
   }
   await page.goto(`${origin}/${screen.hash}`)
   await page.reload() // repart d'un chargement propre sur la route demandée

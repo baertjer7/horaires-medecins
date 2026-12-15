@@ -61,9 +61,22 @@ export const assignments = []
 }
 // Le médecin connecté occupe le premier poste du dernier jour de l'année : la bulle « Échanger / Céder » s'y ouvre (largeur.mjs).
 assignments.find((a) => a.date === '2026-12-31' && a.post === 'J1').doctor_id = ADMIN_ID
+// Fériés tenus par le médecin connecté : la carte « Mes fériés » et l'onglet « Médailles » ne sont pas vides.
+// Armistice (fait), Noël (prévu) ; un Noël de l'an dernier, dans un mois publié (dernier Noël travaillé).
+for (const [date, post] of [['2026-11-11', 'J2'], ['2026-11-01', 'N2'], ['2026-12-25', 'N1']]) {
+  assignments.find((a) => a.date === date && a.post === post).doctor_id = ADMIN_ID
+}
+// Un médecin extérieur tient aussi des fériés : la section « Hors statistiques » de l'onglet « Médailles » existe.
+for (const [date, post] of [['2026-11-01', 'J1'], ['2026-12-24', 'J2']]) {
+  assignments.find((a) => a.date === date && a.post === post).doctor_id = externals[0].id
+}
+for (const [date, post, doc] of [['2025-12-24', 'N1', ADMIN_ID], ['2025-12-25', 'J1', ADMIN_ID], ['2025-12-25', 'J2', 'd02']]) {
+  assignments.push({ id: `a-${date}-${post}`, date, post, doctor_id: doc })
+}
 const postRow = (date, post) => ({ id: `a-${date}-${post}`, date, post })
 
 const months = [
+  { year: 2025, month: 12, status: 'cloture', closed_at: '2025-12-31T20:00:00Z', corrected_after_close: false },
   { year: 2026, month: 10, status: 'publie', closed_at: null, corrected_after_close: false },
   { year: 2026, month: 11, status: 'cloture', closed_at: '2026-11-30T20:00:00Z', corrected_after_close: false },
   { year: 2026, month: 12, status: 'publie', closed_at: null, corrected_after_close: false },

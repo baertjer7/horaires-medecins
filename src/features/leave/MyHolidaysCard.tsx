@@ -90,10 +90,19 @@ function Strip({ card }: { card: MyHolidaysCard }) {
           style={{ left: at(card.strip.me) }}
         />
       </div>
-      <p aria-hidden="true" className="mt-0.5 flex flex-wrap justify-between gap-x-3 text-[11px] text-[var(--color-text-muted)]">
-        <span>{t('myHolidays.strip.me')}</span>
-        <span>{t('myHolidays.strip.mean')}</span>
-        <span>{t('myHolidays.strip.others')}</span>
+      <p aria-hidden="true" className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[11px] text-[var(--color-text-muted)]">
+        <span className="inline-flex items-center gap-1">
+          <span className="inline-block size-3 rounded-full bg-[var(--color-accent)]" />
+          {t('myHolidays.strip.me')}
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="inline-block h-3.5 w-0.5 bg-[var(--color-text)]" />
+          {t('myHolidays.strip.mean')}
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="inline-block size-2.5 rounded-full bg-[var(--color-text-muted)] opacity-40" />
+          {t('myHolidays.strip.others')}
+        </span>
       </p>
     </div>
   )

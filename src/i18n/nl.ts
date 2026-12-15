@@ -707,6 +707,8 @@ export const nl: Dictionary = {
   'medals.letter.J': 'D',
   'medals.letter.N': 'N',
   'medals.letter.X': 'X',
+  'medals.held': 'Gewerkte feestdagen:',
+  'medals.noneHeld': 'geen',
   'medals.never': 'nooit',
   'medals.outside.title': 'Buiten de statistieken',
   'medals.outside.note': 'Nooit gerangschikt: hun punten tellen niet mee in het aandeel.',

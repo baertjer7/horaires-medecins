@@ -352,4 +352,20 @@ describe('StatsPage › Médailles', () => {
     expect(screen.getByRole('rowheader', { name: 'alice' }).closest('tr')).toHaveTextContent('🥇DN')
     localStorage.clear()
   })
+
+  it('sur téléphone : une carte par médecin, sans tableau à faire défiler', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined,
+    }))
+    try {
+      render(<StatsPage />)
+      await userEvent.setup({ advanceTimers: () => undefined }).click(await screen.findByRole('tab', { name: 'Médailles' }))
+      const alice = (await screen.findByRole('heading', { name: 'alice' })).closest('li')!
+      expect(alice).toHaveTextContent('Points 2026')
+      expect(alice).toHaveTextContent('Fériés tenus : 🥇Or 01/01 JN')
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })
