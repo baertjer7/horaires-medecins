@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { detectAlerts, withoutDismissed } from '../../domain/alerts'
 import { datesOfMonth, weekday } from '../../domain/calendar'
-import { cumulativePeriod } from '../../domain/balance'
+import { cumulativePeriod, doctorBalances, excessCells, isMonthComplete } from '../../domain/balance'
 import { statsPeriod } from '../../domain/stats'
 import type { Period } from '../../domain/stats'
 import { rankCandidates, upcomingHolidays } from '../../domain/suggest'
@@ -15,6 +15,8 @@ import type { Lang, MessageKey } from '../../i18n'
 import MonthGrid from '../planning/MonthGrid'
 import type { EmptyPost } from '../planning/MonthGrid'
 import BalancePanel from './BalancePanel'
+import ExcessSwitch from './ExcessSwitch'
+import type { ExcessChoice } from './ExcessSwitch'
 import { holidaysThisYearLabel } from './reason'
 import ShiftPopover from './ShiftPopover'
 
@@ -43,6 +45,7 @@ interface YearData {
 const yearRange = (y: number): [IsoDate, IsoDate] => [`${y}-01-01`, `${y}-12-31`]
 
 const NO_DISMISSED = new Set<string>()
+const NO_HIGHLIGHT = new Set<string>()
 
 const isActiveOn = (d: Doctor, date: IsoDate) => d.startDate <= date && (d.endDate === null || d.endDate >= date)
 
@@ -84,6 +87,7 @@ export default function FillMode({
   const [selected, setSelected] = useState<(EmptyPost & { anchor: HTMLElement }) | null>(null)
   const [confirmClose, setConfirmClose] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [excessChoice, setExcessChoice] = useState<ExcessChoice>('none')
   const [error, setError] = useState<MessageKey | null>(null)
   const { lang } = useLang()
   const t = useT()
@@ -132,6 +136,22 @@ export default function FillMode({
     () => cumulativePeriod(year, month, settings.statsStart),
     [year, month, settings.statsStart],
   )
+  const monthComplete = useMemo(() => isMonthComplete(assignments, year, month), [assignments, year, month])
+  // Le choix ne survit ni à un mois redevenu incomplet ni à un changement de mois.
+  useEffect(() => setExcessChoice('none'), [year, month])
+  useEffect(() => {
+    if (!monthComplete) setExcessChoice('none')
+  }, [monthComplete])
+  const excessActive: ExcessChoice = monthComplete && cumulative !== null ? excessChoice : 'none'
+  const excess = useMemo(() => {
+    if (excessActive === 'none' || !yearAssignments) return undefined
+    const { targets, rows } = doctorBalances({ assignments: yearAssignments, doctors, settings, year, month })
+    if (!targets) return undefined
+    const cells = excessCells({
+      assignments: yearAssignments, balances: rows, targets, settings, year, month, indicator: excessActive,
+    })
+    return { indicator: excessActive, cells }
+  }, [excessActive, yearAssignments, doctors, settings, year, month])
   const validatedLeaves = useMemo(() => leaves.filter((l) => l.status === 'valide'), [leaves])
 
   const alerts = useMemo(
@@ -334,6 +354,12 @@ export default function FillMode({
           </details>
         </div>
 
+        {cumulative !== null && (
+          <div className="px-4 pb-3 lg:px-0">
+            <ExcessSwitch complete={monthComplete} value={excessActive} onChange={setExcessChoice} />
+          </div>
+        )}
+
         <MonthGrid
           year={year}
           month={month}
@@ -341,7 +367,8 @@ export default function FillMode({
           doctors={doctors}
           leaves={leaves}
           alerts={alerts}
-          highlighted={highlighted}
+          highlighted={excess ? NO_HIGHLIGHT : highlighted}
+          excess={excess}
           onPostClick={(target, anchor) =>
             setSelected((s) => (s?.anchor === anchor ? null : { date: target.date, post: target.post, anchor }))
           }

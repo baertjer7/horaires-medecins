@@ -492,3 +492,70 @@ describe('Planning : corrections de la vue', () => {
     expect(post('lundi 4 janvier', 'Shift 1 jour : Martin')).toHaveAttribute('data-highlighted', 'true')
   })
 })
+
+describe('interrupteur « Excès »', () => {
+  const POSTS: Assignment['post'][] = ['J1', 'J2', 'J3', 'N1', 'N2']
+  /** Janvier 2027 complet : Martin tient tous les shifts de week-end, Bernard et Leroy se partagent le reste. */
+  const completeMonth = (): Assignment[] =>
+    Array.from({ length: 31 }, (_, i) => `2027-01-${String(i + 1).padStart(2, '0')}`).flatMap((date) =>
+      POSTS.map((p, k) => {
+        const wd = new Date(`${date}T12:00:00`).getDay()
+        const weekend = wd === 6 || wd === 0 || (wd === 5 && p.startsWith('N'))
+        return a(date, p, weekend ? 'd0' : k % 2 === 0 ? 'd1' : 'd2')
+      }),
+    )
+
+  it('mois incomplet : grisé avec le texte d’attente', async () => {
+    renderPage()
+    await enterEditMode()
+    expect(screen.getByText('Disponible quand le mois est complet')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Nuits' })).toBeDisabled()
+  })
+
+  it('mois complet : « Week-ends » colore les cases du médecin en excès et estompe les autres', async () => {
+    store = completeMonth()
+    renderPage()
+    await enterEditMode()
+    await userEvent.click(await screen.findByRole('radio', { name: 'Week-ends' }))
+    const sat = post('samedi 9 janvier', 'Shift 1 jour : Martin')
+    expect(sat).toHaveAttribute('data-excess', 'weekend')
+    expect(sat).toHaveAttribute('data-level', '3')
+    expect(post('lundi 11 janvier', 'Shift 1 jour : Bernard')).toHaveAttribute('data-dimmed', 'true')
+    expect(post('lundi 11 janvier', 'Shift 1 jour : Bernard')).not.toHaveAttribute('data-excess')
+    expect(screen.getByText('Rouge foncé = beaucoup de week-ends en trop')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: 'Nuits' }))
+    expect(post('samedi 9 janvier', 'Shift 1 nuit : Martin')).toHaveAttribute('data-excess', 'night')
+    expect(post('samedi 9 janvier', 'Shift 1 jour : Martin')).toHaveAttribute('data-dimmed', 'true')
+  })
+
+  it('la mise en avant d’un médecin est suspendue pendant l’excès', async () => {
+    store = completeMonth()
+    renderPage()
+    await enterEditMode()
+    expect(post('samedi 9 janvier', 'Shift 1 jour : Martin')).toHaveAttribute('data-highlighted', 'true')
+    await userEvent.click(await screen.findByRole('radio', { name: 'Week-ends' }))
+    expect(post('samedi 9 janvier', 'Shift 1 jour : Martin')).toHaveAttribute('data-highlighted', 'false')
+    await userEvent.click(screen.getByRole('radio', { name: 'Aucun' }))
+    expect(post('samedi 9 janvier', 'Shift 1 jour : Martin')).toHaveAttribute('data-highlighted', 'true')
+  })
+
+  it('revient à « Aucun » quand le mois redevient incomplet', async () => {
+    store = completeMonth()
+    renderPage()
+    await enterEditMode()
+    await userEvent.click(await screen.findByRole('radio', { name: 'Week-ends' }))
+    await userEvent.click(post('lundi 11 janvier', 'Shift 1 jour : Bernard'))
+    await userEvent.click(await within(await screen.findByRole('dialog')).findByRole('button', { name: 'Laisser vide' }))
+    expect(screen.getByText('Disponible quand le mois est complet')).toBeInTheDocument()
+    expect(post('samedi 9 janvier', 'Shift 1 jour : Martin')).not.toHaveAttribute('data-excess')
+  })
+
+  it('absent pour un mois antérieur à statsStart', async () => {
+    store = completeMonth()
+    settingsApi.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, statsStart: '2027-02-01' })
+    renderPage()
+    await enterEditMode()
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
+    expect(screen.queryByText('Disponible quand le mois est complet')).not.toBeInTheDocument()
+  })
+})

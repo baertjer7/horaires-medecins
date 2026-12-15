@@ -159,3 +159,41 @@ export function isMonthComplete(assignments: Assignment[], year: number, month: 
   const filled = new Set(assignments.filter((a) => a.doctorId !== null).map((a) => `${a.date}|${a.post}`))
   return datesOfMonth(year, month).every((d) => POSTS.every((p) => filled.has(`${d}|${p}`)))
 }
+
+/**
+ * Cases du mois à colorer pour un indicateur : celles que tient un médecin en excès (niveau ≥ 1) et qui relèvent de
+ * l'indicateur (week-end, nuit, ou coefficient au-dessus de la cible de pénibilité). Valeur = niveau du titulaire.
+ */
+export function excessCells(input: {
+  assignments: Assignment[]
+  balances: DoctorBalance[]
+  targets: Targets
+  settings: Settings
+  year: number
+  month: number
+  indicator: BalanceIndicator
+}): Map<string, 1 | 2 | 3> {
+  const { assignments, balances, targets, settings, year, month, indicator } = input
+  const levels = new Map<string, 1 | 2 | 3>()
+  for (const b of balances) {
+    const level = b.indicators[indicator].level
+    if (level !== 0) levels.set(b.doctorId, level)
+  }
+  const first = `${year}-${pad(month)}-01`
+  const last = monthEnd(year, month)
+  const holidays = belgianHolidays(year, settings.holidayOverrides)
+  const out = new Map<string, 1 | 2 | 3>()
+  for (const a of assignments) {
+    if (a.doctorId === null || a.date < first || a.date > last) continue
+    const level = levels.get(a.doctorId)
+    if (!level) continue
+    const concerned =
+      indicator === 'pctWeekend'
+        ? isWeekendPost(a.date, a.post)
+        : indicator === 'pctNight'
+          ? partOf(a.post) === 'nuit'
+          : coefficientFor(a.date, a.post, holidays, settings.coefficients) > targets.penibilite
+    if (concerned) out.set(`${a.date}|${a.post}`, level)
+  }
+  return out
+}

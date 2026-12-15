@@ -82,6 +82,18 @@
   --doctor-18: #dcd300; --doctor-18-ink: #1d1d1f; /* jaune citron */
   --doctor-19: #882d17; --doctor-19-ink: #ffffff; /* brun rouille */
   --doctor-20: #2b3d26; --doctor-20-ink: #ffffff; /* vert forêt */
+
+  /* Excès (grille de remplissage) : 3 paliers par indicateur, du plus léger au plus marqué.
+     Rouge = week-ends, mauve = nuits, violet = pénibilité. --excess-*-ink : encre lisible (>= 4,5:1) sur le palier. */
+  --excess-weekend-1: #ffb3ad; --excess-weekend-1-ink: #1d1d1f;
+  --excess-weekend-2: #d92d20; --excess-weekend-2-ink: #ffffff;
+  --excess-weekend-3: #8f1410; --excess-weekend-3-ink: #ffffff;
+  --excess-night-1: #e9c4e9; --excess-night-1-ink: #1d1d1f;
+  --excess-night-2: #bd75bd; --excess-night-2-ink: #1d1d1f;
+  --excess-night-3: #7a2a7a; --excess-night-3-ink: #ffffff;
+  --excess-penib-1: #cdbff0; --excess-penib-1-ink: #1d1d1f;
+  --excess-penib-2: #7d55d0; --excess-penib-2-ink: #ffffff;
+  --excess-penib-3: #3f1f80; --excess-penib-3-ink: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -92,6 +104,17 @@
     --color-text-muted: #98989d;
     --color-accent: #7ea6e0;
     --color-success: #30d158;
+    --color-danger: #ff6961;
+    /* En sombre, le palier le plus marqué est le plus clair. */
+    --excess-weekend-1: #6e2a2a; --excess-weekend-1-ink: #ffffff;
+    --excess-weekend-2: #e8645c; --excess-weekend-2-ink: #1d1d1f;
+    --excess-weekend-3: #ff9a92; --excess-weekend-3-ink: #1d1d1f;
+    --excess-night-1: #6b3a6b; --excess-night-1-ink: #ffffff;
+    --excess-night-2: #c46cc4; --excess-night-2-ink: #1d1d1f;
+    --excess-night-3: #ecb0ec; --excess-night-3-ink: #1d1d1f;
+    --excess-penib-1: #4d3a85; --excess-penib-1-ink: #ffffff;
+    --excess-penib-2: #a07be8; --excess-penib-2-ink: #1d1d1f;
+    --excess-penib-3: #cdbfff; --excess-penib-3-ink: #1d1d1f;
     --color-separator: rgba(255, 255, 255, 0.12);
     --shadow-soft: 0 1px 3px rgba(0, 0, 0, 0.5);
     --color-cell: rgba(120, 120, 128, 0.2);

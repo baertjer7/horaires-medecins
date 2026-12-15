@@ -62,6 +62,7 @@ function DoctorCard({ row, name }: { row: DoctorBalance; name: string }) {
       <ul className="flex flex-col divide-y divide-[var(--color-separator)]">
         {BALANCE_INDICATORS.map((k) => {
           const ib = row.indicators[k]
+          const sideKey = side(ib)
           return (
             <li key={k} className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5 text-[14px]">
               <span className="min-w-[5.5rem] text-[var(--color-text-muted)]">{t(LABEL[k])}</span>
@@ -70,7 +71,7 @@ function DoctorCard({ row, name }: { row: DoctorBalance; name: string }) {
               </span>
               <span className="ml-auto font-medium">
                 <span className={STATUS_COLOR[ib.status]}>{t(STATUS_KEY[ib.status])}</span>
-                {side(ib) && <span className="text-[var(--color-text-muted)]"> {t(side(ib)!)}</span>}
+                {sideKey && <span className="text-[var(--color-text-muted)]"> {t(sideKey)}</span>}
               </span>
             </li>
           )

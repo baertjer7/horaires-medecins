@@ -135,6 +135,12 @@ export const fr = {
   'balance.side.below': '· en dessous',
   'balance.inTarget.one': '{n} médecin dans la cible',
   'balance.inTarget.other': '{n} médecins dans la cible',
+  'excess.label': 'Excès',
+  'excess.none': 'Aucun',
+  'excess.unavailable': 'Disponible quand le mois est complet',
+  'excess.legend.pctWeekend': 'Rouge foncé = beaucoup de week-ends en trop',
+  'excess.legend.pctNight': 'Mauve foncé = beaucoup de nuits en trop',
+  'excess.legend.penibilite': 'Violet foncé = pénibilité très au-dessus de la cible',
 
   'candidates.leaveEmpty': 'Laisser vide',
   'candidates.suggestions': 'Suggestions',

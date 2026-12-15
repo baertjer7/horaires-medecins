@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, type Assignment, type Doctor, type PostCode } from './types'
 import { datesOfMonth, isWeekendPost } from './calendar'
 import {
-  BALANCE_INDICATORS, cumulativePeriod, doctorBalances, excessLevel, isMonthComplete,
+  BALANCE_INDICATORS, cumulativePeriod, doctorBalances, excessCells, excessLevel, isMonthComplete,
   previousCumulativePeriod, structuralTargets,
 } from './balance'
 
@@ -202,5 +202,64 @@ describe('isMonthComplete', () => {
     const a = full()
     expect(isMonthComplete(a.slice(1), 2027, 2)).toBe(false)
     expect(isMonthComplete([{ ...a[0], doctorId: null }, ...a.slice(1)], 2027, 2)).toBe(false)
+  })
+})
+
+describe('excessCells', () => {
+  // Janvier 2027 : A tient tous les shifts de week-end, plus lundi 4 et mardi 5 en J1 ; B et C se partagent le reste.
+  const january = datesOfMonth(2027, 1)
+  const month: Assignment[] = january.flatMap((d) =>
+    POSTS.map((p, i) => {
+      const special = (d === '2027-01-04' || d === '2027-01-05') && p === 'J1'
+      const holder = isWeekendPost(d, p) || special ? 'A' : i % 2 === 0 ? 'B' : 'C'
+      return asg(d, p, holder)
+    }),
+  )
+  const doctors = ['A', 'B', 'C'].map((id) => doc(id))
+  const { targets, rows } = doctorBalances({ assignments: month, doctors, settings: S, year: 2027, month: 1 })
+  const cells = (indicator: Parameters<typeof excessCells>[0]['indicator'], balances = rows) =>
+    excessCells({ assignments: month, balances, targets: targets!, settings: S, year: 2027, month: 1, indicator })
+  const levelOfA = rowOf({ targets, rows }, 'A')
+
+  it('week-ends : seulement les shifts de week-end du médecin en excès, avec son niveau', () => {
+    const got = cells('pctWeekend')
+    expect(levelOfA.indicators.pctWeekend.level).toBeGreaterThan(0)
+    const expected = month.filter((a) => a.doctorId === 'A' && isWeekendPost(a.date, a.post))
+    expect(got.size).toBe(expected.length)
+    for (const a of expected) expect(got.get(`${a.date}|${a.post}`)).toBe(levelOfA.indicators.pctWeekend.level)
+    expect(got.has('2027-01-04|J1')).toBe(false)
+  })
+
+  it('un médecin dans la cible ou sous la cible n’a aucune case', () => {
+    const none = cells('pctWeekend').keys()
+    for (const key of none) expect(month.find((a) => `${a.date}|${a.post}` === key)!.doctorId).toBe('A')
+    expect(rowOf({ targets, rows }, 'B').indicators.pctWeekend.level).toBe(0)
+  })
+
+  it('nuits : seulement les nuits du médecin au-dessus du seuil nuits', () => {
+    const nightHeavy = [...month.filter((a) => a.date >= '2027-01-02'), ...january.map((d) => asg(d, 'N1', 'C'))]
+    const b = doctorBalances({ assignments: nightHeavy, doctors, settings: S, year: 2027, month: 1 })
+    const got = excessCells({
+      assignments: nightHeavy, balances: b.rows, targets: b.targets!, settings: S, year: 2027, month: 1, indicator: 'pctNight',
+    })
+    expect(got.size).toBeGreaterThan(0)
+    for (const key of got.keys()) expect(key.endsWith('|N1') || key.endsWith('|N2')).toBe(true)
+  })
+
+  it('pénibilité : un mardi de jour (coef 1,0) n’est pas retenu, un samedi (1,5) l’est', () => {
+    const got = cells('penibilite')
+    expect(levelOfA.indicators.penibilite.level).toBeGreaterThan(0)
+    expect(targets!.penibilite).toBeGreaterThan(1.0)
+    expect(targets!.penibilite).toBeLessThan(1.5)
+    expect(got.has('2027-01-05|J1')).toBe(false)
+    expect(got.get('2027-01-09|J1')).toBe(levelOfA.indicators.penibilite.level)
+  })
+
+  it('ignore les cases vides', () => {
+    const withEmpty = month.map((a) => (a.date === '2027-01-09' && a.post === 'J3' ? { ...a, doctorId: null } : a))
+    const got = excessCells({
+      assignments: withEmpty, balances: rows, targets: targets!, settings: S, year: 2027, month: 1, indicator: 'pctWeekend',
+    })
+    expect(got.has('2027-01-09|J3')).toBe(false)
   })
 })

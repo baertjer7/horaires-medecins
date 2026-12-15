@@ -134,6 +134,12 @@ export const nl: Dictionary = {
   'balance.side.below': '· eronder',
   'balance.inTarget.one': '{n} arts binnen het doel',
   'balance.inTarget.other': '{n} artsen binnen het doel',
+  'excess.label': 'Teveel',
+  'excess.none': 'Geen',
+  'excess.unavailable': 'Beschikbaar zodra de maand volledig is',
+  'excess.legend.pctWeekend': 'Donkerrood = veel te veel weekends',
+  'excess.legend.pctNight': 'Donkerpaars = veel te veel nachten',
+  'excess.legend.penibilite': 'Donkerviolet = zwaarte ver boven het doel',
 
   'candidates.leaveEmpty': 'Leeg laten',
   'candidates.suggestions': 'Suggesties',
