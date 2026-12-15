@@ -314,3 +314,40 @@ describe('BalancePanel', () => {
     expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(rows.length)
   })
 })
+
+describe('ligne Fériés', () => {
+  const hol = (points: number, share: number): balance.HolidayBalance => ({
+    points, share, gap: points - share, word: Math.abs(points - share) <= 2 ? 'fair' : points > share ? 'over' : 'under',
+  })
+  const rows = (): DoctorBalance[] => [
+    { ...make('d0', ind({ shiftGap: 0 }), ind({ shiftGap: 0 }), pen({ gap: 0 })), holidays: hol(12, 4.5) },
+    { ...make('d1', ind({ shiftGap: 0 }), ind({ shiftGap: 0 }), pen({ gap: 0 })), holidays: hol(0, 4.5) },
+    { ...make('d2', ind({ shiftGap: 0 }), ind({ shiftGap: 0 }), pen({ gap: 0 })), holidays: hol(5, 4.5) },
+  ]
+  const ind = (over: Partial<IndicatorBalance> = {}): IndicatorBalance => ({
+    before: 40, after: 40, target: 40, gap: 0, shiftGap: 0, status: 'same', level: 0, ...over,
+  })
+  const pen = (over: Partial<IndicatorBalance> = {}): IndicatorBalance =>
+    ind({ before: 1, after: 1, target: 1, gap: 0, shiftGap: null, ...over })
+  const make = (id: string, nights: IndicatorBalance, weekends: IndicatorBalance, p: IndicatorBalance): DoctorBalance => ({
+    doctorId: id, indicators: { pctNight: nights, pctWeekend: weekends, penibilite: p }, holidays: null, score: 1,
+  })
+
+  it('dit les points et la part, avec les mêmes mots (FR)', () => {
+    forced.rows = rows()
+    renderPanel()
+    expect(line('Martin', 'Fériés')).toHaveTextContent('8 points de trop → lui en donner moins')
+    expect(line('Martin', 'Fériés')).toHaveTextContent('12 points · part 4,5')
+    expect(line('Bernard', 'Fériés')).toHaveTextContent('il en manque 5 points → lui en donner plus')
+  })
+  it('un médecin juste partout, fériés compris, est « dans la cible » ; trop de fériés l’en sort', () => {
+    forced.rows = rows()
+    renderPanel()
+    expect(screen.getByText('✓ 1 médecin est dans la cible')).toBeInTheDocument()
+  })
+  it('en NL', () => {
+    forced.rows = rows()
+    renderPanel({}, 'nl')
+    expect(line('Martin', 'Feestdagen')).toHaveTextContent('8 punten te veel')
+  })
+})

@@ -30,7 +30,16 @@ export function holidaysThisYearLabel(n: number, lang: Lang = 'fr'): string {
 const lastYearSuffix = (c: Candidate, lang: Lang): string =>
   c.lastYearSameHoliday ? ` · ${translate(lang, 'reason.lastYearSameHoliday')}` : ''
 
+/** Férié Or : la rotation (dernier shift ce jour-là, ou jamais) puis les points des 12 derniers mois. */
+function orReason(c: Candidate, lang: Lang): string {
+  const rotation = c.orLastYear === null || c.orLastYear === undefined
+    ? translate(lang, 'reason.orNever')
+    : translate(lang, 'reason.orLast', { year: c.orLastYear })
+  return `${rotation} · ${translate(lang, 'reason.holidayPoints', { n: c.holidayPoints ?? 0 })}`
+}
+
 function holidayReason(c: Candidate, lang: Lang): string {
+  if (c.orLastYear !== undefined) return orReason(c, lang)
   const count = holidaysThisYearLabel(c.holidaysThisYear, lang)
   const average = c.holidayAverage === null
     ? ''
@@ -40,7 +49,7 @@ function holidayReason(c: Candidate, lang: Lang): string {
 
 /** La raison en mots : « 4 % de week-ends sous la cible », « pénibilité sous la cible (1,22 pour 1,29) »… */
 export function reasonLabel(c: Candidate, lang: Lang = 'fr'): string {
-  if (c.indicator === 'pctHoliday' && c.before !== null) return holidayReason(c, lang)
+  if (c.indicator === 'pctHoliday' && (c.before !== null || c.orLastYear !== undefined)) return holidayReason(c, lang)
   const gap = candidateGap(c)
   if (gap === null || c.target === null) {
     const suffix = c.indicator === 'pctHoliday' ? lastYearSuffix(c, lang) : ''

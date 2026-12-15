@@ -29,7 +29,7 @@ const leaveApi = vi.hoisted(() => ({
   getSchoolHolidays: vi.fn(),
 }))
 const doctorsApi = vi.hoisted(() => ({ listDoctors: vi.fn() }))
-const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn(), setAssignment: vi.fn() }))
+const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn(), setAssignment: vi.fn(), getAssignmentsOnDates: vi.fn(async (): Promise<unknown[]> => []) }))
 const monthsApi = vi.hoisted(() => ({ getMonth: vi.fn(), setMonthStatus: vi.fn() }))
 const settingsApi = vi.hoisted(() => ({ getSettings: vi.fn(), saveSettings: vi.fn() }))
 const auth = vi.hoisted(() => ({ value: { doctor: null as unknown, isAdmin: false } }))

@@ -39,3 +39,10 @@ export function fmtRates(list: number[], lang: 'fr' | 'nl' = 'fr'): string {
   if (list.length === 0) return '—'
   return `${list.map(rateText).join(' / ')}\u00a0€/${lang === 'nl' ? 'u' : 'h'}`
 }
+
+/** Points de fériés moyens : une décimale au plus, virgule décimale (« 4 », « 4,3 »), « — » si non calculable. */
+export function fmtShare(v: number | null): string {
+  if (v === null) return '—'
+  const text = (Math.round(v * 10) / 10).toFixed(1).replace('.', ',')
+  return text.endsWith(',0') ? text.slice(0, -2) : text
+}

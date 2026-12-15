@@ -135,3 +135,52 @@ describe('shiftLetters', () => {
     expect(shiftLetters([])).toEqual([])
   })
 })
+
+import { myHolidaysYear, nextPlannedHoliday } from './medals'
+
+describe('Mes fériés', () => {
+  const mine = [
+    asg('2027-01-01', 'J1', 'A'), // fait
+    asg('2027-05-06', 'N1', 'A'), asg('2027-05-06', 'J3', 'A'), // Ascension, prévu
+    asg('2027-12-25', 'J2', 'A'), // prévu
+    asg('2027-12-25', 'J1', 'B'), // un autre : ignoré
+    asg('2027-06-10', 'J1', 'A'), // pas un férié
+  ]
+  const r = myHolidaysYear({ assignments: mine, doctorId: 'A', year: 2027, today: '2027-04-01', overrides: none })
+  it('liste de l’année : statut et lettres', () => {
+    expect(r.rows).toHaveLength(12)
+    expect(r.rows[0]).toMatchObject({ date: '2027-01-01', status: 'fait', letters: ['J'] })
+    const asc = r.rows.find((x) => x.date === '2027-05-06')!
+    expect(asc).toMatchObject({ status: 'prevu', letters: ['N', 'X'], medal: 'argent' })
+    expect(r.rows.find((x) => x.date === '2027-11-01')).toMatchObject({ status: 'none', letters: [] })
+  })
+  it('compte de médailles (fériés tenus) et points de l’année, prévus compris', () => {
+    expect(r.counts).toEqual({ or: 2, argent: 1, bronze: 0 })
+    expect(r.yearPoints).toBe(3 + 4 + 3)
+  })
+  it('un shift le jour même est « prévu » ; la veille, « fait »', () => {
+    const t = myHolidaysYear({ assignments: mine, doctorId: 'A', year: 2027, today: '2027-05-06', overrides: none })
+    expect(t.rows.find((x) => x.date === '2027-05-06')!.status).toBe('prevu')
+    const u = myHolidaysYear({ assignments: mine, doctorId: 'A', year: 2027, today: '2027-05-07', overrides: none })
+    expect(u.rows.find((x) => x.date === '2027-05-06')!.status).toBe('fait')
+  })
+  it('prochain férié prévu, y compris sur l’année suivante ; null sinon', () => {
+    expect(nextPlannedHoliday({ assignments: mine, doctorId: 'A', today: '2027-04-01', overrides: none })).toMatchObject({
+      date: '2027-05-06', label: 'Ascension', medal: 'argent',
+    })
+    const jan = [...mine, asg('2028-01-01', 'N1', 'A')]
+    expect(nextPlannedHoliday({ assignments: jan, doctorId: 'A', today: '2027-12-26', overrides: none })!.date).toBe('2028-01-01')
+    expect(nextPlannedHoliday({ assignments: mine, doctorId: 'A', today: '2027-12-26', overrides: none })).toBeNull()
+  })
+})
+
+import { mergeOrHistory, isOrDate } from './medals'
+describe('mergeOrHistory', () => {
+  it('ne garde que les dates Or, sans doublon', () => {
+    const a = asg('2026-12-25', 'J1', 'A')
+    const merged = mergeOrHistory([a, asg('2026-12-26', 'J1', 'A')], [{ ...a, id: 'autre' }, asg('2027-01-01', 'N1', 'B')])
+    expect(merged.map((x) => `${x.date}|${x.post}`).sort()).toEqual(['2026-12-25|J1', '2027-01-01|N1'])
+    expect(isOrDate('2026-12-24')).toBe(true)
+    expect(isOrDate('2026-11-11')).toBe(false)
+  })
+})

@@ -9,7 +9,7 @@ import StatsPage from './StatsPage'
 const doctorsApi = vi.hoisted(() => ({ listDoctors: vi.fn() }))
 const settingsApi = vi.hoisted(() => ({ getSettings: vi.fn() }))
 const monthsApi = vi.hoisted(() => ({ getPublishedMonths: vi.fn() }))
-const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn() }))
+const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn(), getAssignmentsOnDates: vi.fn(async (): Promise<unknown[]> => []) }))
 const leaveApi = vi.hoisted(() => ({ getAllLeaves: vi.fn(), getSchoolHolidays: vi.fn() }))
 
 vi.mock('../../lib/api/doctors', () => doctorsApi)
@@ -313,5 +313,43 @@ describe('Statistiques › cartes sous 640 px', () => {
     expect(within(card).getByText('200 %')).toBeInTheDocument()
     expect(within(card).getByText('dont 0 en vacances')).toBeInTheDocument()
     expect(within(card).getByText('Ratio au groupe')).toBeInTheDocument()
+  })
+})
+
+describe('StatsPage › Médailles', () => {
+  beforeEach(() => {
+    monthsApi.getPublishedMonths.mockResolvedValue(new Set(['2025-12', '2026-01', '2026-02']))
+    planningApi.getAssignments.mockResolvedValue([
+      ...alicePosts,
+      asg('2026-01-01', 'J1', 'alice'), asg('2026-01-01', 'N1', 'alice'), // 1er janvier : Or, 6 points
+      asg('2026-01-01', 'J2', 'ext'), // externe : hors statistiques
+      asg('2026-02-14', 'J1', 'bob'), // pas un férié
+    ])
+    planningApi.getAssignmentsOnDates.mockResolvedValue([asg('2025-12-25', 'J1', 'alice')])
+  })
+
+  it('matrice médecins × fériés avec médaille et J / N, points, part ; hors statistiques à part', async () => {
+    render(<StatsPage />)
+    await userEvent.setup({ advanceTimers: () => undefined }).click(await screen.findByRole('tab', { name: 'Médailles' }))
+    const alice = (await screen.findByRole('rowheader', { name: 'alice' })).closest('tr')!
+    expect(within(alice).getByLabelText('Or, jour, nuit')).toHaveTextContent('🥇JN')
+    expect(within(alice).getByText('6', { selector: '[data-year]' })).toBeInTheDocument()
+    expect(within(alice).getByText('2025')).toBeInTheDocument() // dernier Noël (25/12/2025)
+    expect(within(alice).getByText('2026')).toBeInTheDocument() // dernier Nouvel An (01/01/2026)
+    const outside = screen.getByRole('heading', { name: 'Hors statistiques' }).closest('section')!
+    expect(within(outside).getByRole('rowheader', { name: 'ext' })).toBeInTheDocument()
+    expect(within(outside).queryByRole('columnheader', { name: 'Part' })).not.toBeInTheDocument()
+    expect(screen.getByText('Fériés pris par les médecins hors statistiques : 1 shifts sur 3 (33 %)')).toBeInTheDocument()
+    // bob (staff) n'a aucun férié : ligne présente avec « jamais »
+    expect(screen.getByRole('rowheader', { name: 'bob' })).toBeInTheDocument()
+  })
+
+  it('en néerlandais', async () => {
+    localStorage.setItem('langue', 'nl')
+    render(<I18nProvider><StatsPage /></I18nProvider>)
+    await userEvent.setup({ advanceTimers: () => undefined }).click(await screen.findByRole('tab', { name: 'Medailles' }))
+    expect(await screen.findByRole('heading', { name: 'Buiten de statistieken' })).toBeInTheDocument()
+    expect(screen.getByRole('rowheader', { name: 'alice' }).closest('tr')).toHaveTextContent('🥇DN')
+    localStorage.clear()
   })
 })

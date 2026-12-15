@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { balancePeriod, doctorBalances, penibiliteWord, windowStart } from '../../domain/balance'
-import type { BalanceIndicator, BalanceStatus, DoctorBalance, IndicatorBalance } from '../../domain/balance'
-import { fmtPct, fmtScore } from '../../domain/format'
+import type { BalanceIndicator, BalanceStatus, DoctorBalance, HolidayBalance, IndicatorBalance } from '../../domain/balance'
+import { fmtPct, fmtScore, fmtShare } from '../../domain/format'
 import type { Assignment, Doctor, IsoDate, Settings } from '../../domain/types'
 import { monthNames, useLang, useT } from '../../i18n'
 import type { Lang, MessageKey } from '../../i18n'
@@ -41,7 +41,8 @@ const isFair = (gap: number | null): boolean => gap !== null && Math.abs(gap) <=
 const isInTarget = (row: DoctorBalance, thresholds: Settings['thresholds']): boolean =>
   isFair(row.indicators.pctNight.shiftGap) &&
   isFair(row.indicators.pctWeekend.shiftGap) &&
-  penibiliteWord(row.indicators.penibilite, thresholds) === 'ok'
+  penibiliteWord(row.indicators.penibilite, thresholds) === 'ok' &&
+  (row.holidays === null || row.holidays.word === 'fair')
 
 const PEN_KEY = {
   aLittleTooHeavy: 'balance.pen.aLittleTooHeavy',
@@ -113,6 +114,30 @@ function ExcessDot({ level }: { level: number }) {
   )
 }
 
+/** « 🎉 Fériés » : points sur 12 mois comparés à la part de l'équipe, avec les mêmes mots que les autres lignes. */
+function HolidayLine({ holidays }: { holidays: HolidayBalance }) {
+  const t = useT()
+  const n = Math.round(Math.abs(holidays.gap))
+  const [phrase, action] =
+    holidays.word === 'fair' ? [t('balance.fair'), null]
+    : holidays.word === 'over' ? [t('balance.holidays.over', { n }), t('balance.action.less')]
+    : [t('balance.holidays.under', { n }), t('balance.action.more')]
+  return (
+    <li className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5 text-[14px]">
+      <span className="min-w-[7rem] text-[var(--color-text-muted)]">
+        <span aria-hidden="true">🎉</span> {t('stats.col.feries')}
+      </span>
+      <span className="min-w-0 flex-1 basis-[10rem] font-medium">
+        {phrase}
+        {action && <span className="font-normal text-[var(--color-text-muted)]"> → {action}</span>}
+      </span>
+      <span className="w-full text-[12px] tabular-nums text-[var(--color-text-muted)] sm:w-auto">
+        {t('balance.holidays.detail', { points: holidays.points, share: fmtShare(holidays.share) })}
+      </span>
+    </li>
+  )
+}
+
 function DoctorCard({
   row, name, thresholds, excessIndicator,
 }: { row: DoctorBalance; name: string; thresholds: Settings['thresholds']; excessIndicator: ExcessChoice }) {
@@ -153,6 +178,7 @@ function DoctorCard({
                 </li>
               )
             })}
+            {row.holidays && <HolidayLine holidays={row.holidays} />}
           </ul>
           <MonthLine row={row} />
         </>

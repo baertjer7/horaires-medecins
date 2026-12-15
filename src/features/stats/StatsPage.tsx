@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { countsInStats, todayIso } from '../../domain/doctors'
 import { clipToStatsStart, computeEquity, samePeriodLastYear, statsPeriod } from '../../domain/stats'
 import type { Period } from '../../domain/stats'
+import { medalsReport } from '../../domain/medalsReport'
+import { mergeOrHistory, OR_HISTORY_FROM_YEAR, orHistoryDates } from '../../domain/medals'
 import { upcomingHolidays } from '../../domain/suggest'
 import { DEFAULT_SETTINGS } from '../../domain/types'
 import type { Assignment, Doctor, Settings } from '../../domain/types'
@@ -9,19 +11,21 @@ import { useT } from '../../i18n'
 import type { MessageKey } from '../../i18n'
 import { listDoctors } from '../../lib/api/doctors'
 import { getPublishedMonths } from '../../lib/api/months'
-import { getAssignments } from '../../lib/api/planning'
+import { getAssignments, getAssignmentsOnDates } from '../../lib/api/planning'
 import { getSettings } from '../../lib/api/settings'
 import DoctorSheet from './DoctorSheet'
 import EquityTable from './EquityTable'
 import type { EquityView } from './EquityTable'
 import LeaveStatsTable from './LeaveStatsTable'
+import MedalsTable from './MedalsTable'
 import UpcomingHolidays from './UpcomingHolidays'
 
-type Tab = 'equite' | 'conges' | 'feries'
+type Tab = 'equite' | 'conges' | 'medailles' | 'feries'
 
 const TABS: [Tab, MessageKey][] = [
   ['equite', 'stats.tab.equite'],
   ['conges', 'stats.tab.conges'],
+  ['medailles', 'stats.tab.medailles'],
   ['feries', 'stats.tab.feries'],
 ]
 
@@ -39,6 +43,8 @@ interface Loaded {
   settings: Settings
   /** Postes des seuls mois publiés ou clôturés. */
   assignments: Assignment[]
+  /** Shifts publiés des dates Or de toutes les années (dernier Noël / Nouvel An, rotation). */
+  orHistory: Assignment[]
 }
 
 const monthKey = (date: string) => date.slice(0, 7)
@@ -61,11 +67,21 @@ export default function StatsPage() {
       listDoctors(),
       getSettings(),
       getAssignments(`${thisYear - 2}-01-01`, `${thisYear}-12-31`),
-      getPublishedMonths(thisYear - 2, thisYear),
+      getPublishedMonths(OR_HISTORY_FROM_YEAR, thisYear + 1),
+      // L'historique est un plus : sans lui, « jamais » s'affiche et la rotation reste neutre.
+      Promise.resolve()
+        .then(() => getAssignmentsOnDates(orHistoryDates(OR_HISTORY_FROM_YEAR, thisYear + 1)))
+        .catch(() => [] as Assignment[]),
     ])
-      .then(([doctors, settings, all, published]) => {
+      .then(([doctors, settings, all, published, history]) => {
         if (!active) return
-        setData({ doctors, settings, assignments: all.filter((a) => published.has(monthKey(a.date))) })
+        const visible = (a: Assignment) => published.has(monthKey(a.date))
+        setData({
+          doctors,
+          settings,
+          assignments: all.filter(visible),
+          orHistory: mergeOrHistory((history ?? []).filter(visible), all.filter(visible)),
+        })
       })
       .catch(() => active && setError(true))
     return () => {
@@ -101,8 +117,24 @@ export default function StatsPage() {
       doctors,
       settings: data.settings,
       yearPeriod: statsPeriod(thisYear, data.settings.statsStart, today),
+      orHistory: data.orHistory.length > 0 ? data.orHistory : undefined,
     })
   }, [data, doctors, today, thisYear])
+
+  const medals = useMemo(
+    () =>
+      data
+        ? medalsReport({
+            assignments: data.assignments,
+            history: data.orHistory,
+            doctors: data.doctors,
+            settings: data.settings,
+            year,
+            today,
+          })
+        : null,
+    [data, year, today],
+  )
 
   const selectedDoctor = selected ? doctors.find((d) => d.id === selected) : undefined
 
@@ -168,6 +200,8 @@ export default function StatsPage() {
         </>
       ) : tab === 'conges' ? (
         <LeaveStatsTable year={year} doctors={doctors} />
+      ) : tab === 'medailles' ? (
+        medals && <MedalsTable report={medals} doctors={data.doctors} year={year} />
       ) : (
         <UpcomingHolidays items={upcoming} doctors={doctors} />
       )}

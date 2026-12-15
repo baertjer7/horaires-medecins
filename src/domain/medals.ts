@@ -113,6 +113,16 @@ export function orHistoryDates(fromYear: number, toYear: number): IsoDate[] {
   return out
 }
 
+/** Le 24/12, 25/12, 31/12 ou 01/01 de n'importe quelle année. */
+export const isOrDate = (date: IsoDate): boolean => OR_DAYS.includes(date.slice(5))
+
+/** Historique Or sans doublon (une ligne par date et poste) : les shifts Or déjà chargés par ailleurs complètent l'historique. */
+export function mergeOrHistory(...lists: Assignment[][]): Assignment[] {
+  const seen = new Map<string, Assignment>()
+  for (const list of lists) for (const a of list) if (isOrDate(a.date)) seen.set(`${a.date}|${a.post}`, a)
+  return [...seen.values()]
+}
+
 /** Dernière année où chaque médecin a tenu un shift ce jour-mois (24/12, par exemple), strictement avant l'année de `date`. */
 export function orLastYearsOnDay(history: Assignment[], date: IsoDate): Map<string, number> {
   const md = date.slice(5)
@@ -154,4 +164,59 @@ export function shiftLetters(posts: PostCode[]): ShiftLetter[] {
   if (has((p) => p.startsWith('N'))) out.push('N')
   if (has((p) => p === 'J3')) out.push('X')
   return out
+}
+
+// ─────────────────────────────────────────────────────────────── Carte « Mes fériés »
+
+export type HolidayStatus = 'fait' | 'prevu' | 'none'
+export interface MyHolidayRow extends YearHoliday { status: HolidayStatus; letters: ShiftLetter[] }
+
+export interface MyHolidaysYear {
+  rows: MyHolidayRow[]
+  /** Nombre de fériés tenus (faits ou prévus), par médaille. */
+  counts: Record<Medal, number>
+  /** Points de l'année civile, shifts prévus compris. */
+  yearPoints: number
+}
+
+/**
+ * Fériés d'une année civile d'un médecin : « fait » (date passée), « prévu » (aujourd'hui ou plus tard) ou rien,
+ * avec jour / nuit / X. `assignments` ne contient que ce que le médecin a le droit de voir (mois publiés).
+ */
+export function myHolidaysYear(input: {
+  assignments: Assignment[]
+  doctorId: string
+  year: number
+  today: IsoDate
+  overrides: Settings['holidayOverrides']
+}): MyHolidaysYear {
+  const { assignments, doctorId, year, today, overrides } = input
+  const mine = assignments.filter((a) => a.doctorId === doctorId)
+  const counts: Record<Medal, number> = { or: 0, argent: 0, bronze: 0 }
+  let yearPoints = 0
+  const rows = yearHolidays(year, overrides).map((h): MyHolidayRow => {
+    const posts = mine.filter((a) => a.date === h.date).map((a) => a.post)
+    if (posts.length === 0) return { ...h, status: 'none', letters: [] }
+    counts[h.medal] += 1
+    yearPoints += MEDAL_POINTS[h.medal] * posts.length
+    return { ...h, status: h.date < today ? 'fait' : 'prevu', letters: shiftLetters(posts) }
+  })
+  return { rows, counts, yearPoints }
+}
+
+/** Prochain férié (aujourd'hui compris) où le médecin a un shift, dans l'année en cours ou la suivante ; `null` si aucun. */
+export function nextPlannedHoliday(input: {
+  assignments: Assignment[]
+  doctorId: string
+  today: IsoDate
+  overrides: Settings['holidayOverrides']
+}): YearHoliday | null {
+  const { assignments, doctorId, today, overrides } = input
+  const mine = new Set(assignments.filter((a) => a.doctorId === doctorId).map((a) => a.date))
+  const year = Number(today.slice(0, 4))
+  for (const y of [year, year + 1]) {
+    const next = yearHolidays(y, overrides).find((h) => h.date >= today && mine.has(h.date))
+    if (next) return next
+  }
+  return null
 }

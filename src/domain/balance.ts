@@ -129,6 +129,16 @@ export function penibiliteWord(ib: IndicatorBalance, thresholds: Thresholds): Pe
   return 'ok'
 }
 
+export type PenibiliteCardWord = 'ok' | 'heavy1' | 'heavy2' | 'light1' | 'light2'
+
+/** Pénibilité normalisée d'un médecin en mots (1 = la moyenne) : seuils pen_orange (un peu) et pen_rouge (plus). `null` : pas de donnée. */
+export function penibiliteCardWord(value: number | null, thresholds: Thresholds): PenibiliteCardWord | null {
+  if (value === null) return null
+  const level = penibiliteExcessLevel(value - 1, thresholds)
+  if (level === 0) return 'ok'
+  return `${level > 0 ? 'heavy' : 'light'}${Math.abs(level) === 1 ? 1 : 2}` as PenibiliteCardWord
+}
+
 /** Écart en shifts, ou `null` s'il n'y a ni cible ni shift. */
 function gapInShifts(done: number | undefined, posts: number | undefined, targetPct: number | undefined): number | null {
   if (done === undefined || !posts || targetPct === undefined) return null

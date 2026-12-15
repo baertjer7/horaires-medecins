@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fmtDelta, fmtEuro, fmtHours, fmtPct, fmtRate, fmtRates, fmtScore } from './format'
+import { fmtDelta, fmtEuro, fmtHours, fmtPct, fmtRate, fmtRates, fmtScore, fmtShare } from './format'
 
 describe('format', () => {
   it('fmtPct : « — » si non calculable, sinon entier et « % »', () => {
@@ -42,5 +42,13 @@ describe('fmtHours selon la langue', () => {
     expect(fmtRate(90, 'nl')).toBe('90\u00a0€/u')
     expect(fmtRates([90, 95])).toBe('90 / 95\u00a0€/h')
     expect(fmtRates([])).toBe('—')
+  })
+})
+
+describe('fmtShare', () => {
+  it('une décimale au plus, virgule', () => {
+    expect(fmtShare(4)).toBe('4')
+    expect(fmtShare(13 / 3)).toBe('4,3')
+    expect(fmtShare(null)).toBe('—')
   })
 })

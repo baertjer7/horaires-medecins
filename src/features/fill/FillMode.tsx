@@ -4,14 +4,16 @@ import { datesOfMonth, weekday } from '../../domain/calendar'
 import { countsInStats } from '../../domain/doctors'
 import { balancePeriod, doctorBalances, excessCells, isMonthComplete } from '../../domain/balance'
 import type { Period } from '../../domain/stats'
+import { mergeOrHistory, OR_HISTORY_FROM_YEAR, orHistoryDates } from '../../domain/medals'
 import { rankCandidates, upcomingHolidays } from '../../domain/suggest'
 import type { Assignment, Desideratum, Doctor, IsoDate, LeaveRequest, PostCode, Settings } from '../../domain/types'
 import { monthHasConcludedExchanges } from '../../lib/api/exchanges'
 import { setMonthStatus } from '../../lib/api/months'
 import type { MonthInfo, MonthStatus } from '../../lib/api/months'
-import { getAssignments, setAssignment } from '../../lib/api/planning'
+import { getAssignments, getAssignmentsOnDates, setAssignment } from '../../lib/api/planning'
 import { holidayName, monthNames, useLang, useT, weekdayNames } from '../../i18n'
 import type { Lang, MessageKey } from '../../i18n'
+import Medal from '../../components/Medal'
 import MonthGrid from '../planning/MonthGrid'
 import type { EmptyPost } from '../planning/MonthGrid'
 import BalancePanel from './BalancePanel'
@@ -40,6 +42,8 @@ export interface FillModeProps {
 interface YearData {
   current: Assignment[]
   last: Assignment[]
+  /** Shifts des dates Or (24/12, 25/12, 31/12, 01/01) de toutes les années : rotation de Noël / Nouvel An. */
+  orHistory: Assignment[]
 }
 
 const yearRange = (y: number): [IsoDate, IsoDate] => [`${y}-01-01`, `${y}-12-31`]
@@ -103,8 +107,15 @@ export default function FillMode({
 
   useEffect(() => {
     let active = true
-    Promise.all([getAssignments(...yearRange(year)), getAssignments(...yearRange(year - 1))])
-      .then(([current, last]) => active && setYearData({ current, last }))
+    Promise.all([
+      getAssignments(...yearRange(year)),
+      getAssignments(...yearRange(year - 1)),
+      // L'historique est un plus : s'il manque, les suggestions retombent sur le classement habituel.
+      Promise.resolve()
+        .then(() => getAssignmentsOnDates(orHistoryDates(OR_HISTORY_FROM_YEAR, year + 1)))
+        .catch(() => null),
+    ])
+      .then(([current, last, orHistory]) => active && setYearData({ current, last, orHistory: mergeOrHistory(orHistory ?? [], current, last) }))
       .catch(() => active && setError('fill.yearLoadError'))
     return () => {
       active = false
@@ -132,6 +143,14 @@ export default function FillMode({
   const yearAssignments = useMemo(() => {
     if (!yearData) return null
     const outside = [...yearData.last, ...yearData.current].filter((a) => a.date < monthFrom || a.date > monthTo)
+    const inside = assignments.filter((a) => a.date >= monthFrom && a.date <= monthTo)
+    return [...outside, ...inside]
+  }, [yearData, assignments, monthFrom, monthTo])
+
+  /** Historique des dates Or, avec l'état vivant du mois affiché (une case Or vient d'être attribuée). `undefined` : pas chargé. */
+  const orHistory = useMemo(() => {
+    if (!yearData || yearData.orHistory.length === 0) return undefined
+    const outside = yearData.orHistory.filter((a) => a.date < monthFrom || a.date > monthTo)
     const inside = assignments.filter((a) => a.date >= monthFrom && a.date <= monthTo)
     return [...outside, ...inside]
   }, [yearData, assignments, monthFrom, monthTo])
@@ -180,8 +199,9 @@ export default function FillMode({
       desiderata,
       settings,
       yearPeriod: cumulative,
+      orHistory,
     })
-  }, [selected, yearAssignments, yearData, doctors, validatedLeaves, desiderata, settings, cumulative])
+  }, [selected, yearAssignments, yearData, doctors, validatedLeaves, desiderata, settings, cumulative, orHistory])
 
   // Le titulaire actuel reste toujours proposé, même hors de sa période.
   const externals = useMemo(
@@ -215,8 +235,9 @@ export default function FillMode({
       doctors,
       settings,
       yearPeriod: cumulative,
+      orHistory,
     })
-  }, [yearAssignments, yearData, monthFrom, doctors, settings, cumulative])
+  }, [yearAssignments, yearData, monthFrom, doctors, settings, cumulative, orHistory])
 
   const currentHolder = selected ? holderOf(assignments, selected.date, selected.post) : null
   const partnerPost = selected ? DAY_PARTNER[selected.post] : undefined
@@ -338,6 +359,7 @@ export default function FillMode({
                   return (
                     <li key={h.date} className="py-2 text-[13px]">
                       <p className="font-medium">
+                        {h.medal && <><Medal medal={h.medal} />{' '}</>}
                         {holidayName(h.label, lang)}{' '}
                         <span className="font-normal text-[var(--color-text-muted)]">· {shortDate(h.date, lang)}</span>
                       </p>
@@ -349,10 +371,14 @@ export default function FillMode({
                       </p>
                       {h.suggestedDoctorId && (
                         <p>
-                          {t('fill.suggestion', {
-                            name: name(h.suggestedDoctorId),
-                            count: holidaysThisYearLabel(count, lang),
-                          })}
+                          {h.suggestedLastYear === undefined
+                            ? t('fill.suggestion', {
+                                name: name(h.suggestedDoctorId),
+                                count: holidaysThisYearLabel(count, lang),
+                              })
+                            : h.suggestedLastYear === null
+                              ? t('fill.suggestion.orNever', { name: name(h.suggestedDoctorId) })
+                              : t('fill.suggestion.or', { name: name(h.suggestedDoctorId), year: h.suggestedLastYear })}
                         </p>
                       )}
                     </li>

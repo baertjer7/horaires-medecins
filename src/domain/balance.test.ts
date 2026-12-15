@@ -494,3 +494,16 @@ describe('ligne Fériés (points)', () => {
     expect(r.rows[0].holidays).toBeNull()
   })
 })
+
+describe('penibiliteCardWord', () => {
+  it('dans la moyenne, un peu / plus lourd, un peu / plus léger', async () => {
+    const { penibiliteCardWord } = await import('./balance')
+    expect(penibiliteCardWord(null, T)).toBeNull()
+    expect(penibiliteCardWord(1.02, T)).toBe('ok')
+    expect(penibiliteCardWord(0.97, T)).toBe('ok')
+    expect(penibiliteCardWord(1.05, T)).toBe('heavy1')
+    expect(penibiliteCardWord(1.12, T)).toBe('heavy2')
+    expect(penibiliteCardWord(0.94, T)).toBe('light1')
+    expect(penibiliteCardWord(0.85, T)).toBe('light2')
+  })
+})

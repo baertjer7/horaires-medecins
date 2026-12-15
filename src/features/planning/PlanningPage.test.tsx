@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS } from '../../domain/types'
 import { I18nProvider } from '../../i18n'
 import PlanningPage from './PlanningPage'
 
-const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn(), setAssignment: vi.fn() }))
+const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn(), setAssignment: vi.fn(), getAssignmentsOnDates: vi.fn(async (): Promise<unknown[]> => []) }))
 const monthsApi = vi.hoisted(() => ({ getMonth: vi.fn(), setMonthStatus: vi.fn() }))
 const settingsApi = vi.hoisted(() => ({ getSettings: vi.fn(), saveSettings: vi.fn() }))
 const doctorsApi = vi.hoisted(() => ({ listDoctors: vi.fn() }))

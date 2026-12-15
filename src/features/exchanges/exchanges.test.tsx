@@ -21,7 +21,7 @@ const exchangesApi = vi.hoisted(() => ({
   listUpcomingPosts: vi.fn(),
 }))
 const notificationsApi = vi.hoisted(() => ({ listNotifications: vi.fn(), markRead: vi.fn() }))
-const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn(), setAssignment: vi.fn() }))
+const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn(), setAssignment: vi.fn(), getAssignmentsOnDates: vi.fn(async (): Promise<unknown[]> => []) }))
 const monthsApi = vi.hoisted(() => ({ getMonth: vi.fn(), setMonthStatus: vi.fn() }))
 const settingsApi = vi.hoisted(() => ({ getSettings: vi.fn(), saveSettings: vi.fn() }))
 const doctorsApi = vi.hoisted(() => ({ listDoctors: vi.fn() }))

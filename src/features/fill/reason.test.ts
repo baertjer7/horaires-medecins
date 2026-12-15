@@ -93,3 +93,15 @@ describe('postTitle', () => {
     expect(postTitle('2027-01-09', 'J2', 'fr')).toBe('samedi 9 janvier — Shift 2 jour')
   })
 })
+
+describe('férié Or : rotation', () => {
+  const or = { indicator: 'pctHoliday' as const, before: 0, target: 3, holidayPoints: 6 }
+  it('jamais fait, ou l’année du dernier', () => {
+    expect(reasonLabel(cand({ ...or, orLastYear: null }), 'fr')).toBe('jamais fait ce férié · 6 points sur 12 mois')
+    expect(reasonLabel(cand({ ...or, orLastYear: 2024 }), 'fr')).toBe('dernier : 2024 · 6 points sur 12 mois')
+    expect(reasonLabel(cand({ ...or, orLastYear: 2024 }), 'nl')).toBe('laatste: 2024 · 6 punten in 12 maanden')
+  })
+  it('même sans écart calculable', () => {
+    expect(reasonLabel(cand({ ...or, before: null, orLastYear: null }), 'fr')).toBe('jamais fait ce férié · 6 points sur 12 mois')
+  })
+})

@@ -6,7 +6,7 @@ import type { Assignment, Doctor } from '../../domain/types'
 import { I18nProvider } from '../../i18n'
 import AlertsPage from './AlertsPage'
 
-const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn() }))
+const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn(), getAssignmentsOnDates: vi.fn(async (): Promise<unknown[]> => []) }))
 const leaveApi = vi.hoisted(() => ({ getValidatedLeaves: vi.fn(), getAllDesiderata: vi.fn() }))
 const alertsApi = vi.hoisted(() => ({ listDismissedSignatures: vi.fn(), dismissAlert: vi.fn() }))
 const doctorsApi = vi.hoisted(() => ({ listDoctors: vi.fn() }))

@@ -9,7 +9,7 @@ import { I18nProvider } from '../../i18n'
 import PlanningPage from '../planning/PlanningPage'
 import FillMode from './FillMode'
 
-const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn(), setAssignment: vi.fn() }))
+const planningApi = vi.hoisted(() => ({ getAssignments: vi.fn(), setAssignment: vi.fn(), getAssignmentsOnDates: vi.fn(async (): Promise<unknown[]> => []) }))
 const monthsApi = vi.hoisted(() => ({ getMonth: vi.fn(), setMonthStatus: vi.fn() }))
 const settingsApi = vi.hoisted(() => ({ getSettings: vi.fn(), saveSettings: vi.fn() }))
 const doctorsApi = vi.hoisted(() => ({ listDoctors: vi.fn() }))
@@ -132,6 +132,23 @@ describe('mode « Modifier » du Planning', () => {
     expect(planningApi.getAssignments).toHaveBeenCalledWith('2026-01-01', '2026-12-31')
     expect(screen.getByRole('button', { name: 'Terminé' })).toBeInTheDocument()
     expect(screen.getByText('Fériés à venir')).toBeInTheDocument()
+  })
+
+  it('« Fériés à venir » : médaille de chaque férié, rotation pour l’Or (jamais fait d’abord)', async () => {
+    // Le 1er janvier : Bernard l'a fait en 2025, Martin en 2023, Leroy jamais → Leroy est suggéré.
+    planningApi.getAssignmentsOnDates.mockResolvedValue([
+      a('2025-01-01', 'J1', 'd1'), a('2023-01-01', 'J1', 'd0'),
+    ])
+    renderPage()
+    await enterEditMode()
+    expect(planningApi.getAssignmentsOnDates).toHaveBeenCalledWith(expect.arrayContaining(['2025-01-01', '2026-12-25']))
+    const upcoming = (await screen.findByText('Fériés à venir')).closest('details')!
+    const newYear = within(upcoming).getByText(/Jour de l.An/).closest('li')!
+    expect(within(newYear).getByText('Or')).toBeInTheDocument()
+    expect(newYear).toHaveTextContent('Suggestion : Leroy (jamais ce férié)')
+    const easter = within(upcoming).getByText('Lundi de Pâques').closest('li')!
+    expect(within(easter).getByText('Argent')).toBeInTheDocument()
+    expect(easter).not.toHaveTextContent('jamais ce férié')
   })
 
   it('toucher un samedi vide → bulle : médecins par ordre alphabétique, extérieurs à part', async () => {
