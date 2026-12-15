@@ -48,7 +48,7 @@ describe('structuralTargets', () => {
     const t = structuralTargets({ from: '2027-01-01', to: '2027-12-31' }, S)
     expect(t.pctNight).toBeCloseTo(42.105, 2)
     expect(t.pctWeekend).toBeCloseTo(34.6, 1)
-    expect(t.penibilite).toBeCloseTo(1.294, 2)
+    expect(t.penibilite).toBeCloseTo(1.301, 2)
     expect(t.pctHoliday).toBeCloseTo(3.3, 1)
   })
 })

@@ -30,6 +30,7 @@ export interface Assignment {
 export interface Coefficients {
   ferie: number
   weekend: number
+  long_weekend: number
   lundi: number
   vendredi: number
   nuit_semaine: number
@@ -57,7 +58,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   postHours: { J1: 12, J2: 12, J3: 9, N1: 12, N2: 12 },
   coefficients: {
-    ferie: 2.0, weekend: 1.5, lundi: 1.3, vendredi: 1.2,
+    ferie: 2.0, weekend: 1.5, long_weekend: 1.75, lundi: 1.3, vendredi: 1.2,
     nuit_semaine: 1.2, mercredi: 1.1, mardi: 1.0, jeudi: 1.0,
   },
   holidayOverrides: { added: [], removed: [] },

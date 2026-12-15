@@ -313,13 +313,13 @@ Pour un mois antérieur à la date de début des statistiques, le tableau affich
   {
     id: 'admin-cibles',
     audience: 'admin',
-    q: 'D’où viennent les cibles (42 %, 35 %, 1,29) ?',
+    q: 'D’où viennent les cibles (42 %, 35 %, 1,30) ?',
     a: `Une cible est la valeur qu'aurait chaque médecin si tous les shifts de la période étaient répartis à parts égales. Elle se calcule sur toutes les heures théoriques (cinq shifts chaque jour, week-ends et fériés compris), avec les durées et les coefficients de « Réglages ».
 
 Avec les réglages actuels, sur une année :
 - « Nuits » : environ 42 % des heures sont des heures de nuit ;
 - « Week-ends » : environ 35 % des heures tombent un week-end ;
-- « Pénibilité » : environ 1,29 en moyenne (coefficient moyen d'une heure prestée).
+- « Pénibilité » : environ 1,30 en moyenne (coefficient moyen d'une heure prestée).
 
 Un médecin à temps plein qui reçoit sa part équitable se retrouve donc près de ces trois chiffres. Les chiffres exacts changent avec les durées des shifts, les coefficients et le calendrier de l'année ; ils sont affichés dans le titre du tableau.
 
@@ -423,7 +423,7 @@ Pour un mois antérieur à cette date, le tableau « Vers où on va » n'a pas d
     q: 'Que contiennent les réglages ?',
     a: `« Gestion » › « Réglages » :
 - « Durées des shifts » : les heures de chaque shift, utilisées par toutes les statistiques ;
-- « Coefficients de pénibilité » : le plus élevé des coefficients applicables à un shift est retenu ;
+- « Coefficients de pénibilité » : le plus élevé des coefficients applicables à un shift est retenu. « Long week-end » (1,75 par défaut) s'applique au week-end collé à un jour férié tombant un vendredi ou un lundi : le vendredi soir, le samedi et le dimanche pour un lundi férié ; le samedi et le dimanche pour un vendredi férié. Le jour férié lui-même garde son coefficient « Jour férié » ;
 - « Jours fériés » : retirer ou ajouter une date ;
 - « Vacances scolaires » : pour les statistiques de congés ;
 - « Seuils de couleur » : à partir de quel écart une valeur est colorée en orange ou en rouge ;

@@ -583,6 +583,7 @@ export const fr = {
   'settings.coef.hint': 'Le plus élevé des coefficients applicables à un shift est retenu.',
   'settings.coef.ferie': 'Jour férié',
   'settings.coef.weekend': 'Week-end',
+  'settings.coef.long_weekend': 'Long week-end',
   'settings.coef.day': '{day} (jour)',
   'settings.coef.nuit_semaine': 'Nuit du lundi au jeudi',
   'settings.holidays.title': 'Jours fériés',

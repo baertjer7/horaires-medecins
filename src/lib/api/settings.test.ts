@@ -25,6 +25,14 @@ describe('settings', () => {
     expect(s.thresholds).toEqual(DEFAULT_SETTINGS.thresholds)
   })
 
+  it('un objet coefficients en base sans long_weekend reçoit 1.75', async () => {
+    const { long_weekend: _omit, ...legacy } = DEFAULT_SETTINGS.coefficients
+    select.mockResolvedValue({ data: [{ key: 'coefficients', value: { ...legacy, lundi: 1.4 } }], error: null })
+    const s = await getSettings()
+    expect(s.coefficients.long_weekend).toBe(1.75)
+    expect(s.coefficients.lundi).toBe(1.4)
+  })
+
   it('stats_start vaut 2026-12-01 par défaut, et la valeur en base la remplace', async () => {
     select.mockResolvedValue({ data: [], error: null })
     expect((await getSettings()).statsStart).toBe('2026-12-01')

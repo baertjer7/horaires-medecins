@@ -1,4 +1,4 @@
-import { belgianHolidays, datesOfMonth, isHolidayPost, isWeekendPost, partOf, postHours } from './calendar'
+import { holidaysAround, datesOfMonth, isHolidayPost, isWeekendPost, partOf, postHours } from './calendar'
 import { countsInStats } from './doctors'
 import { coefficientFor } from './penibilite'
 import { clipToStatsStart, computeEquity, type DoctorMetrics, type Period } from './stats'
@@ -58,9 +58,7 @@ export function structuralTargets(period: Period, settings: Settings): Targets {
   const holidays = new Map<IsoDate, string>()
   const y1 = Number(period.from.slice(0, 4))
   const y2 = Number(period.to.slice(0, 4))
-  for (let y = y1; y <= y2; y++) {
-    for (const [d, label] of belgianHolidays(y, settings.holidayOverrides)) holidays.set(d, label)
-  }
+  for (const [d, label] of holidaysAround(y1, y2, settings.holidayOverrides)) holidays.set(d, label)
   let total = 0, night = 0, weekend = 0, holiday = 0, weighted = 0
   for (let y = y1; y <= y2; y++) {
     for (let m = 1; m <= 12; m++) {
@@ -220,7 +218,7 @@ export function excessCells(input: {
   }
   const first = `${year}-${pad(month)}-01`
   const last = monthEnd(year, month)
-  const holidays = belgianHolidays(year, settings.holidayOverrides)
+  const holidays = holidaysAround(year, year, settings.holidayOverrides)
   const out = new Map<string, Exclude<ExcessLevel, 0>>()
   for (const a of assignments) {
     if (a.doctorId === null || a.date < first || a.date > last) continue

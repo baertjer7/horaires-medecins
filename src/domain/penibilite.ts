@@ -1,4 +1,4 @@
-import { isHolidayPost, isWeekendPost, partOf, weekday } from './calendar'
+import { isHolidayPost, isLongWeekendPost, isWeekendPost, partOf, weekday } from './calendar'
 import type { Coefficients, IsoDate, PostCode } from './types'
 
 /** Coefficient de pénibilité d'un poste : le plus élevé des coefficients applicables. */
@@ -12,6 +12,7 @@ export function coefficientFor(
   const applicable: number[] = []
   if (isHolidayPost(date, post, holidays)) applicable.push(coeffs.ferie)
   if (isWeekendPost(date, post)) applicable.push(coeffs.weekend)
+  if (isLongWeekendPost(date, post, holidays)) applicable.push(coeffs.long_weekend)
   if (partOf(post) === 'nuit') {
     // Nuit lundi → jeudi ; vendredi/samedi/dimanche sont couverts par le week-end.
     if (wd <= 4) applicable.push(coeffs.nuit_semaine)

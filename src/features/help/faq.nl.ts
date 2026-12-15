@@ -308,13 +308,13 @@ Voor een maand vóór de startdatum van de statistieken staat er "Statistieken v
   {
     id: 'admin-cibles',
     audience: 'admin',
-    q: 'Waar komen de doelen vandaan (42 %, 35 %, 1,29)?',
+    q: 'Waar komen de doelen vandaan (42 %, 35 %, 1,30)?',
     a: `Een doel is de waarde die elke arts zou hebben als alle shifts van de periode gelijk verdeeld waren. Het wordt berekend op alle theoretische uren (vijf shifts per dag, weekends en feestdagen inbegrepen), met de duur en de coëfficiënten uit "Instellingen".
 
 Met de huidige instellingen, over een jaar:
 - "Nachten": ongeveer 42 % van de uren zijn nachturen;
 - "Weekends": ongeveer 35 % van de uren valt in een weekend;
-- "Zwaarte": ongeveer 1,29 gemiddeld (gemiddelde coëfficiënt van een gepresteerd uur).
+- "Zwaarte": ongeveer 1,30 gemiddeld (gemiddelde coëfficiënt van een gepresteerd uur).
 
 Een voltijdse arts die zijn billijk deel krijgt, zit dus dicht bij die drie cijfers. De exacte cijfers veranderen met de duur van de shifts, de coëfficiënten en de kalender van het jaar; ze staan in de titel van de tabel.
 
@@ -418,7 +418,7 @@ Voor een maand vóór die datum heeft de tabel "Waar gaan we naartoe" geen doele
     q: 'Wat staat er in de instellingen?',
     a: `"Beheer" › "Instellingen":
 - "Duur van de shifts": de uren van elke shift, gebruikt door alle statistieken;
-- "Zwaarte-coëfficiënten": de hoogste toepasselijke coëfficiënt voor een shift wordt gebruikt;
+- "Zwaarte-coëfficiënten": de hoogste toepasselijke coëfficiënt voor een shift wordt gebruikt. "Lang weekend" (standaard 1,75) geldt voor het weekend naast een feestdag op vrijdag of maandag: vrijdagnacht, zaterdag en zondag bij een feestdag op maandag; zaterdag en zondag bij een feestdag op vrijdag. De feestdag zelf behoudt zijn coëfficiënt "Feestdag";
 - "Feestdagen": een datum verwijderen of toevoegen;
 - "Schoolvakanties": voor de verlofstatistieken;
 - "Kleurdrempels": vanaf welk verschil een waarde oranje of rood kleurt;

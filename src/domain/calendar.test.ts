@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addDays, isCalendarDate, belgianHolidays, datesOfMonth, easterSunday, isHolidayPost, isWeekendPost, partOf, postHours, weekday,
+  addDays, isCalendarDate, belgianHolidays, holidaysAround, isLongWeekendPost, datesOfMonth, easterSunday, isHolidayPost, isWeekendPost, partOf, postHours, weekday,
 } from './calendar'
 import { DEFAULT_SETTINGS } from './types'
 
@@ -72,5 +72,26 @@ describe('dates', () => {
     expect(datesOfMonth(2027, 12)[30]).toBe('2027-12-31')
     expect(addDays('2027-12-31', 1)).toBe('2028-01-01')
     expect(addDays('2027-03-01', -1)).toBe('2027-02-28')
+  })
+})
+
+describe('isLongWeekendPost / holidaysAround', () => {
+  const h = new Map([['2027-03-29', 'Lundi de Pâques'], ['2026-12-25', 'Noël']])
+  it('lundi férié → ven N, sam, dim', () => {
+    expect(isLongWeekendPost('2027-03-26', 'N1', h)).toBe(true)
+    expect(isLongWeekendPost('2027-03-26', 'J1', h)).toBe(false)
+    expect(isLongWeekendPost('2027-03-27', 'J1', h)).toBe(true)
+    expect(isLongWeekendPost('2027-03-28', 'N2', h)).toBe(true)
+    expect(isLongWeekendPost('2027-03-29', 'J1', h)).toBe(false)
+  })
+  it('vendredi férié → sam, dim', () => {
+    expect(isLongWeekendPost('2026-12-26', 'J1', h)).toBe(true)
+    expect(isLongWeekendPost('2026-12-27', 'N1', h)).toBe(true)
+    expect(isLongWeekendPost('2026-12-25', 'N1', h)).toBe(false)
+  })
+  it('holidaysAround inclut les années voisines', () => {
+    const m = holidaysAround(2027, 2027, { added: [], removed: [] })
+    expect(m.has('2028-01-01')).toBe(true)
+    expect(m.has('2026-12-25')).toBe(true)
   })
 })
