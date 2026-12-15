@@ -316,7 +316,7 @@ export default function PlanningPage() {
 
   return (
     <div
-      className={`mx-auto ${isEditing ? 'max-w-6xl' : 'max-w-3xl'} ${highlightedDoctors.length > 0 ? 'pb-32 lg:pb-20' : ''}`}
+      className={`mx-auto ${isEditing ? 'max-w-6xl' : 'max-w-3xl'} ${highlightedDoctors.length > 0 ? 'pb-[calc(var(--floating-stack-offset)+var(--space-6))]' : ''}`}
     >
       <div className="flex h-11 items-center justify-end gap-1 px-2">
         {canEdit && (

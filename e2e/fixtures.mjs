@@ -200,6 +200,11 @@ const CORS = {
 
 /** Répond à toute requête vers l'origine Supabase (REST, auth, RPC) avec les données fictives. */
 export async function interceptSupabase(context) {
+  // Filet : rien ne sort vers un autre hôte que le serveur local (pas de DNS réel en CI) ;
+  // déclaré en premier, donc moins prioritaire que les routes ci-dessous.
+  await context.route((url) => !['127.0.0.1', 'localhost'].includes(url.hostname) && url.hostname !== new URL(SUPABASE_URL).hostname, (route) => route.abort())
+  // Realtime (WebSocket) : refusé proprement, l'app fonctionne sans.
+  await context.routeWebSocket(/exemple\.supabase\.co/, (ws) => ws.close())
   await context.route(`${SUPABASE_URL}/**`, async (route) => {
     const req = route.request()
     const url = new URL(req.url())

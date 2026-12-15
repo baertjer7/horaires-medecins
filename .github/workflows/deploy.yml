@@ -29,7 +29,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          # Dernier Node 22 : e2e/largeur.mjs importe des .ts (suppression de types native, Node >= 22.18).
+          node-version: '22.x'
           cache: npm
       - run: npm ci
       - run: npm test

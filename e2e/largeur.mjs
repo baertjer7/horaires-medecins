@@ -69,6 +69,31 @@ const settle = async (page) => {
   await page.waitForTimeout(250)
 }
 
+/**
+ * Le contenu attendu est bien là : un écran vide, en chargement ou en erreur mesurerait « 0 débordement »
+ * sans rien prouver. Titre visible, éléments attendus (`has`), ni texte de chargement ni alerte.
+ */
+async function missingContent(page, L, screen) {
+  return page.evaluate(
+    ([has, loading]) => {
+      const visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'
+      const problems = []
+      if (![...document.querySelectorAll('h1')].some(visible)) problems.push('aucun titre h1 visible')
+      for (const selector of has) {
+        if (![...document.querySelectorAll(selector)].some(visible)) problems.push(`rien de visible pour « ${selector} »`)
+      }
+      for (const el of document.querySelectorAll('[role=alert]')) {
+        if (visible(el)) problems.push(`alerte visible : « ${el.textContent.trim().slice(0, 80)} »`)
+      }
+      if ([...document.querySelectorAll('body *')].some((el) => el.children.length === 0 && visible(el) && el.textContent.trim() === loading)) {
+        problems.push(`texte de chargement « ${loading} » encore visible`)
+      }
+      return problems
+    },
+    [screen.has ?? [], L['common.loading']],
+  )
+}
+
 /** Les écrans à parcourir ; `setup` prépare l'état (onglet, mode, fenêtre ouverte) avant la mesure. */
 function screens(L) {
   const tabs = async (page) => {
@@ -77,10 +102,11 @@ function screens(L) {
     return { tabList, n }
   }
   return [
-    { name: 'planning', hash: '#/planning' },
+    { name: 'planning', hash: '#/planning', has: ['button.planning-post'] },
     {
       name: 'planning › mis en avant',
       hash: '#/planning',
+      has: ['button.planning-post', 'section.fixed li'],
       setup: async (page) => {
         // Met plusieurs médecins en avant : la barre doit passer à la ligne.
         const cells = page.locator('button.planning-post')
@@ -91,6 +117,7 @@ function screens(L) {
     {
       name: 'planning › Modifier',
       hash: '#/planning',
+      has: ['button.planning-post', 'main table, main ul li'],
       setup: async (page) => {
         await page.getByRole('button', { name: L['planning.edit'], exact: true }).click()
         await settle(page)
@@ -99,6 +126,7 @@ function screens(L) {
     {
       name: 'planning › Modifier › bulle',
       hash: '#/planning',
+      has: ['[role=dialog] button'],
       setup: async (page) => {
         await page.getByRole('button', { name: L['planning.edit'], exact: true }).click()
         await settle(page)
@@ -106,40 +134,45 @@ function screens(L) {
         await page.getByRole('dialog').waitFor()
       },
     },
-    { name: 'échanges', hash: '#/echanges', each: 'tab' },
-    { name: 'mes congés', hash: '#/mes-conges' },
-    { name: 'impression', hash: '#/imprimer/2026/12' },
-    { name: 'gestion', hash: '#/gestion' },
-    { name: 'gestion › statistiques', hash: '#/gestion/statistiques', each: 'tab' },
+    { name: 'échanges', hash: '#/echanges', each: 'tab', has: ['[role=tab]', '[role=tabpanel]'] },
+    { name: 'mes congés', hash: '#/mes-conges', has: ['main button'] },
+    { name: 'mot de passe', hash: '#/mot-de-passe', has: ['form input'] },
+    { name: 'impression', hash: '#/imprimer/2026/12', has: ['table, [role=table]'] },
+    { name: 'gestion', hash: '#/gestion', has: ['main ul li'] },
+    { name: 'gestion › statistiques', hash: '#/gestion/statistiques', each: 'tab', has: ['main ul li'] },
     {
       name: 'gestion › statistiques › vue moyenne',
       hash: '#/gestion/statistiques',
+      has: ['main ul li'],
       setup: async (page) => page.getByLabel(L['stats.view'], { exact: true }).selectOption('moyenne'),
     },
     {
       name: 'gestion › statistiques › vue comparaison',
       hash: '#/gestion/statistiques',
+      has: ['main ul li'],
       setup: async (page) => page.getByLabel(L['stats.view'], { exact: true }).selectOption('comparaison'),
     },
     {
       name: 'gestion › statistiques › fiche médecin',
       hash: '#/gestion/statistiques',
+      has: ['[role=dialog] li'],
       setup: async (page) => {
         await page.locator('button:visible', { hasText: 'Vandermeersch-Longuet' }).first().click()
         await page.getByRole('dialog').waitFor()
       },
     },
-    { name: 'gestion › alertes', hash: '#/gestion/alertes' },
-    { name: 'gestion › médecins', hash: '#/gestion/medecins' },
-    { name: 'gestion › réglages', hash: '#/gestion/reglages' },
-    { name: 'gestion › congés', hash: '#/gestion/conges' },
-    { name: 'gestion › journal', hash: '#/gestion/journal' },
+    { name: 'gestion › alertes', hash: '#/gestion/alertes', has: ['main section'] },
+    { name: 'gestion › médecins', hash: '#/gestion/medecins', has: ['main ul li'] },
+    { name: 'gestion › réglages', hash: '#/gestion/reglages', has: ['main input'] },
+    { name: 'gestion › congés', hash: '#/gestion/conges', has: ['main li'] },
+    { name: 'gestion › journal', hash: '#/gestion/journal', has: ['main li, main tr'] },
   ].map((s) => ({ ...s, tabs }))
 }
 
-async function runScreen(page, origin, screen, label, failures) {
+async function runScreen(page, origin, screen, label, failures, L) {
   const measureNow = async (suffix = '') => {
     await settle(page)
+    for (const p of await missingContent(page, L, screen)) failures.push(`${label} ${screen.name}${suffix} : contenu absent, ${p}`)
     const problems = await page.evaluate(measure)
     for (const p of problems) failures.push(`${label} ${screen.name}${suffix} : ${p}`)
   }
@@ -266,7 +299,7 @@ try {
       console.log(`${label}`)
       for (const screen of screens(L)) {
         try {
-          await runScreen(page, preview.origin, screen, label, failures)
+          await runScreen(page, preview.origin, screen, label, failures, L)
         } catch (e) {
           failures.push(`${label} ${screen.name} : ${String(e.message).split('\n')[0]}`)
         }
@@ -291,8 +324,8 @@ try {
     page.on('pageerror', (e) => failures.push(`${label} erreur de page : ${e.message}`))
     console.log(label)
     try {
-      await runScreen(page, preview.origin, { name: 'connexion', hash: '#/connexion' }, label, failures)
-      if ((await page.getByRole('button').count()) === 0) failures.push(`${label} connexion : page vide`)
+      await runScreen(page, preview.origin, { name: 'connexion', hash: '#/connexion', has: ['form input', 'form button'] }, label, failures, LANGS[lang])
+      
     } catch (e) {
       failures.push(`${label} connexion : ${String(e.message).split('\n')[0]}`)
     }
