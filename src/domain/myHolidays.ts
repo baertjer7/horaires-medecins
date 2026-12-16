@@ -2,10 +2,10 @@ import { balancePeriod, penibiliteCardWord } from './balance'
 import type { PenibiliteCardWord } from './balance'
 import { countsInStats } from './doctors'
 import {
-  holidayGapWord, holidayShare, lastWorkedYear, myHolidaysYear, nextPlannedHoliday, shiftLetters,
+  holidayGapWord, holidayShare, lastWorkedYear, myHolidaysYear, nextPlannedHoliday,
 } from './medals'
-import type { HolidayWord, Medal, MyHolidayRow, OrKey, ShiftLetter, YearHoliday } from './medals'
-import { longWeekendShare, longWeekendsTouching, longWeekendWorkers } from './longWeekends'
+import type { HolidayWord, Medal, MyHolidayRow, OrKey, YearHoliday } from './medals'
+import { longWeekendShare, longWeekendsTouching } from './longWeekends'
 import { holidaysAround } from './calendar'
 import { computeEquity } from './stats'
 import type { Assignment, Doctor, IsoDate, Settings } from './types'
@@ -32,20 +32,18 @@ export interface MyHolidaysCard {
   longWeekends: { free: number; mean: number } | null
   /** Verdicts « Avant de poser vos congés ». */
   advice: LeaveAdvice
-  /** Détail Noël / Nouvel An : saison précédente puis saison à venir (année du mois de décembre), J / N par date. */
-  orSeasons: OrSeason[]
-  /** Détail des longs week-ends entièrement planifiés des 12 derniers mois : libre ou travaillé. */
-  lweList: { key: IsoDate; label: string; holidayDate: IsoDate; free: boolean }[]
 }
 
-/** Vert « vous pouvez », gris « comme les autres », orange « plutôt à éviter ». */
-export type Verdict = 'ok' | 'neutral' | 'avoid'
+/** Vert « possible », orange « plutôt votre tour ». */
+export type Verdict = 'ok' | 'avoid'
 
 export interface OrAdvice {
   /** Année du mois de décembre de la saison à venir. */
   season: number
   /** `null` : déjà planifié pour la saison à venir (« prévu »). */
   verdict: Verdict | null
+  /** Pourquoi : déjà prévu, fait la saison précédente, c'est mon tour, ou d'autres attendent depuis plus longtemps. */
+  reason: 'planned' | 'lastTime' | 'myTurn' | 'othersFirst'
   /** Dernière année (du mois de décembre) où j'ai travaillé cette fête ; `null` = jamais. */
   last: number | null
 }
@@ -57,24 +55,14 @@ export interface LeaveAdvice {
   longWeekends: Verdict | null
 }
 
-export interface OrSeason {
-  /** Année du mois de décembre. */
-  season: number
-  /** Lettres J / N par date, dans l'ordre 24/12, 25/12, 31/12, 01/01. */
-  cells: ShiftLetter[][]
-}
-
-/** Écart de points de fériés avec la part de l'équipe : > 2 vous pouvez, < −2 plutôt à éviter. */
+/** Écart de points de fériés avec la part de l'équipe : plus de 2 points de retard, plutôt votre tour. */
 export function holidaysVerdict(gap: number): Verdict {
-  const w = holidayGapWord(gap)
-  return w === 'fair' ? 'neutral' : w === 'over' ? 'ok' : 'avoid'
+  return holidayGapWord(gap) === 'under' ? 'avoid' : 'ok'
 }
 
-/** Longs week-ends libres − moyenne : ≥ 1 plutôt à éviter, ≤ −1 vous pouvez. */
+/** Longs week-ends libres − moyenne : au moins 1 de plus que la moyenne, plutôt votre tour. */
 export function longWeekendsVerdict(gap: number): Verdict {
-  if (gap >= 1) return 'avoid'
-  if (gap <= -1) return 'ok'
-  return 'neutral'
+  return gap >= 1 ? 'avoid' : 'ok'
 }
 
 const OR_DATES: Record<OrKey, (season: number) => IsoDate[]> = {
@@ -106,7 +94,7 @@ function lastSeasons(history: Assignment[], key: OrKey, before: number): Map<str
 /**
  * Verdict de rotation pour Noël ou Nouvel An. n = médecins du staff ayant travaillé la saison précédente (au
  * moins 1). Moins de n collègues avec une dernière saison strictement plus ancienne que la mienne (jamais = la
- * plus ancienne) : c'est mon tour. Sinon, travaillé la saison précédente : vous pouvez ; sinon comme les autres.
+ * plus ancienne) : c'est mon tour (plutôt à éviter). Sinon : possible.
  */
 export function orAdvice(input: { history: Assignment[]; staffIds: string[]; doctorId: string; key: OrKey; today: IsoDate }): OrAdvice {
   const { history, staffIds, doctorId, key, today } = input
@@ -115,13 +103,13 @@ export function orAdvice(input: { history: Assignment[]; staffIds: string[]; doc
   const planned = history.some((a) => a.doctorId === doctorId && dates.includes(a.date))
   const last = lastSeasons(history, key, season)
   const mine = last.get(doctorId) ?? null
-  if (planned) return { season, verdict: null, last: mine }
+  if (planned) return { season, verdict: null, reason: 'planned', last: mine }
   const prev = season - 1
   const n = Math.max(1, staffIds.filter((id) => last.get(id) === prev).length)
   const rank = (id: string) => last.get(id) ?? -Infinity
   const older = staffIds.filter((id) => id !== doctorId && rank(id) < (mine ?? -Infinity)).length
-  const verdict: Verdict = older < n ? 'avoid' : mine === prev ? 'ok' : 'neutral'
-  return { season, verdict, last: mine }
+  if (older < n) return { season, verdict: 'avoid', reason: 'myTurn', last: mine }
+  return { season, verdict: 'ok', reason: mine === prev ? 'lastTime' : 'othersFirst', last: mine }
 }
 
 /**
@@ -155,12 +143,6 @@ export function myHolidaysCard(input: {
   const lweMine = lwe.mean === null ? null : { free: lwe.free.get(doctorId) ?? 0, mean: lwe.mean }
   const noel = orAdvice({ history, staffIds, doctorId, key: 'noel', today })
   const nouvelAn = orAdvice({ history, staffIds, doctorId, key: 'nouvel-an', today })
-  const letters = (date: IsoDate) =>
-    shiftLetters(history.filter((a) => a.doctorId === doctorId && a.date === date).map((a) => a.post)).filter((l) => l !== 'X')
-  const orSeasons: OrSeason[] = [noel.season - 1, noel.season].map((season) => ({
-    season,
-    cells: [...OR_DATES.noel(season), ...OR_DATES['nouvel-an'](season)].map(letters),
-  }))
 
   return {
     year,
@@ -184,10 +166,6 @@ export function myHolidaysCard(input: {
       holidays: gap === null ? null : holidaysVerdict(gap),
       longWeekends: lweMine === null ? null : longWeekendsVerdict(lweMine.free - lweMine.mean),
     },
-    orSeasons,
-    lweList: lwe.blocks.map((b) => ({
-      key: b.key, label: b.label, holidayDate: b.holidayDate, free: !longWeekendWorkers(assignments, b).has(doctorId),
-    })),
   }
 }
 

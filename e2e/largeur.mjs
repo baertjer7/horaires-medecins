@@ -173,16 +173,14 @@ function screens(L) {
     {
       name: 'mes congés',
       hash: '#/mes-conges',
-      has: ['main button', 'section[aria-labelledby="mes-feries"] li', 'section[aria-labelledby="mes-feries"] [role=img]'],
+      has: ['main button', 'section[aria-labelledby="mes-feries"] li'],
       shot: { env: 'SHOT_FERIES', selector: 'section[aria-labelledby="mes-feries"]' },
-      // Détail ouvert : tout le contenu replié est mesuré aussi.
+      // « Pourquoi ? » ouvert : le contenu replié est mesuré aussi.
       setup: async (page) => {
         await page.locator('section[aria-labelledby="mes-feries"] summary').click()
       },
       // La carte est bien celle du médecin connecté, chargée (ni « Chargement », ni erreur).
-      expectText: [
-        L['advice.title'], L['advice.verdict.ok'], L['myHolidays.share.title'], L['myHolidays.status.fait'], L['myHolidays.status.prevu'],
-      ],
+      expectText: [L['advice.title'], L['advice.verdict.ok'], L['advice.why.holidays.ok']],
     },
     {
       name: 'aide',

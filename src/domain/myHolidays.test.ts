@@ -76,15 +76,15 @@ describe('verdicts « Avant de poser vos congés »', () => {
     expect(upcomingSeason('nouvel-an', '2027-01-02')).toBe(2027)
     expect(upcomingSeason('noel', '2027-01-02')).toBe(2027)
   })
-  it('fériés : > 2 points vous pouvez, < −2 plutôt à éviter, sinon comme les autres', () => {
+  it('fériés : plus de 2 points de retard, plutôt votre tour ; sinon possible', () => {
     expect(holidaysVerdict(2.5)).toBe('ok')
     expect(holidaysVerdict(-2.5)).toBe('avoid')
-    expect(holidaysVerdict(1.9)).toBe('neutral')
+    expect(holidaysVerdict(-1.9)).toBe('ok')
   })
-  it('longs week-ends : libres − moyenne ≥ 1 plutôt à éviter, ≤ −1 vous pouvez', () => {
+  it('longs week-ends : au moins 1 libre de plus que la moyenne, plutôt votre tour ; sinon possible', () => {
     expect(longWeekendsVerdict(1)).toBe('avoid')
     expect(longWeekendsVerdict(-1)).toBe('ok')
-    expect(longWeekendsVerdict(0.5)).toBe('neutral')
+    expect(longWeekendsVerdict(0.5)).toBe('ok')
   })
   describe('rotation de Noël', () => {
     const staff = ['A', 'B', 'C', 'D', 'E', 'F']
@@ -95,28 +95,24 @@ describe('verdicts « Avant de poser vos congés »', () => {
     ]
     const adv = (id: string, h = history) => orAdvice({ history: h, staffIds: staff, doctorId: id, key: 'noel', today: '2026-11-01' })
     it('jamais fait, et moins de n collègues plus anciens : c’est son tour', () => {
-      expect(adv('E')).toEqual({ season: 2026, verdict: 'avoid', last: null })
+      expect(adv('E')).toEqual({ season: 2026, verdict: 'avoid', reason: 'myTurn', last: null })
       expect(adv('F').verdict).toBe('avoid')
     })
-    it('dernier Noël ancien mais d’autres attendent depuis plus longtemps : comme les autres', () => {
-      expect(adv('D')).toEqual({ season: 2026, verdict: 'neutral', last: 2023 })
+    it('dernier Noël ancien mais d’autres attendent depuis plus longtemps : possible', () => {
+      expect(adv('D')).toEqual({ season: 2026, verdict: 'ok', reason: 'othersFirst', last: 2023 })
     })
-    it('a fait le Noël précédent : vous pouvez', () => {
-      expect(adv('A')).toEqual({ season: 2026, verdict: 'ok', last: 2025 })
+    it('a fait le Noël précédent : possible', () => {
+      expect(adv('A')).toEqual({ season: 2026, verdict: 'ok', reason: 'lastTime', last: 2025 })
     })
     it('déjà planifié pour la saison à venir : prévu, sans verdict', () => {
-      expect(adv('E', [...history, asg('2026-12-25', 'J1', 'E')]).verdict).toBeNull()
+      expect(adv('E', [...history, asg('2026-12-25', 'J1', 'E')])).toMatchObject({ verdict: null, reason: 'planned' })
     })
   })
-  it('carte : détail Noël / Nouvel An sur deux saisons et longs week-ends', () => {
+  it('carte : verdicts de Noël et de Nouvel An', () => {
     const doctors = [doc('A'), doc('B')]
     const list = [asg('2025-12-24', 'J1', 'A'), asg('2025-12-24', 'N1', 'A'), asg('2026-01-01', 'J3', 'A')]
     const card = myHolidaysCard({ assignments: list, history: list, doctors, settings: S, doctorId: 'A', today: '2026-12-16' })!
-    expect(card.orSeasons).toEqual([
-      { season: 2025, cells: [['J', 'N'], [], [], []] }, // le X ne figure pas dans le tableau jour / nuit
-      { season: 2026, cells: [[], [], [], []] },
-    ])
-    expect(card.advice.noel).toEqual({ season: 2026, verdict: 'ok', last: 2025 })
+    expect(card.advice.noel).toEqual({ season: 2026, verdict: 'ok', reason: 'lastTime', last: 2025 })
     expect(card.advice.nouvelAn.verdict).toBe('ok') // X du 01/01/2026 = Nouvel An 2025
   })
 })
@@ -133,9 +129,9 @@ describe('adviceForRange', () => {
     expect(keys('2026-12-07', '2026-12-11')).toEqual([])
   })
   it('long week-end de Pâques 2027 (lundi 29 mars)', () => {
-    const card2 = { ...card, advice: { ...card.advice, holidays: 'neutral' as const, longWeekends: 'avoid' as const } }
+    const card2 = { ...card, advice: { ...card.advice, holidays: 'ok' as const, longWeekends: 'avoid' as const } }
     expect(adviceForRange(card2, '2027-03-26', '2027-03-29', S)).toEqual([
-      { key: 'holidays', verdict: 'neutral' },
+      { key: 'holidays', verdict: 'ok' },
       { key: 'longWeekends', verdict: 'avoid' },
     ])
   })
