@@ -108,9 +108,14 @@ Feestdagen tellen in medailles. Elke shift op een feestdag levert punten op, ove
 - 🥉 Brons, 1 punt: 1 en 11 november.
 Gevolg: wie enkel shifts van 12 u doet, moet vaker feestdagen doen dan wie dag en nacht na elkaar neemt (24 u), om aan hetzelfde totaal te komen. Uw deel van de punten is het gemiddelde van het team: tot 2 punten verschil (minder dan één Goud) is het "✓ juist".
 
-Als u een getelde arts bent, begint "Mijn verlof" met de kaart "Mijn feestdagen": uw feestdagen van het jaar ("✓ gedaan" of "gepland", dag, nacht of X), uw medailles (een per gewerkte feestdagshift: 24/12 overdag telt Zilver, de nacht Goud) en punten, uw punten over 12 maanden vergeleken met het team op een strook zonder enige naam (alleen punten, het gemiddelde en uzelf), uw laatste gewerkte Kerstmis en Nieuwjaar, uw volgende geplande feestdag en uw zwaarte. Ze toont alleen uw eigen shifts, en alleen die van gepubliceerde maanden.
+Als u een getelde arts bent, begint "Mijn verlof" met de kaart "Voordat u verlof aanvraagt". Ze beantwoordt één vraag: kan ik hier verlof nemen? Vier regels, elk met een oordeel: "✓ dat kan" (groen), "= zoals de anderen" (grijs) of "! liever vermijden" (oranje).
+- Kerstmis (24-25/12) en Nieuwjaar (31/12-01/01): ieder op zijn beurt. Hebt u het de vorige keer gedaan, dan kan het; is het uw beurt (u deed het het langst geleden, of nooit), dan liever vermijden. Al gepland: "al gepland".
+- Andere feestdagen: uw punten over 12 maanden vergeleken met het team; meer dan 2 punten voor, dan kan het; meer dan 2 punten achter, liever vermijden.
+- Lange weekends: uw vrije lange weekends over 12 maanden vergeleken met het gemiddelde; 1 meer, liever vermijden; 1 minder, dan kan het.
+Als u de data van een verlof kiest, verschijnt de regel die deze data raakt ook boven "Dit verlof aanvragen". Het zijn ijkpunten: niets wordt geblokkeerd.
+"Details bekijken" opent de rest: uw Kerstmis en Nieuwjaar van de laatste twee seizoenen (J = dag, N = nacht), uw feestdagen van het jaar met hun medaille (tik op een medaille om ze groot te zien met haar waarde), uw lange weekends (☀ vrij, ● gewerkt), uw punten over 12 maanden vergeleken met het team op een strook zonder enige naam, uw volgende geplande feestdag en uw zwaarte. De kaart toont alleen uw eigen shifts, en alleen die van gepubliceerde maanden.
 
-Ook de lange weekends hebben hun ijkpunt. Een lang weekend is een weekend dat aan een feestdag vastzit die op een vrijdag of een maandag valt. U bent vrij van een lang weekend als u geen enkele shift hebt in het hele blok, om welke reden ook: verlof, ruil of gewoon het toeval van de planning. Op de kaart "Mijn feestdagen" geeft de regel "Vrije lange weekends" uw aantal over 12 maanden en het gemiddelde van het team. Alleen lange weekends waarvan alle shifts al gepland zijn, in gepubliceerde maanden, tellen mee. Een verschil van minder dan 1 blijft "✓ juist": het zijn ijkpunten, nooit regels.`,
+Ook de lange weekends hebben hun ijkpunt. Een lang weekend is een weekend dat aan een feestdag vastzit die op een vrijdag of een maandag valt. U bent vrij van een lang weekend als u geen enkele shift hebt in het hele blok, om welke reden ook: verlof, ruil of gewoon het toeval van de planning. Op de kaart "Voordat u verlof aanvraagt" geeft de regel "Lange weekends" uw aantal over 12 maanden en het gemiddelde van het team. Alleen lange weekends waarvan alle shifts al gepland zijn, in gepubliceerde maanden, tellen mee. Een verschil van minder dan 1 blijft "✓ juist": het zijn ijkpunten, nooit regels.`,
   },
   {
     id: 'penibilite-courte',
@@ -428,7 +433,7 @@ In "Komende feestdagen" draagt elke feestdag zijn medaille. Voor 24/12, 25/12, 3
 
 In "Statistieken" toont het tabblad "Medailles", voor het gekozen jaar, elke arts en elke feestdag (de medaille en D, N of X in het vakje), zijn punten van het jaar en van de 12 maanden, het deel en het verschil, en zijn laatste Kerstmis en Nieuwjaar. De artsen "Buiten de statistieken" hebben hun eigen sectie: ze worden nooit gerangschikt en hun punten tellen niet mee in het deel. Een regel onderaan zegt hoeveel feestdagshifts ze hebben gewerkt. De kolom "Vrije lange weekends" geeft, voor elke getelde arts, zijn vrije lange weekends over 12 maanden (het gemiddelde staat bovenaan de kolom); voor de artsen "Buiten de statistieken" zegt de kolom "Shifts in lange weekends" hoeveel shifts in lange weekends ze hebben gewerkt.
 
-Elke getelde arts ziet voor zichzelf de kaart "Mijn feestdagen": zie de vraag over het evenwicht tussen ons.`,
+Elke getelde arts ziet voor zichzelf de kaart "Voordat u verlof aanvraagt": zie de vraag over het evenwicht tussen ons.`,
   },
   {
     id: 'admin-longs-weekends',
@@ -447,7 +452,7 @@ Waar u het ziet:
 - in het keuzevenster van een vakje van een lang weekend, met het label 🏖 N vrij, of 🏖 al dit lange weekend (zie de vraag over de volgorde van het keuzevenster);
 - bij het goedkeuren van verlof dat een lang weekend raakt;
 - in "Statistieken" › "Medailles", de kolom "Vrije lange weekends";
-- elke getelde arts ziet zijn regel op de kaart "Mijn feestdagen".`,
+- elke getelde arts ziet zijn regel op de kaart "Voordat u verlof aanvraagt".`,
   },
   {
     id: 'admin-cibles',

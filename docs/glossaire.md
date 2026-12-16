@@ -24,14 +24,15 @@ Décisions de l'utilisateur :
 | Cible = moyenne réelle des médecins comptés sur la période (occasionnels et extérieurs exclus) | cible | doel |
 | Médailles des fériés (Or 3 points : 24/12, 25/12, 31/12, 01/01 · Argent 2 : Pâques, 1er mai, Ascension, Pentecôte, 21/07, 15/08 · Bronze 1 : 01/11, 11/11, fériés ajoutés) | Or · Argent · Bronze | Goud · Zilver · Brons |
 | Points de fériés, part de l'équipe (moyenne du staff, 12 mois) et écart (≤ 2 points = juste) | {n} points de trop · il en manque {n} points · part | {n} punten te veel · er ontbreken er {n} punten · aandeel |
-| Carte en haut de « Mes congés » (médecins du staff) | Mes fériés | Mijn feestdagen |
+| Carte en haut de « Mes congés » (médecins du staff) | Avant de poser vos congés | Voordat u verlof aanvraagt |
+| Verdicts de la carte et de l'aide au congé | ✓ vous pouvez · = comme les autres · ! plutôt à éviter | ✓ dat kan · = zoals de anderen · ! liever vermijden |
 | Ligne de la carte : dernier réveillon / jour de fête travaillé (réveillons inclus) | Dernier Noël travaillé · Dernier Nouvel An travaillé · jamais | Laatste Kerstmis gewerkt · Laatste Nieuwjaar gewerkt · nooit |
 | Statut d'un férié sur la carte | ✓ fait · prévu · — | ✓ gedaan · gepland · — |
 | Onglet des statistiques (admins) et section des occasionnels / extérieurs | Médailles · Hors statistiques | Medailles · Buiten de statistieken |
 | Lettres des shifts dans la matrice des médailles | J · N · X | D · N · X |
 | Longs week-ends libres (aucun shift dans le bloc : week-end collé à un férié vendredi ou lundi) : ligne de « Vers où on va », colonne de l'onglet Médailles | Longs week-ends · Longs week-ends libres · à faire travailler · à laisser libre | Lange weekends · Vrije lange weekends · laten werken · vrij laten |
 | Étiquette de la bulle sur une case de long week-end (libres sur 12 mois) | 🏖 {n} libres | 🏖 {n} vrij |
-| Ligne de la carte « Mes fériés » | Longs week-ends libres : {n} · moyenne de l'équipe {mean} | Vrije lange weekends: {n} · gemiddelde van het team {mean} |
+| Ligne de la carte « Avant de poser vos congés » | Longs week-ends · libres : {n} · équipe {mean} | Lange weekends · vrij: {n} · team {mean} |
 | Repère à la validation d'un congé qui touche un long week-end | Long week-end — {name} en a déjà eu {n} libres sur 12 mois (moyenne {mean}) | Lang weekend — {name} had er al {n} vrij in 12 maanden (gemiddelde {mean}) |
 | Colonne « hors statistiques » de l'onglet Médailles | Shifts de long week-end | Shifts in lange weekends |
 | Congé / desiderata hors campagne (v1.2) | Dernière minute | Last-minute |

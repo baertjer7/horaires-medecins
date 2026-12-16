@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import LateBadge from '../../components/LateBadge'
-import MyHolidaysCard from './MyHolidaysCard'
+import MyHolidaysCard, { RangeAdvice, useMyHolidays } from './MyHolidaysCard'
 import { datesOfMonth, weekday } from '../../domain/calendar'
 import { isDesideratumRespected } from '../../domain/desiderata'
 import { todayIso } from '../../domain/doctors'
@@ -146,6 +146,7 @@ function Legend() {
 export default function MyCalendarPage() {
   const { lang } = useLang()
   const t = useT()
+  const holidays = useMyHolidays()
   const [ym, setYm] = useState<YearMonth>(currentMonth)
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null)
   const [leaves, setLeaves] = useState<LeaveRequestDetail[]>([])
@@ -369,7 +370,7 @@ export default function MyCalendarPage() {
         <h1 className="text-[28px] font-bold leading-tight tracking-tight">{t('leave.title')}</h1>
       </header>
 
-      <MyHolidaysCard />
+      <MyHolidaysCard state={holidays} />
 
       {openCampaigns.length > 0 && (
         <section aria-label={t('leave.openCampaigns')} className="mb-4 flex flex-col gap-2">
@@ -534,6 +535,7 @@ export default function MyCalendarPage() {
           {!campaignsCoverRange(openCampaigns, 'conges', range.start, range.end) && (
             <p className="text-[13px] font-medium text-[var(--color-late-ink)]">{t('leave.lastMinuteRequest')}</p>
           )}
+          <RangeAdvice state={holidays} start={range.start} end={range.end} />
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy} className={primaryPill} onClick={submitRange}>
               {t('leave.ask', { range: rangeLabel(range.start, range.end, lang) })}

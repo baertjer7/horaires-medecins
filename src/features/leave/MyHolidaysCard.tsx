@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
+import AnchoredPopover from '../../components/AnchoredPopover'
 import Medal, { HolidayMedal } from '../../components/Medal'
 import { useAuth } from '../../auth/AuthProvider'
 import { countsInStats, todayIso } from '../../domain/doctors'
 import { fmtScore, fmtShare } from '../../domain/format'
-import { mergeOrHistory, OR_HISTORY_FROM_YEAR, orHistoryDates } from '../../domain/medals'
+import { MEDAL_EMOJI, MEDAL_POINTS, mergeOrHistory, OR_HISTORY_FROM_YEAR, orHistoryDates } from '../../domain/medals'
 import type { Medal as MedalKind, ShiftLetter } from '../../domain/medals'
-import { myHolidaysCard } from '../../domain/myHolidays'
-import type { MyHolidaysCard } from '../../domain/myHolidays'
-import type { Assignment, Doctor, Settings } from '../../domain/types'
+import { adviceForRange, myHolidaysCard } from '../../domain/myHolidays'
+import type { MyHolidaysCard, Verdict } from '../../domain/myHolidays'
+import type { Assignment, Doctor, IsoDate, Settings } from '../../domain/types'
 import { holidayName, monthNames, useLang, useT, weekdayNames } from '../../i18n'
 import type { Lang } from '../../i18n'
 import { weekday } from '../../domain/calendar'
@@ -108,6 +109,70 @@ function Strip({ card }: { card: MyHolidaysCard }) {
   )
 }
 
+const VERDICT_CLASS: Record<Verdict, string> = {
+  ok: 'text-[var(--color-success)]',
+  neutral: 'text-[var(--color-text-muted)]',
+  avoid: 'text-[var(--color-late-ink)]',
+}
+
+/** Verdict en couleur : « ✓ vous pouvez », « = comme les autres », « ! plutôt à éviter » ; `null` = déjà prévu. */
+export function VerdictWord({ verdict }: { verdict: Verdict | null }) {
+  const t = useT()
+  if (verdict === null) return <span className="font-medium">{t('advice.planned')}</span>
+  return <span className={`font-semibold ${VERDICT_CLASS[verdict]}`}>{t(`advice.verdict.${verdict}`)}</span>
+}
+
+/** Médaille en petit ; un toucher l'affiche en grand avec sa valeur. */
+function MedalButton({ medal, dayMedal, nightMedal }: { medal: MedalKind; dayMedal: MedalKind; nightMedal: MedalKind }) {
+  const t = useT()
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const id = useId()
+  const kinds = dayMedal === nightMedal ? [medal] : [dayMedal, nightMedal]
+  return (
+    <>
+      <button
+        type="button"
+        className="inline-flex text-[11px] leading-none align-middle"
+        onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}
+        aria-expanded={anchor !== null}
+      >
+        <HolidayMedal medal={medal} dayMedal={dayMedal} nightMedal={nightMedal} />
+      </button>
+      {anchor && (
+        <AnchoredPopover anchor={anchor} labelledBy={id} onClose={() => setAnchor(null)}>
+          <div className="px-4 py-3 text-center">
+            <p aria-hidden="true" className="text-[44px] leading-none">{kinds.map((k) => MEDAL_EMOJI[k]).join(' ')}</p>
+            <p id={id} className="mt-2 text-[15px] font-semibold">
+              {dayMedal === nightMedal ? t(`medal.${medal}`) : t('medal.split', { day: t(`medal.${dayMedal}`), night: t(`medal.${nightMedal}`) })}
+            </p>
+            {kinds.map((k) => (
+              <p key={k} className="text-[13px] text-[var(--color-text-muted)]">
+                {kinds.length === 1
+                  ? t('advice.medalValueOne', { points: MEDAL_POINTS[k], half: fmtShare(MEDAL_POINTS[k] / 2) })
+                  : t('advice.medalValue', { medal: t(`medal.${k}`), points: MEDAL_POINTS[k], half: fmtShare(MEDAL_POINTS[k] / 2) })}
+              </p>
+            ))}
+          </div>
+        </AnchoredPopover>
+      )}
+    </>
+  )
+}
+
+function AdviceRow({ label, info, verdict }: { label: string; info: string; verdict: Verdict | null }) {
+  return (
+    <li className="flex items-baseline justify-between gap-3 py-1.5">
+      <span className="min-w-0">
+        <span className="text-[14px] font-medium">{label}</span>{' '}
+        <span className="text-[12px] text-[var(--color-text-muted)]">· {info}</span>
+      </span>
+      <span className="shrink-0 text-right text-[13px]"><VerdictWord verdict={verdict} /></span>
+    </li>
+  )
+}
+
+const OR_COLUMNS = ['24/12', '25/12', '31/12', '01/01']
+
 function Body({ card, lang }: { card: MyHolidaysCard; lang: Lang }) {
   const t = useT()
   const shiftWords = (letters: ShiftLetter[]) => letters.map((l) => t(SHIFT_KEY[l])).join(', ')
@@ -118,79 +183,129 @@ function Body({ card, lang }: { card: MyHolidaysCard; lang: Lang }) {
     : card.word === 'over' ? t('balance.holidays.over', { n })
     : t('balance.holidays.under', { n })
   const thanks = card.gap !== null && card.gap >= 1 ? t('myHolidays.thanks', { n: Math.round(card.gap) }) : null
+  const orInfo = (last: number | null) => t('advice.last', { year: last === null ? t('myHolidays.never') : String(last) })
+  const { advice } = card
   return (
     <>
-      <p className="mt-1 flex flex-wrap items-baseline gap-x-3 text-[14px]">
-        {MEDALS.map((m) => (
-          <span key={m} className="whitespace-nowrap">
-            <Medal medal={m} /> <span className="font-semibold tabular-nums">{card.counts[m]}</span>
-          </span>
-        ))}
-      </p>
-      <p className="text-[13px] text-[var(--color-text-muted)]">{t('myHolidays.summary', { points: fmtShare(card.yearPoints) })}</p>
-
-      <ul className="mt-3 divide-y divide-[var(--color-separator)]">
-        {card.rows.map((r) => (
-          <li key={r.date} className="flex items-baseline justify-between gap-3 py-1.5 text-[14px]">
-            <span className="min-w-0">
-              <HolidayMedal medal={r.medal} dayMedal={r.dayMedal} nightMedal={r.nightMedal} /> {holidayName(r.label, lang)}{' '}
-              <span className="whitespace-nowrap text-[13px] text-[var(--color-text-muted)]">· {shortDate(r.date, lang)}</span>
-            </span>
-            <span className={`shrink-0 text-right text-[13px] ${r.status === 'none' ? 'text-[var(--color-text-muted)]' : 'font-medium'}`}>
-              {r.status === 'none' ? t('myHolidays.status.none') : `${t(`myHolidays.status.${r.status}`)} · ${shiftWords(r.letters)}`}
-            </span>
-          </li>
-        ))}
+      <ul className="mt-1 divide-y divide-[var(--color-separator)]">
+        <AdviceRow label={t('advice.noel')} info={orInfo(advice.noel.last)} verdict={advice.noel.verdict} />
+        <AdviceRow label={t('advice.nouvelAn')} info={orInfo(advice.nouvelAn.last)} verdict={advice.nouvelAn.verdict} />
+        {advice.holidays !== null && (
+          <AdviceRow
+            label={t('advice.holidays')}
+            info={t('advice.points', { points: fmtShare(card.points12), share: fmtShare(card.share) })}
+            verdict={advice.holidays}
+          />
+        )}
+        {advice.longWeekends !== null && card.longWeekends && (
+          <AdviceRow
+            label={t('advice.lwe')}
+            info={t('advice.lweInfo', { n: card.longWeekends.free, mean: fmtShare(card.longWeekends.mean) })}
+            verdict={advice.longWeekends}
+          />
+        )}
       </ul>
+      <details className="mt-2 group">
+        <summary className="cursor-pointer text-[14px] font-medium text-[var(--color-accent)]">{t('advice.details')}</summary>
 
-      <h3 className="mt-4 text-[14px] font-semibold">{t('myHolidays.share.title')}</h3>
-      {card.share === null ? (
-        <p className="text-[13px] text-[var(--color-text-muted)]">{t('myHolidays.share.none')}</p>
-      ) : (
-        <>
-          <p className="text-[14px]">
-            {t('myHolidays.share.mine', { points: fmtShare(card.points12), share: fmtShare(card.share) })}
-            {word && <span className="font-medium"> · {word}</span>}
+        <h3 className="mt-3 text-[14px] font-semibold">{t('advice.orTitle')}</h3>
+        <table className="mt-1 w-full text-[13px] tabular-nums">
+          <thead>
+            <tr className="text-[var(--color-text-muted)]">
+              <th scope="col" className="text-left font-normal"><span className="sr-only">{t('advice.season')}</span></th>
+              {OR_COLUMNS.map((c) => <th key={c} scope="col" className="font-normal">{c}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {card.orSeasons.map((s) => (
+              <tr key={s.season}>
+                <th scope="row" className="py-0.5 text-left font-normal">{`${s.season}-${s.season + 1}`}</th>
+                {s.cells.map((letters, i) => (
+                  <td key={i} className="text-center font-medium">{letters.length ? letters.join(' ') : '—'}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <h3 className="mt-4 text-[14px] font-semibold">{t('myHolidays.title', { year: card.year })}</h3>
+        <p className="flex flex-wrap items-baseline gap-x-3 text-[13px]">
+          {MEDALS.map((m) => (
+            <span key={m} className="whitespace-nowrap">
+              <span className="text-[11px]"><Medal medal={m} /></span> <span className="font-semibold tabular-nums">{card.counts[m]}</span>
+            </span>
+          ))}
+          <span className="text-[var(--color-text-muted)]">{t('myHolidays.summary', { points: fmtShare(card.yearPoints) })}</span>
+        </p>
+        <ul className="mt-1 divide-y divide-[var(--color-separator)]">
+          {card.rows.map((r) => (
+            <li key={r.date} className="flex items-baseline justify-between gap-3 py-1 text-[13px]">
+              <span className="min-w-0">
+                <MedalButton medal={r.medal} dayMedal={r.dayMedal} nightMedal={r.nightMedal} /> {holidayName(r.label, lang)}{' '}
+                <span className="whitespace-nowrap text-[12px] text-[var(--color-text-muted)]">· {shortDate(r.date, lang)}</span>
+              </span>
+              <span className={`shrink-0 text-right text-[12px] ${r.status === 'none' ? 'text-[var(--color-text-muted)]' : 'font-medium'}`}>
+                {r.status === 'none' ? t('myHolidays.status.none') : `${t(`myHolidays.status.${r.status}`)} · ${shiftWords(r.letters)}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        {card.lweList.length > 0 && (
+          <>
+            <h3 className="mt-4 text-[14px] font-semibold">{t('advice.lweTitle')}</h3>
+            <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+              {card.lweList.map((b) => (
+                <li key={b.key} className="whitespace-nowrap">
+                  {holidayName(b.label, lang)}{' '}
+                  <span className={b.free ? 'text-[var(--color-success)]' : 'text-[var(--color-text-muted)]'}>
+                    {t(b.free ? 'advice.lweFree' : 'advice.lweWorked')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        <h3 className="mt-4 text-[14px] font-semibold">{t('myHolidays.share.title')}</h3>
+        {card.share === null ? (
+          <p className="text-[13px] text-[var(--color-text-muted)]">{t('myHolidays.share.none')}</p>
+        ) : (
+          <>
+            <p className="text-[14px]">
+              {t('myHolidays.share.mine', { points: fmtShare(card.points12), share: fmtShare(card.share) })}
+              {word && <span className="font-medium"> · {word}</span>}
+            </p>
+            <Strip card={card} />
+            {thanks && <p className="mt-1 text-[14px] text-[var(--color-success)]">{thanks}</p>}
+          </>
+        )}
+        {card.next && (
+          <p className="mt-2 text-[14px]">
+            {t('myHolidays.next', { name: holidayName(card.next.label, lang), date: fullDate(card.next.date, lang) })}
           </p>
-          <Strip card={card} />
-          {thanks && <p className="mt-1 text-[14px] text-[var(--color-success)]">{thanks}</p>}
-        </>
-      )}
-
-      <p className="mt-3 text-[14px]">
-        {t('myHolidays.lastNoel', { year: card.lastNoel ?? t('myHolidays.never') })}
-        <br />
-        {t('myHolidays.lastNouvelAn', { year: card.lastNouvelAn ?? t('myHolidays.never') })}
-      </p>
-      {card.next && (
-        <p className="mt-1 text-[14px]">
-          {t('myHolidays.next', { name: holidayName(card.next.label, lang), date: fullDate(card.next.date, lang) })}
-        </p>
-      )}
-      {card.longWeekends && (
-        <p className="mt-1 text-[14px]">
-          <span aria-hidden="true">🏖</span>{' '}
-          {t('myHolidays.lwe', { n: card.longWeekends.free, mean: fmtShare(card.longWeekends.mean) })}
-        </p>
-      )}
-      {card.penibilite !== null && card.penWord !== null && (
-        <p className="mt-1 text-[14px]">
-          <span aria-hidden="true">⚖️</span> {t('myHolidays.pen', { value: fmtScore(card.penibilite) })}
-          <span className="font-medium"> · {t(`myHolidays.pen.${card.penWord}`)}</span>
-        </p>
-      )}
+        )}
+        {card.penibilite !== null && card.penWord !== null && (
+          <p className="mt-1 text-[14px]">
+            <span aria-hidden="true">⚖️</span> {t('myHolidays.pen', { value: fmtScore(card.penibilite) })}
+            <span className="font-medium"> · {t(`myHolidays.pen.${card.penWord}`)}</span>
+          </p>
+        )}
+      </details>
     </>
   )
 }
 
-/**
- * Carte « Mes fériés » en haut de « Mes congés » : chaque médecin du staff se voit lui seul, comparé à l'équipe
- * sans nom (points de chacun, jamais de qui). Rien pour un médecin hors statistiques.
- */
-export default function MyHolidaysCardView() {
+export interface MyHolidaysState {
+  staff: boolean
+  status: 'loading' | 'error' | 'ready'
+  card: MyHolidaysCard | null
+  settings: Settings | null
+}
+
+/** Charge une fois les données de la carte (pour la carte et pour l'aide au moment de poser un congé). */
+export function useMyHolidays(): MyHolidaysState {
   const { doctor } = useAuth()
-  const t = useT()
-  const { lang } = useLang()
   const today = todayIso()
   const year = Number(today.slice(0, 4))
   const staff = doctor !== null && countsInStats(doctor)
@@ -217,21 +332,56 @@ export default function MyHolidaysCardView() {
         : null,
     [staff, doctor, data, today],
   )
+  return {
+    staff,
+    status: data === 'error' ? 'error' : data === null ? 'loading' : 'ready',
+    card,
+    settings: data && data !== 'error' ? data.settings : null,
+  }
+}
 
-  if (!staff) return null
+/**
+ * Carte « Avant de poser vos congés » en haut de « Mes congés » : quatre verdicts, le détail replié. Chaque médecin
+ * du staff se voit lui seul, comparé à l'équipe sans nom. Rien pour un médecin hors statistiques.
+ */
+export default function MyHolidaysCardView({ state }: { state: MyHolidaysState }) {
+  const t = useT()
+  const { lang } = useLang()
+  if (!state.staff) return null
   return (
     <section
       aria-labelledby="mes-feries"
       className="mb-4 min-w-0 rounded-[var(--radius-lg)] bg-[var(--color-surface)] px-4 py-3"
     >
-      <h2 id="mes-feries" className="text-[17px] font-semibold">{t('myHolidays.title', { year })}</h2>
-      {data === 'error' ? (
+      <h2 id="mes-feries" className="text-[17px] font-semibold">{t('advice.title')}</h2>
+      {state.status === 'error' ? (
         <p className="mt-1 text-[13px] text-[var(--color-text-muted)]">{t('myHolidays.loadError')}</p>
-      ) : data === null ? (
+      ) : state.status === 'loading' ? (
         <p className="mt-1 text-[13px] text-[var(--color-text-muted)]">{t('common.loading')}</p>
       ) : (
-        card && <Body card={card} lang={lang} />
+        state.card && <Body card={state.card} lang={lang} />
       )}
     </section>
+  )
+}
+
+/** Au moment de poser un congé : les verdicts que ces dates touchent (rien si elles ne touchent rien). */
+export function RangeAdvice({ state, start, end }: { state: MyHolidaysState; start: IsoDate; end: IsoDate }) {
+  const t = useT()
+  if (!state.card || !state.settings) return null
+  const items = adviceForRange(state.card, start, end, state.settings)
+  if (items.length === 0) return null
+  const label = { noel: 'advice.noel', nouvelAn: 'advice.nouvelAn', holidays: 'advice.holidays', longWeekends: 'advice.lwe' } as const
+  return (
+    <div className="text-[13px]">
+      <p className="text-[var(--color-text-muted)]">{t('advice.range')}</p>
+      <ul>
+        {items.map((x) => (
+          <li key={x.key}>
+            {t(label[x.key])} · <VerdictWord verdict={x.verdict} />
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }

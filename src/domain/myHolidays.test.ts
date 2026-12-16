@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { myHolidaysCard } from './myHolidays'
+import { adviceForRange, holidaysVerdict, longWeekendsVerdict, myHolidaysCard, orAdvice, upcomingSeason } from './myHolidays'
 import { DEFAULT_SETTINGS, type Assignment, type Doctor, type PostCode } from './types'
 
 const S = { ...DEFAULT_SETTINGS, statsStart: '2020-01-01' }
@@ -64,5 +64,79 @@ describe('myHolidaysCard', () => {
   it('pas de carte pour un médecin hors statistiques ou inconnu', () => {
     expect(myHolidaysCard({ assignments: list, history: list, doctors, settings: S, doctorId: 'Z', today: '2027-03-15' })).toBeNull()
     expect(myHolidaysCard({ assignments: list, history: list, doctors, settings: S, doctorId: 'Q', today: '2027-03-15' })).toBeNull()
+  })
+})
+
+describe('verdicts « Avant de poser vos congés »', () => {
+  it('saison à venir : prochaine fête pas encore passée', () => {
+    expect(upcomingSeason('noel', '2026-12-16')).toBe(2026)
+    expect(upcomingSeason('noel', '2026-12-26')).toBe(2027)
+    expect(upcomingSeason('nouvel-an', '2026-12-31')).toBe(2026)
+    expect(upcomingSeason('nouvel-an', '2027-01-01')).toBe(2026)
+    expect(upcomingSeason('nouvel-an', '2027-01-02')).toBe(2027)
+    expect(upcomingSeason('noel', '2027-01-02')).toBe(2027)
+  })
+  it('fériés : > 2 points vous pouvez, < −2 plutôt à éviter, sinon comme les autres', () => {
+    expect(holidaysVerdict(2.5)).toBe('ok')
+    expect(holidaysVerdict(-2.5)).toBe('avoid')
+    expect(holidaysVerdict(1.9)).toBe('neutral')
+  })
+  it('longs week-ends : libres − moyenne ≥ 1 plutôt à éviter, ≤ −1 vous pouvez', () => {
+    expect(longWeekendsVerdict(1)).toBe('avoid')
+    expect(longWeekendsVerdict(-1)).toBe('ok')
+    expect(longWeekendsVerdict(0.5)).toBe('neutral')
+  })
+  describe('rotation de Noël', () => {
+    const staff = ['A', 'B', 'C', 'D', 'E', 'F']
+    // Noël 2025 : A et B ; Noël 2024 : C ; Noël 2023 : D ; E et F jamais. n = 2 (A et B la saison précédente).
+    const history = [
+      asg('2025-12-24', 'J1', 'A'), asg('2025-12-25', 'N1', 'B'), asg('2024-12-25', 'J1', 'C'), asg('2023-12-24', 'N2', 'D'),
+      asg('2025-12-31', 'J1', 'Z'),
+    ]
+    const adv = (id: string, h = history) => orAdvice({ history: h, staffIds: staff, doctorId: id, key: 'noel', today: '2026-11-01' })
+    it('jamais fait, et moins de n collègues plus anciens : c’est son tour', () => {
+      expect(adv('E')).toEqual({ season: 2026, verdict: 'avoid', last: null })
+      expect(adv('F').verdict).toBe('avoid')
+    })
+    it('dernier Noël ancien mais d’autres attendent depuis plus longtemps : comme les autres', () => {
+      expect(adv('D')).toEqual({ season: 2026, verdict: 'neutral', last: 2023 })
+    })
+    it('a fait le Noël précédent : vous pouvez', () => {
+      expect(adv('A')).toEqual({ season: 2026, verdict: 'ok', last: 2025 })
+    })
+    it('déjà planifié pour la saison à venir : prévu, sans verdict', () => {
+      expect(adv('E', [...history, asg('2026-12-25', 'J1', 'E')]).verdict).toBeNull()
+    })
+  })
+  it('carte : détail Noël / Nouvel An sur deux saisons et longs week-ends', () => {
+    const doctors = [doc('A'), doc('B')]
+    const list = [asg('2025-12-24', 'J1', 'A'), asg('2025-12-24', 'N1', 'A'), asg('2026-01-01', 'J3', 'A')]
+    const card = myHolidaysCard({ assignments: list, history: list, doctors, settings: S, doctorId: 'A', today: '2026-12-16' })!
+    expect(card.orSeasons).toEqual([
+      { season: 2025, cells: [['J', 'N'], [], [], []] }, // le X ne figure pas dans le tableau jour / nuit
+      { season: 2026, cells: [[], [], [], []] },
+    ])
+    expect(card.advice.noel).toEqual({ season: 2026, verdict: 'ok', last: 2025 })
+    expect(card.advice.nouvelAn.verdict).toBe('ok') // X du 01/01/2026 = Nouvel An 2025
+  })
+})
+
+describe('adviceForRange', () => {
+  const doctors = [doc('A'), doc('B')]
+  const card = myHolidaysCard({ assignments: [], history: [], doctors, settings: S, doctorId: 'A', today: '2026-12-01' })!
+  const keys = (start: string, end: string) => adviceForRange(card, start, end, S).map((x) => x.key)
+  it('Noël et Nouvel An de la saison à venir', () => {
+    expect(keys('2026-12-20', '2026-12-26')).toEqual(['noel'])
+    expect(keys('2026-12-28', '2027-01-03')).toContain('nouvelAn')
+  })
+  it('rien touché : vide', () => {
+    expect(keys('2026-12-07', '2026-12-11')).toEqual([])
+  })
+  it('long week-end de Pâques 2027 (lundi 29 mars)', () => {
+    const card2 = { ...card, advice: { ...card.advice, holidays: 'neutral' as const, longWeekends: 'avoid' as const } }
+    expect(adviceForRange(card2, '2027-03-26', '2027-03-29', S)).toEqual([
+      { key: 'holidays', verdict: 'neutral' },
+      { key: 'longWeekends', verdict: 'avoid' },
+    ])
   })
 })

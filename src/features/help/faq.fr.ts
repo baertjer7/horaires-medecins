@@ -113,9 +113,14 @@ Les fériés se comptent en médailles. Chaque shift tenu un férié rapporte de
 - 🥉 Bronze, 1 point : 1er et 11 novembre.
 Conséquence : celles et ceux qui ne font que des shifts de 12 h doivent faire des fériés plus souvent que ceux qui prennent le jour et la nuit d'affilée (24 h), pour arriver au même total. Votre part de points est la moyenne de l'équipe : jusqu'à 2 points d'écart (moins d'un Or), c'est « ✓ juste ».
 
-Si vous êtes médecin compté, « Mes congés » commence par la carte « Mes fériés » : vos fériés de l'année (« ✓ fait » ou « prévu », en jour, nuit ou X), vos médailles (une par shift de férié tenu : le 24/12 de jour compte Argent, sa nuit Or) et vos points, vos points sur 12 mois comparés à l'équipe sur une bande sans aucun nom (seulement des points, la moyenne et vous), votre dernier Noël et votre dernier Nouvel An travaillés, votre prochain férié prévu et votre pénibilité. Elle ne montre que vos propres shifts, et seulement ceux des mois publiés.
+Si vous êtes médecin compté, « Mes congés » commence par la carte « Avant de poser vos congés ». Elle répond à une question : puis-je poser congé là-dessus ? Quatre lignes, chacune avec un verdict : « ✓ vous pouvez » (vert), « = comme les autres » (gris) ou « ! plutôt à éviter » (orange).
+- Noël (24-25/12) et Nouvel An (31/12-01/01) : chacun son tour. Si vous l'avez fait la dernière fois, vous pouvez le prendre ; si c'est votre tour (vous l'avez fait il y a le plus longtemps, ou jamais), plutôt à éviter. Déjà planifié : « déjà prévu ».
+- Autres fériés : vos points sur 12 mois comparés à l'équipe ; plus de 2 points d'avance, vous pouvez ; plus de 2 points de retard, plutôt à éviter.
+- Longs week-ends : vos longs week-ends libres sur 12 mois comparés à la moyenne ; 1 de plus, plutôt à éviter ; 1 de moins, vous pouvez.
+Quand vous choisissez les dates d'un congé, la ligne qui concerne ces dates s'affiche aussi au-dessus de « Demander ce congé ». Ce sont des repères : rien n'est bloqué.
+« Voir le détail » ouvre le reste : vos Noëls et Nouvels Ans des deux dernières saisons (J = jour, N = nuit), vos fériés de l'année avec leur médaille (touchez une médaille pour la voir en grand avec sa valeur), vos longs week-ends (☀ libre, ● travaillé), vos points sur 12 mois comparés à l'équipe sur une bande sans aucun nom, votre prochain férié prévu et votre pénibilité. La carte ne montre que vos propres shifts, et seulement ceux des mois publiés.
 
-Les longs week-ends ont aussi leur repère. Un long week-end est un week-end collé à un férié qui tombe un vendredi ou un lundi. Vous êtes libre d'un long week-end si vous n'avez aucun shift dans tout le bloc, quelle qu'en soit la raison : congé, échange ou simple hasard du planning. Sur la carte « Mes fériés », la ligne « Longs week-ends libres » donne votre nombre sur 12 mois et la moyenne de l'équipe. Seuls comptent les longs week-ends dont tous les shifts sont déjà planifiés, dans les mois publiés. Un écart de moins de 1 reste « ✓ juste » : ce sont des repères, jamais des règles.`,
+Les longs week-ends ont aussi leur repère. Un long week-end est un week-end collé à un férié qui tombe un vendredi ou un lundi. Vous êtes libre d'un long week-end si vous n'avez aucun shift dans tout le bloc, quelle qu'en soit la raison : congé, échange ou simple hasard du planning. Sur la carte « Avant de poser vos congés », la ligne « Longs week-ends » donne votre nombre sur 12 mois et la moyenne de l'équipe. Seuls comptent les longs week-ends dont tous les shifts sont déjà planifiés, dans les mois publiés. Un écart de moins de 1 reste « ✓ juste » : ce sont des repères, jamais des règles.`,
   },
   {
     id: 'penibilite-courte',
@@ -433,7 +438,7 @@ Dans « Fériés à venir », chaque férié porte sa médaille. Pour les 24/12,
 
 Dans « Statistiques », l'onglet « Médailles » montre, pour l'année choisie, chaque médecin et chaque férié (la médaille et J, N ou X dans la case), ses points de l'année et des 12 mois, la part et l'écart, et son dernier Noël et dernier Nouvel An. Les médecins « Hors statistiques » ont leur section à part : jamais classés, leurs points n'entrent pas dans la part. Une ligne en bas dit combien de shifts de férié ils ont pris. La colonne « Longs week-ends libres » donne, pour chaque médecin compté, ses longs week-ends libres sur 12 mois (la moyenne est en tête de colonne) ; pour les « Hors statistiques », la colonne « Shifts de long week-end » dit combien de shifts de long week-end ils ont pris.
 
-Chaque médecin compté voit pour lui seul la carte « Mes fériés » : voir la question sur l'équilibre entre nous.`,
+Chaque médecin compté voit pour lui seul la carte « Avant de poser vos congés » : voir la question sur l'équilibre entre nous.`,
   },
   {
     id: 'admin-longs-weekends',
@@ -452,7 +457,7 @@ Où le voir :
 - dans la bulle d'une case de long week-end, avec l'étiquette 🏖 N libres, ou 🏖 déjà ce long week-end (voir la question sur l'ordre de la bulle) ;
 - à la validation d'un congé qui touche un long week-end ;
 - dans « Statistiques » › « Médailles », la colonne « Longs week-ends libres » ;
-- chaque médecin compté voit sa ligne sur la carte « Mes fériés ».`,
+- chaque médecin compté voit sa ligne sur la carte « Avant de poser vos congés ».`,
   },
   {
     id: 'admin-cibles',
