@@ -62,7 +62,7 @@ const leroy = doctor('d2', 'Leroy')
 function campaign(over: Partial<Campaign>): Campaign {
   return {
     id: 'c1', kind: 'conges', firstMonth: '2027-01-01', lastMonth: '2027-03-01',
-    deadline: '2026-12-31', status: 'ouverte', ...over,
+    deadline: '2027-01-15', status: 'ouverte', ...over,
   }
 }
 
@@ -126,7 +126,7 @@ describe('MyCalendarPage', () => {
 
   it('sans campagne ouverte, demande de congé de dernière minute pour des dates à venir', async () => {
     renderIn(<MyCalendarPage />)
-    expect(await screen.findByText(/Hors campagne : touchez la date de début/)).toBeInTheDocument()
+    expect(await screen.findByText(/Dernière minute : touchez la date de début/)).toBeInTheDocument()
     await userEvent.click(await day(/^vendredi 22 janvier/))
     await userEvent.click(await day(/^lundi 18 janvier/))
     expect(screen.getByText('Demande de dernière minute')).toBeInTheDocument()
@@ -161,7 +161,7 @@ describe('MyCalendarPage', () => {
     expect(await day(/^mercredi 20 janvier, desiderata nuit/)).toBeInTheDocument()
     // Bandeau de la campagne ouverte, avec sa date limite.
     expect(screen.getByText(/Desiderata : janvier à mars 2027/)).toBeInTheDocument()
-    expect(screen.getByText(/jusqu’au 31\/12\/2026/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Desiderata : janvier à mars 2027.*jusqu’au 15\/01\/2027/ })).toBeInTheDocument()
   })
 
   it('campagne de congés ouverte : début, fin, puis « Demander ce congé du … au … »', async () => {
@@ -195,13 +195,89 @@ describe('MyCalendarPage', () => {
     leaveApi.listCampaigns.mockResolvedValue([campaign({ kind: 'desiderata' })])
     leaveApi.getMyDesiderata.mockResolvedValue([{ doctorId: 'd0', date: '2027-01-20', part: 'nuit', lastMinute: false }])
     renderIn(<MyCalendarPage />)
-    await userEvent.click(await day(/^mercredi 20 janvier/))
+    await userEvent.click(await day(/^mercredi 20 janvier, desiderata nuit/))
     const dialog = screen.getByRole('dialog', { name: /mercredi 20 janvier/ })
     expect(within(dialog).getByRole('button', { name: 'Retirer' })).toBeInTheDocument()
     // Nuit déjà posée : « Les deux » n'ajoute que le jour.
     await userEvent.click(within(dialog).getByRole('button', { name: 'Les deux' }))
     expect(leaveApi.toggleDesideratum).toHaveBeenCalledTimes(1)
     expect(leaveApi.toggleDesideratum).toHaveBeenCalledWith('2027-01-20', 'jour')
+  })
+})
+
+describe('MyCalendarPage : à l’avance, campagne mise en évidence, bulle', () => {
+  const next = async (n: number) => {
+    for (let i = 0; i < n; i++) await userEvent.click(await screen.findByRole('button', { name: /suivant/i }))
+  }
+
+  it('mois à venir sans campagne : à l’avance, sans « dernière minute »', async () => {
+    renderIn(<MyCalendarPage />)
+    await next(4)
+    expect(screen.getByText(/À l’avance : touchez la date de début/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: 'Desiderata' }))
+    await userEvent.click(await day(/^jeudi 20 mai/))
+    const dialog = screen.getByRole('dialog', { name: /jeudi 20 mai/ })
+    expect(within(dialog).queryByText('Desiderata de dernière minute')).toBeNull()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Jour' }))
+    expect(leaveApi.toggleDesideratum).toHaveBeenCalledWith('2027-05-20', 'jour')
+  })
+
+  it('la page s’ouvre sur le premier mois de la campagne, avec sa date limite ; le bandeau y ramène dans le bon mode', async () => {
+    leaveApi.listCampaigns.mockResolvedValue([
+      campaign({ id: 'a', firstMonth: '2027-05-01', lastMonth: '2027-05-01' }),
+      campaign({ id: 'b', kind: 'desiderata', firstMonth: '2027-06-01', lastMonth: '2027-06-01', deadline: null }),
+    ])
+    renderIn(<MyCalendarPage />)
+    expect(await screen.findByRole('heading', { name: 'Mai 2027' })).toBeInTheDocument()
+    expect(screen.getByText('Campagne en cours : à remplir jusqu’au 15/01/2027')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Desiderata : juin 2027/ }))
+    expect(screen.getByRole('heading', { name: 'Juin 2027' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Desiderata' })).toBeChecked()
+    expect(screen.getByText('Campagne en cours pour ce mois')).toBeInTheDocument()
+  })
+
+  it('date limite passée : dernière minute, et l’intervalle n’est plus mis en évidence', async () => {
+    leaveApi.listCampaigns.mockResolvedValue([campaign({ deadline: '2027-01-04' })])
+    renderIn(<MyCalendarPage />)
+    expect(await screen.findByText(/Dernière minute : touchez la date de début/)).toBeInTheDocument()
+    expect(screen.queryByText(/Campagne en cours/)).toBeNull()
+  })
+
+  it('« Ce jour seulement » demande un congé d’un jour', async () => {
+    renderIn(<MyCalendarPage />)
+    await userEvent.click(await day(/^vendredi 22 janvier/))
+    await userEvent.click(within(screen.getByRole('dialog', { name: /vendredi 22 janvier/ })).getByRole('button', { name: 'Ce jour seulement' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Demander ce congé/ }))
+    expect(leaveApi.requestLeave).toHaveBeenCalledWith('2027-01-22', '2027-01-22')
+  })
+
+  it('un congé à cheval sur deux mois : la date de début reste choisie en changeant de mois', async () => {
+    renderIn(<MyCalendarPage />)
+    await userEvent.click(await day(/^vendredi 29 janvier/))
+    await next(1)
+    await userEvent.click(await day(/^mardi 2 février/))
+    await userEvent.click(screen.getByRole('button', { name: /^Demander ce congé/ }))
+    expect(leaveApi.requestLeave).toHaveBeenCalledWith('2027-01-29', '2027-02-02')
+  })
+
+  it('fériés et longs week-ends du mois pour un médecin compté', async () => {
+    renderIn(<MyCalendarPage />)
+    await next(4)
+    const section = await screen.findByRole('region', { name: 'Fériés et longs week-ends du mois' })
+    expect(within(section).getByText('Ascension')).toBeInTheDocument()
+    expect(within(section).getByText('Du vendredi 14 mai (nuit) au lundi 17 mai')).toBeInTheDocument()
+    expect(await day(/^jeudi 6 mai, Ascension$/)).toBeInTheDocument()
+    expect(await day(/^samedi 15 mai, long week-end$/)).toBeInTheDocument()
+  })
+
+  it('un médecin occasionnel ne voit ni fériés, ni longs week-ends, ni conseil', async () => {
+    auth.value = { doctor: { ...martin, isOccasional: true }, isAdmin: false }
+    renderIn(<MyCalendarPage />)
+    await next(4)
+    expect(await day(/^jeudi 6 mai$/)).toBeInTheDocument()
+    expect(screen.queryByText('Ascension')).toBeNull()
+    expect(screen.queryByText(/longs? week-end/i)).toBeNull()
+    expect(screen.queryByText('Avant de poser vos congés')).toBeNull()
   })
 })
 
@@ -270,6 +346,30 @@ describe('LeaveValidationPage', () => {
     await userEvent.type(within(request).getByRole('textbox', { name: 'Commentaire' }), 'Bon congé')
     await userEvent.click(within(request).getByRole('button', { name: 'Valider' }))
     expect(leaveApi.decideLeave).toHaveBeenCalledWith('p1', 'valide', 'Bon congé')
+  })
+})
+
+describe('LeaveValidationPage : pas de décision avant la fin de la campagne', () => {
+  beforeEach(() => {
+    auth.value = { doctor: martin, isAdmin: true }
+    leaveApi.getAllLeaves.mockResolvedValue([leave({ doctorId: 'd1', startDate: '2027-01-18', endDate: '2027-01-20' })])
+  })
+
+  it('campagne en cours : ni « Valider » ni « Refuser », avec la date', async () => {
+    leaveApi.listCampaigns.mockResolvedValue([campaign({})])
+    renderIn(<LeaveValidationPage />)
+    const item = await screen.findByRole('listitem', { name: /Bernard/ })
+    expect(await within(item).findByText(/Décision possible après le 15\/01\/2027/)).toBeInTheDocument()
+    expect(within(item).queryByRole('button', { name: 'Valider' })).toBeNull()
+    expect(within(item).queryByRole('button', { name: 'Refuser' })).toBeNull()
+  })
+
+  it('campagne verrouillée : la décision est possible', async () => {
+    leaveApi.listCampaigns.mockResolvedValue([campaign({ status: 'verrouillee' })])
+    renderIn(<LeaveValidationPage />)
+    const item = await screen.findByRole('listitem', { name: /Bernard/ })
+    expect(within(item).getByRole('button', { name: 'Valider' })).toBeInTheDocument()
+    expect(within(item).queryByText(/Décision possible/)).toBeNull()
   })
 })
 
@@ -366,6 +466,20 @@ describe('CampaignsPage', () => {
     expect(leaveApi.createCampaign).toHaveBeenCalledWith({
       kind: 'desiderata', firstMonth: '2027-04-01', lastMonth: '2027-06-01', deadline: '2027-02-15',
     })
+  })
+})
+
+describe('CampaignsPage : pas de campagne dans le passé', () => {
+  it('un premier mois passé est refusé ; une campagne passée ne se rouvre pas', async () => {
+    auth.value = { doctor: martin, isAdmin: true }
+    leaveApi.listCampaigns.mockResolvedValue([campaign({ firstMonth: '2026-05-01', lastMonth: '2026-05-01', status: 'verrouillee' })])
+    renderIn(<CampaignsPage />)
+    const old = await screen.findByRole('listitem', { name: /mai 2026/ })
+    expect(within(old).queryByRole('button')).toBeNull()
+    await userEvent.type(screen.getByLabelText('Premier mois'), '2026-12')
+    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir la campagne' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('déjà passé')
+    expect(leaveApi.createCampaign).not.toHaveBeenCalled()
   })
 })
 
@@ -492,7 +606,7 @@ describe('Mijn verlof (néerlandais)', () => {
     renderNl(<MyCalendarPage />)
     expect(screen.getByRole('heading', { name: 'Mijn verlof' })).toBeInTheDocument()
     expect(await screen.findByText('Verlof: januari tot maart 2027')).toBeInTheDocument()
-    expect(screen.getByText(/uiterste datum 31\/12\/2026/)).toBeInTheDocument()
+    expect(screen.getByText(/uiterste datum 15\/01\/2027/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Januari 2027' })).toBeInTheDocument()
     expect(await day(/^maandag 11 januari, verlof goedgekeurd/)).toBeInTheDocument()
     expect(screen.getByText('Goedgekeurd', { selector: 'li span' })).toBeInTheDocument()

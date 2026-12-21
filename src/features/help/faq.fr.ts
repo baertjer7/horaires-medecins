@@ -228,21 +228,26 @@ Contrairement à un échange, un don reste possible après le shift (heures supp
     id: 'conges-campagne',
     audience: 'all',
     q: 'Comment demander un congé pendant une campagne ?',
-    a: `Quand les admins ouvrent une campagne de congés, un bandeau en haut de l'onglet « Mes congés » l'annonce, avec sa date limite.
+    a: `Quand les admins ouvrent une campagne de congés, un bandeau en haut de l'onglet « Mes congés » l'annonce, avec sa date limite. Touchez-le : le calendrier va au premier mois de la campagne. Ses mois ont un fond coloré.
 
 1. Ouvrez « Mes congés » et choisissez le mois dans le calendrier.
-2. Touchez la date de début, puis la date de fin.
-3. Touchez « Demander ce congé », le bouton qui apparaît en bas de l'écran.
+2. Touchez la date de début, puis la date de fin. Pour un seul jour : « Ce jour seulement ».
+3. Touchez « Demander ce congé » dans la bulle qui s'ouvre à côté de la date.
 
-Votre demande est « En attente » jusqu'à la décision d'un admin : « Validé » ou « Refusé » (avec son commentaire éventuel). Elle apparaît dans la liste « Mes demandes ». Pour la retirer, touchez-la dans le calendrier, puis « Retirer la demande » : c'est possible tant qu'elle est en attente et que la campagne est encore ouverte.`,
+Dans le calendrier, un point marque les jours fériés et un cadre en pointillé les longs week-ends. La liste « Fériés et longs week-ends du mois », en dessous, dit pour chacun « ✓ possible » ou « ! plutôt votre tour ». C'est un conseil, rien n'est bloqué. Les médecins occasionnels ne voient pas ces repères.
+
+Votre demande est « En attente » jusqu'à la décision d'un admin, qui n'est jamais prise avant la fin de la campagne : « Validé » ou « Refusé » (avec son commentaire éventuel). Elle apparaît dans la liste « Mes demandes ». Pour la retirer, touchez-la dans le calendrier, puis « Retirer la demande » : c'est possible tant qu'elle est en attente et que la campagne est encore ouverte.`,
   },
   {
     id: 'conges-derniere-minute',
     audience: 'all',
-    q: 'Puis-je demander un congé hors campagne (dernière minute) ?',
+    q: 'Puis-je demander un congé hors campagne (à l’avance ou en dernière minute) ?',
     a: `Oui, pour des dates à venir (la date de début est aujourd'hui ou plus tard). Une date passée est refusée : « Cette date est passée. Choisissez une date à venir. »
 
-La démarche est la même que pendant une campagne : touchez la date de début puis la date de fin, et confirmez. L'écran indique alors « Demande de dernière minute », et la demande porte l'étiquette « Dernière minute ». Un admin la valide ou la refuse.
+La démarche est la même que pendant une campagne.
+
+- À l'avance : pour un mois à venir qui n'a pas encore eu de campagne, la demande est normale. Quand la campagne de ce mois s'ouvre, votre demande y est reprise telle quelle : rien n'est supprimé, rien n'est à refaire. Un admin décide après la campagne.
+- Dernière minute : si la date limite est passée, si la campagne est verrouillée, ou pour le mois en cours sans campagne. L'écran indique « Demande de dernière minute », et la demande porte l'étiquette « Dernière minute ».
 
 Vous pouvez la retirer (« Retirer la demande ») tant qu'elle est en attente et que le congé n'a pas commencé.`,
   },
@@ -257,6 +262,8 @@ Vous pouvez la retirer (« Retirer la demande ») tant qu'elle est en attente et
 3. Choisissez « Jour », « Nuit » ou « Les deux ».
 4. Pour annuler, touchez la date puis « Retirer ».
 
+Vous n'avez pas besoin d'attendre une campagne : vous pouvez poser vos desiderata à l'avance, pour tous les mois à venir. Quand une campagne s'ouvre, elle fixe seulement la date limite pour ses mois. Ce que vous avez déjà encodé reste en place et compte comme réponse.
+
 Une fois la campagne clôturée, vous ne pouvez plus retirer ni modifier un desiderata de campagne : demandez à un admin.
 
 Pendant une campagne de desiderata, les admins en tiennent compte en priorité : au moment de remplir le planning, votre desiderata s'affiche à côté de votre nom pour cette case. Ce n'est pas une garantie : l'admin décide.
@@ -268,8 +275,8 @@ Une fois le mois « Publié », « Mes congés » indique pour chacun de vos des
   {
     id: 'desiderata-derniere-minute',
     audience: 'all',
-    q: 'Et les desiderata hors campagne (dernière minute) ?',
-    a: `Vous pouvez aussi marquer un desiderata pour une date à venir quand aucune campagne n'est ouverte. Il est alors marqué « Desiderata de dernière minute ».
+    q: 'Et les desiderata de dernière minute ?',
+    a: `Un desiderata est « Desiderata de dernière minute » si la date limite de la campagne est passée, si la campagne est verrouillée, ou pour le mois en cours sans campagne.
 
 C'est un simple signal pour l'admin : il le voit au moment de remplir le planning (« desiderata · dernière minute »), sans obligation pour lui. Il apparaît aussi sous la date dans « Souhaite éviter ». Vous pouvez le retirer tant que la date n'est pas passée.`,
   },
@@ -501,7 +508,9 @@ Il reste grisé (« Disponible quand le mois est complet ») tant que toutes les
     a: `1. « Gestion » › « Congés et campagnes », section « Campagnes ».
 2. Touchez « Nouvelle campagne ».
 3. Choisissez le « Type » (congés ou desiderata), la « Date limite », le « Premier mois » et le « Dernier mois ».
-4. Touchez « Ouvrir la campagne ».
+4. Touchez « Ouvrir la campagne ». Une campagne ne peut pas commencer dans un mois déjà passé : vérifiez l'année.
+
+Les congés en attente et les desiderata déjà encodés à l'avance pour ces mois restent en place et rejoignent la campagne.
 
 Les médecins voient la campagne dans « Mes congés ». Quand la période de saisie est finie, touchez « Verrouiller » ; « Rouvrir » remet la campagne en route.
 
@@ -513,7 +522,7 @@ Sous chaque campagne de desiderata, une synthèse indique combien de médecins o
     q: 'Comment valider ou refuser des congés ?',
     a: `« Gestion » › « Congés et campagnes », plus bas : la section « Validation des congés ». Choisissez le mois ; la liste « Demandes en attente » en donne le détail, avec les jours déjà validés et les absents par jour.
 
-Pour chaque demande, ajoutez si vous voulez un « Commentaire (facultatif) », puis touchez « Valider » ou « Refuser ». Le médecin voit la décision dans « Mes congés ». Les demandes de dernière minute portent l'étiquette « Dernière minute ».
+Pour chaque demande, ajoutez si vous voulez un « Commentaire (facultatif) », puis touchez « Valider » ou « Refuser ». Ces boutons n'apparaissent qu'à la fin de la campagne (date limite passée ou campagne verrouillée) ; avant, une ligne ⏳ dit ce qu'on attend. Le médecin voit la décision dans « Mes congés ». Les demandes de dernière minute portent l'étiquette « Dernière minute ».
 
 Si la demande touche un long week-end, une ligne 🏖 dit combien de longs week-ends libres le médecin a déjà eus sur 12 mois, avec la moyenne de l'équipe : un repère pour décider, rien n'est bloquant (voir la question sur les longs week-ends libres).
 
@@ -534,8 +543,8 @@ Le congé est validé tout de suite, sans passer par une demande.`,
     id: 'admin-derniere-minute',
     audience: 'admin',
     q: 'Comment traiter les demandes de dernière minute ?',
-    a: `- Les congés hors campagne arrivent dans « Demandes en attente » (« Gestion » › « Congés et campagnes »), avec l'étiquette « Dernière minute ». Validez ou refusez comme les autres.
-- Les desiderata hors campagne n'ont rien à valider : ils s'affichent dans la bulle de choix sous la forme « desiderata · dernière minute », en couleur ambre. C'est un signal pour vous, sans obligation.`,
+    a: `- Les congés de dernière minute arrivent dans « Demandes en attente » (« Gestion » › « Congés et campagnes »), avec l'étiquette « Dernière minute ». Validez ou refusez comme les autres.
+- Les desiderata de dernière minute n'ont rien à valider : ils s'affichent dans la bulle de choix sous la forme « desiderata · dernière minute », en couleur ambre. C'est un signal pour vous, sans obligation.`,
   },
   {
     id: 'admin-alertes',

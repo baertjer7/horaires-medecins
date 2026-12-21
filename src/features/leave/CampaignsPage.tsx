@@ -4,6 +4,7 @@ import { fieldClass } from '../../components/ui'
 import { datesOfMonth } from '../../domain/calendar'
 import { campaignRespect, campaignRespondents } from '../../domain/desiderata'
 import type { MissedDesideratum } from '../../domain/desiderata'
+import { todayIso } from '../../domain/doctors'
 import { isSingular } from '../../domain/format'
 import type { Doctor } from '../../domain/types'
 import { listDoctors } from '../../lib/api/doctors'
@@ -112,7 +113,7 @@ function DesiderataSummary({ campaign, doctors }: { campaign: Campaign; doctors:
 }
 
 /** Campagnes de congés et de desiderata (admins) : ouvrir, verrouiller, rouvrir. */
-export default function CampaignsPage() {
+export default function CampaignsPage({ onChange }: { onChange?(): void } = {}) {
   const { lang } = useLang()
   const t = useT()
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null)
@@ -123,6 +124,8 @@ export default function CampaignsPage() {
   const [lastMonth, setLastMonth] = useState('')
   const [deadline, setDeadline] = useState('')
   const [busy, setBusy] = useState(false)
+  /** « AAAA-MM » : une campagne ne commence pas avant le mois en cours. */
+  const thisMonth = todayIso().slice(0, 7)
   const [error, setError] = useState<MessageKey | null>(null)
 
   const reload = useCallback(
@@ -146,6 +149,7 @@ export default function CampaignsPage() {
     setError(null)
     try {
       await setCampaignStatus(id, status)
+      onChange?.()
       await reload()
     } catch {
       setError('campaigns.statusError')
@@ -158,6 +162,10 @@ export default function CampaignsPage() {
     e.preventDefault()
     const last = lastMonth || firstMonth
     if (!firstMonth) return
+    if (firstMonth < thisMonth) {
+      setError('campaigns.pastMonth')
+      return
+    }
     if (last < firstMonth) {
       setError('campaigns.monthOrder')
       return
@@ -171,6 +179,7 @@ export default function CampaignsPage() {
         lastMonth: `${last}-01`,
         deadline: deadline || null,
       })
+      onChange?.()
       setFirstMonth('')
       setLastMonth('')
       setDeadline('')
@@ -221,14 +230,14 @@ export default function CampaignsPage() {
                     {c.deadline && ` · ${t('leave.deadline', { date: numericDate(c.deadline) })}`}
                   </span>
                 </span>
-                <button
+                {(open || c.lastMonth.slice(0, 7) >= thisMonth) && <button
                   type="button"
                   disabled={busy}
                   className={open ? secondaryPill : primaryPill}
                   onClick={() => void changeStatus(c.id, open ? 'verrouillee' : 'ouverte')}
                 >
                   {t(open ? 'campaigns.lock' : 'campaigns.reopen')}
-                </button>
+                </button>}
                 </div>
                 {c.kind === 'desiderata' && doctors && <DesiderataSummary campaign={c} doctors={doctors} />}
               </li>
@@ -240,6 +249,8 @@ export default function CampaignsPage() {
       <form
         onSubmit={(e) => void submit(e)}
         aria-label={t('campaigns.new')}
+        // Un mois passé donne notre message, dans la langue de l'app, plutôt que celui du navigateur.
+        noValidate
         className="flex flex-col gap-3 rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-4"
       >
         <h3 className="text-[15px] font-semibold">{t('campaigns.new')}</h3>
@@ -269,6 +280,7 @@ export default function CampaignsPage() {
             <input
               type="month"
               required
+              min={thisMonth}
               value={firstMonth}
               onChange={(e) => setFirstMonth(e.target.value)}
               className={`${fieldClass} bg-[var(--color-bg)] text-[var(--color-text)]`}
@@ -278,6 +290,7 @@ export default function CampaignsPage() {
             {t('campaigns.lastMonth')}
             <input
               type="month"
+              min={firstMonth || thisMonth}
               value={lastMonth}
               onChange={(e) => setLastMonth(e.target.value)}
               className={`${fieldClass} bg-[var(--color-bg)] text-[var(--color-text)]`}

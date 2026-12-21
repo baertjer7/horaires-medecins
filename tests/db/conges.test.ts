@@ -33,7 +33,7 @@ async function campaign(
   const r = await asUser(admin.userId, (c) =>
     c.query(
       `insert into campaigns (kind, first_month, last_month, deadline)
-       values ($1, $2, $3, '2026-12-31') returning id`,
+       values ($1, $2, $3, '2096-12-31') returning id`,
       [kind, firstMonth, lastMonth],
     ),
   )
@@ -83,34 +83,34 @@ test('encodage hors campagne : refusé pour le passé, « dernière minute » po
   await expect(requestLeave(A, '2020-02-10', '2020-02-12')).rejects.toThrow(/row-level security/)
 
   // Une campagne de desiderata ne permet pas d'encoder un congé de campagne.
-  await campaign('desiderata', '2027-02-01', '2027-02-01')
+  await campaign('desiderata', '2097-02-01', '2097-02-01')
   await expect(requestLeave(A, '2020-02-10', '2020-02-12')).rejects.toThrow(/row-level security/)
 
-  const id = await campaign('conges', '2027-02-01', '2027-03-01')
+  const id = await campaign('conges', '2097-02-01', '2097-03-01')
   const lastMinute = async (rid: string) =>
     (await asService((c) => c.query('select last_minute from leave_requests where id = $1', [rid])))
       .rows[0].last_minute as boolean
-  expect(await lastMinute(await requestLeave(A, '2027-02-10', '2027-02-12'))).toBe(false)
+  expect(await lastMinute(await requestLeave(A, '2097-02-10', '2097-02-12'))).toBe(false)
 
-  // Toutes les dates doivent être couvertes, sinon la demande est de dernière minute.
-  expect(await lastMinute(await requestLeave(A, '2027-03-28', '2027-04-02'))).toBe(true)
-  await campaign('conges', '2027-04-01', '2027-04-01')
-  expect(await lastMinute(await requestLeave(A, '2027-03-28', '2027-04-02'))).toBe(false)
+  // Avril n'a pas encore de campagne : demandé à l'avance (0013), pas de dernière minute.
+  expect(await lastMinute(await requestLeave(A, '2097-03-28', '2097-04-02'))).toBe(false)
+  await campaign('conges', '2097-04-01', '2097-04-01')
+  expect(await lastMinute(await requestLeave(A, '2097-03-28', '2097-04-02'))).toBe(false)
 
   await lock(id)
-  expect(await lastMinute(await requestLeave(A, '2027-02-20', '2027-02-21'))).toBe(true)
+  expect(await lastMinute(await requestLeave(A, '2097-02-20', '2097-02-21'))).toBe(true)
 })
 
 test('un utilisateur n’encode pas pour un autre ni un congé déjà validé', async () => {
-  await campaign('conges', '2027-02-01', '2027-02-01')
+  await campaign('conges', '2097-02-01', '2097-02-01')
   await expect(
-    requestLeave({ ...B, userId: A.userId }, '2027-02-10', '2027-02-12'),
+    requestLeave({ ...B, userId: A.userId }, '2097-02-10', '2097-02-12'),
   ).rejects.toThrow(/row-level security/)
   await expect(
     asUser(A.userId, (c) =>
       c.query(
         `insert into leave_requests (doctor_id, start_date, end_date, status)
-         values ($1, '2027-02-10', '2027-02-12', 'valide')`,
+         values ($1, '2097-02-10', '2097-02-12', 'valide')`,
         [A.doctorId],
       ),
     ),
@@ -118,10 +118,11 @@ test('un utilisateur n’encode pas pour un autre ni un congé déjà validé', 
 })
 
 test('confidentialité', async () => {
-  await campaign('conges', '2027-02-01', '2027-02-01')
-  const pending = await requestLeave(A, '2027-02-01', '2027-02-02')
-  const refused = await requestLeave(A, '2027-02-03', '2027-02-04')
-  const valid = await requestLeave(A, '2027-02-05', '2027-02-06')
+  const c = await campaign('conges', '2097-02-01', '2097-02-01')
+  const pending = await requestLeave(A, '2097-02-01', '2097-02-02')
+  const refused = await requestLeave(A, '2097-02-03', '2097-02-04')
+  const valid = await requestLeave(A, '2097-02-05', '2097-02-06')
+  await lock(c)
   await setStatus(refused, 'refuse')
   await setStatus(valid, 'valide')
 
@@ -131,8 +132,8 @@ test('confidentialité', async () => {
   const seenByA = await asUser(A.userId, (c) => c.query('select id from leave_requests'))
   expect(seenByA.rows.map((r) => r.id).sort()).toEqual([pending, refused, valid].sort())
 
-  const d = await campaign('desiderata', '2027-03-01', '2027-03-01')
-  await addDesideratum(A, d, '2027-03-10', 'jour')
+  const d = await campaign('desiderata', '2097-03-01', '2097-03-01')
+  await addDesideratum(A, d, '2097-03-10', 'jour')
   const desB = await asUser(B.userId, (c) => c.query('select * from desiderata'))
   expect(desB.rows).toHaveLength(0)
   const desAdmin = await asUser(admin.userId, (c) => c.query('select * from desiderata'))
@@ -140,8 +141,8 @@ test('confidentialité', async () => {
 })
 
 test('l’utilisateur ne s’auto-valide pas', async () => {
-  await campaign('conges', '2027-02-01', '2027-02-01')
-  const id = await requestLeave(A, '2027-02-10', '2027-02-12')
+  await campaign('conges', '2097-02-01', '2097-02-01')
+  const id = await requestLeave(A, '2097-02-10', '2097-02-12')
   const r = await asUser(A.userId, (c) =>
     c.query(`update leave_requests set status = 'valide' where id = $1`, [id]),
   )
@@ -153,12 +154,13 @@ test('l’utilisateur ne s’auto-valide pas', async () => {
 })
 
 test('notification de décision', async () => {
-  await campaign('conges', '2027-02-01', '2027-02-01')
-  const refused = await requestLeave(A, '2027-02-10', '2027-02-12')
-  const valid = await requestLeave(A, '2027-02-20', '2027-02-21')
+  const c = await campaign('conges', '2097-02-01', '2097-02-01')
+  const refused = await requestLeave(A, '2097-02-10', '2097-02-12')
+  const valid = await requestLeave(A, '2097-02-20', '2097-02-21')
   const before = (await notifications(A)).filter((n) => n.kind.startsWith('conge_'))
   expect(before).toHaveLength(0)
 
+  await lock(c)
   await asUser(admin.userId, (c) =>
     c.query(
       `update leave_requests set status = 'refuse', admin_comment = 'Trop d’absents' where id = $1`,
@@ -169,7 +171,7 @@ test('notification de décision', async () => {
 
   const after = (await notifications(A)).filter((n) => n.kind.startsWith('conge_'))
   expect(after.map((n) => n.kind)).toEqual(['conge_refuse', 'conge_valide'])
-  expect(after[0].message).toContain('10/02/2027')
+  expect(after[0].message).toContain('10/02/2097')
   expect(after[0].message).toContain('Trop d’absents')
   expect(after[0].link).toBe('/mes-conges')
   expect((await notifications(B)).filter((n) => n.kind.startsWith('conge_'))).toHaveLength(0)
@@ -182,11 +184,12 @@ test('notification de décision', async () => {
 })
 
 test('retrait d’une demande en attente pendant la campagne : statut « annule », rien de supprimé', async () => {
-  const id = await campaign('conges', '2027-02-01', '2027-02-01')
-  const pending = await requestLeave(A, '2027-02-10', '2027-02-12')
-  const valid = await requestLeave(A, '2027-02-20', '2027-02-21')
-  const other = await requestLeave(A, '2027-02-24', '2027-02-25')
-  await setStatus(valid, 'valide')
+  const id = await campaign('conges', '2097-02-01', '2097-02-01')
+  const pending = await requestLeave(A, '2097-02-10', '2097-02-12')
+  const valid = await requestLeave(A, '2097-02-20', '2097-02-21')
+  const other = await requestLeave(A, '2097-02-24', '2097-02-25')
+  // Déjà validé (posé par le service : un admin ne décide pas pendant la campagne).
+  await asService((c) => c.query(`update leave_requests set status = 'valide' where id = $1`, [valid]))
 
   const withdraw = (who: Doc, rid: string) =>
     asUser(who.userId, (c) => c.query('select withdraw_leave_request($1)', [rid]))
@@ -225,29 +228,29 @@ test('retrait d’une demande en attente pendant la campagne : statut « annule 
 })
 
 test('desiderata jour/nuit', async () => {
-  const id = await campaign('desiderata', '2027-03-01', '2027-03-01')
-  await addDesideratum(A, id, '2027-03-10', 'jour')
-  await addDesideratum(A, id, '2027-03-10', 'nuit')
-  await expect(addDesideratum(A, id, '2027-03-10', 'jour')).rejects.toThrow(/unique/)
+  const id = await campaign('desiderata', '2097-03-01', '2097-03-01')
+  await addDesideratum(A, id, '2097-03-10', 'jour')
+  await addDesideratum(A, id, '2097-03-10', 'nuit')
+  await expect(addDesideratum(A, id, '2097-03-10', 'jour')).rejects.toThrow(/unique/)
   const mine = await asUser(A.userId, (c) =>
-    c.query('select part from desiderata where date = $1 order by part', ['2027-03-10']),
+    c.query('select part from desiderata where date = $1 order by part', ['2097-03-10']),
   )
   expect(mine.rows.map((r) => r.part)).toEqual(['jour', 'nuit'])
 })
 
 test('desiderata hors campagne refusés, retrait journalisé', async () => {
-  const id = await campaign('desiderata', '2027-03-01', '2027-03-01')
-  const conges = await campaign('conges', '2027-04-01', '2027-04-01')
-  await expect(addDesideratum(A, id, '2027-04-10', 'jour')).rejects.toThrow(/row-level security/)
-  await expect(addDesideratum(A, conges, '2027-04-10', 'jour')).rejects.toThrow(
+  const id = await campaign('desiderata', '2097-03-01', '2097-03-01')
+  const conges = await campaign('conges', '2097-04-01', '2097-04-01')
+  await expect(addDesideratum(A, id, '2097-04-10', 'jour')).rejects.toThrow(/row-level security/)
+  await expect(addDesideratum(A, conges, '2097-04-10', 'jour')).rejects.toThrow(
     /row-level security/,
   )
   await expect(
-    addDesideratum({ ...B, userId: A.userId }, id, '2027-03-10', 'jour'),
+    addDesideratum({ ...B, userId: A.userId }, id, '2097-03-10', 'jour'),
   ).rejects.toThrow(/row-level security/)
 
-  const r = await addDesideratum(A, id, '2027-03-10', 'jour')
-  const kept = await addDesideratum(A, id, '2027-03-11', 'nuit')
+  const r = await addDesideratum(A, id, '2097-03-10', 'jour')
+  const kept = await addDesideratum(A, id, '2097-03-11', 'nuit')
   const desId = r.rows[0].id as string
   const del = await asUser(A.userId, (c) =>
     c.query('delete from desiderata where id = $1', [desId]),
@@ -262,7 +265,7 @@ test('desiderata hors campagne refusés, retrait journalisé', async () => {
   expect(log.rows).toEqual([{ actor: A.userId }])
 
   await lock(id)
-  await expect(addDesideratum(A, id, '2027-03-12', 'jour')).rejects.toThrow(/row-level security/)
+  await expect(addDesideratum(A, id, '2097-03-12', 'jour')).rejects.toThrow(/row-level security/)
   const late = await asUser(A.userId, (c) =>
     c.query('delete from desiderata where id = $1', [kept.rows[0].id]),
   )
@@ -276,12 +279,12 @@ test('campagnes : écriture admin, notification des médecins actifs', async () 
   await expect(
     asUser(A.userId, (c) =>
       c.query(
-        `insert into campaigns (kind, first_month, last_month) values ('conges', '2027-02-01', '2027-02-01')`,
+        `insert into campaigns (kind, first_month, last_month) values ('conges', '2097-02-01', '2097-02-01')`,
       ),
     ),
   ).rejects.toThrow(/row-level security/)
 
-  await campaign('conges', '2027-02-01', '2027-03-01')
+  await campaign('conges', '2097-02-01', '2097-03-01')
   const seen = await asUser(A.userId, (c) => c.query('select kind, status from campaigns'))
   expect(seen.rows).toEqual([{ kind: 'conges', status: 'ouverte' }])
 
@@ -299,23 +302,23 @@ test('campagnes : écriture admin, notification des médecins actifs', async () 
 })
 
 test('publication d’un mois notifiée à tous', async () => {
-  await asUser(admin.userId, (c) => c.query(`insert into months (year, month) values (2027, 2)`))
+  await asUser(admin.userId, (c) => c.query(`insert into months (year, month) values (2097, 2)`))
   expect(await notifications(A)).toHaveLength(0)
   await asUser(admin.userId, (c) =>
-    c.query(`update months set status = 'publie' where year = 2027 and month = 2`),
+    c.query(`update months set status = 'publie' where year = 2097 and month = 2`),
   )
   const n = await notifications(A)
   expect(n).toEqual([
-    { kind: 'mois_publie', message: expect.stringContaining('02/2027'), link: '/planning' },
+    { kind: 'mois_publie', message: expect.stringContaining('02/2097'), link: '/planning' },
   ])
   expect(await notifications(B)).toHaveLength(1)
 
   // Clôture puis réouverture : pas de nouvelle publication.
   await asUser(admin.userId, (c) =>
-    c.query(`update months set status = 'cloture' where year = 2027 and month = 2`),
+    c.query(`update months set status = 'cloture' where year = 2097 and month = 2`),
   )
   await asUser(admin.userId, (c) =>
-    c.query(`update months set status = 'publie' where year = 2027 and month = 2`),
+    c.query(`update months set status = 'publie' where year = 2097 and month = 2`),
   )
   expect(await notifications(A)).toHaveLength(1)
 })

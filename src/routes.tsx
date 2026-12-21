@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import ChangePasswordPage from './auth/ChangePasswordPage'
@@ -29,13 +30,15 @@ function Loading() {
 /** Gestion › Congés et campagnes : campagnes, puis validation des demandes. */
 function LeaveAdminPage() {
   const t = useT()
+  // Verrouiller ou rouvrir une campagne change tout de suite ce qui peut être décidé plus bas.
+  const [version, setVersion] = useState(0)
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8 px-4 pb-6">
       <header className="pt-11">
         <h1 className="text-[28px] font-bold leading-tight tracking-tight">{t('manage.leave')}</h1>
       </header>
-      <CampaignsPage />
-      <LeaveValidationPage />
+      <CampaignsPage onChange={() => setVersion((v) => v + 1)} />
+      <LeaveValidationPage campaignsVersion={version} />
     </div>
   )
 }

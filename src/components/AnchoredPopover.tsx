@@ -13,6 +13,8 @@ export interface AnchoredPopoverProps {
   /** `id` du titre de la bulle. */
   labelledBy: string
   onClose(): void
+  /** `above` : au-dessus de la case d'abord, pour laisser visibles les cases qui suivent. */
+  prefer?: 'below' | 'above'
   children: ReactNode
 }
 
@@ -22,7 +24,7 @@ export interface AnchoredPopoverProps {
  * tiennent, en dernier recours la bulle défile en interne. Se ferme avec Échap ou en touchant à côté ; le focus
  * entre dans la bulle à l'ouverture et revient sur la case à la fermeture.
  */
-export default function AnchoredPopover({ anchor, labelledBy, onClose, children }: AnchoredPopoverProps) {
+export default function AnchoredPopover({ anchor, labelledBy, onClose, prefer = 'below', children }: AnchoredPopoverProps) {
   const ref = useRef<HTMLDivElement>(null)
   const innerRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -46,10 +48,10 @@ export default function AnchoredPopover({ anchor, labelledBy, onClose, children 
       allowScroll && scroller
         ? { up: scroller.scrollTop, down: Math.max(0, scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop) }
         : { up: 0, down: 0 }
-    let next = placeAnchored(rectOf(), size, view, MARGIN, range)
+    let next = placeAnchored(rectOf(), size, view, MARGIN, range, prefer)
     if (next.scrollBy !== 0 && scroller) {
       scroller.scrollTop += next.scrollBy
-      next = placeAnchored(rectOf(), size, view, MARGIN)
+      next = placeAnchored(rectOf(), size, view, MARGIN, undefined, prefer)
     }
     setPlacement((prev) =>
       prev && prev.left === next.left && prev.top === next.top && prev.height === next.height && prev.side === next.side ? prev : next,

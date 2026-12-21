@@ -61,3 +61,11 @@ describe('placeAnchored', () => {
     expect(r.height).toBeLessThan(500)
   })
 })
+
+it('prefer « above » : au-dessus si la place suffit, sinon dessous', () => {
+  const view = { width: 390, top: 0, bottom: 700 }
+  const pop = { width: 300, height: 120 }
+  const none = { up: 0, down: 0 }
+  expect(placeAnchored({ left: 50, top: 300, width: 40, height: 40 }, pop, view, 8, none, 'above').side).toBe('above')
+  expect(placeAnchored({ left: 50, top: 60, width: 40, height: 40 }, pop, view, 8, none, 'above').side).toBe('below')
+})

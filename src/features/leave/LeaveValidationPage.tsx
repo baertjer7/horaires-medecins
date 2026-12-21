@@ -3,6 +3,7 @@ import type { CSSProperties, FormEvent } from 'react'
 import LateBadge from '../../components/LateBadge'
 import { fieldClass } from '../../components/ui'
 import { datesOfMonth } from '../../domain/calendar'
+import { decisionWait } from '../../domain/campaigns'
 import { todayIso } from '../../domain/doctors'
 import { fmtShare, isSingular } from '../../domain/format'
 import { longWeekendHint } from '../../domain/leaveHint'
@@ -13,11 +14,11 @@ import type { Assignment, Doctor, IsoDate, SchoolHoliday, Settings } from '../..
 import { listDoctors } from '../../lib/api/doctors'
 import { getAssignments } from '../../lib/api/planning'
 import { getSettings } from '../../lib/api/settings'
-import { adminCancelLeave, adminSetLeave, decideLeave, getAllLeaves, getSchoolHolidays } from '../../lib/api/leave'
-import type { LeaveRequestDetail } from '../../lib/api/leave'
+import { adminCancelLeave, adminSetLeave, decideLeave, getAllLeaves, getSchoolHolidays, listCampaigns } from '../../lib/api/leave'
+import type { Campaign, LeaveRequestDetail } from '../../lib/api/leave'
 import { useLang, useT } from '../../i18n'
 import type { MessageKey, TFunction } from '../../i18n'
-import { currentMonth, dangerPill, dayMonth, MonthSwitcher, primaryPill, rangeLabel, secondaryPill } from './shared'
+import { currentMonth, dangerPill, dayMonth, MonthSwitcher, numericDate, primaryPill, rangeLabel, secondaryPill } from './shared'
 import type { YearMonth } from './shared'
 
 const labelClass = 'flex flex-col gap-1 text-[13px] text-[var(--color-text-muted)]'
@@ -101,6 +102,7 @@ function PendingRequest({
   name,
   metrics,
   lweHint,
+  wait,
   busy,
   onDecide,
 }: {
@@ -109,6 +111,8 @@ function PendingRequest({
   metrics: LeaveMetrics | undefined
   /** Long week-end touché par la demande : libres déjà eus sur 12 mois et moyenne du staff. */
   lweHint: { free: number; mean: number } | null
+  /** Pas de décision avant la fin de la campagne : la raison ; `null` : décision possible. */
+  wait: string | null
   busy: boolean
   onDecide(status: 'valide' | 'refuse', comment: string): void
 }) {
@@ -137,6 +141,12 @@ function PendingRequest({
           </p>
         )}
       </div>
+      {wait ? (
+        <p className="text-[13px] text-[var(--color-text-muted)]">
+          <span aria-hidden="true">⏳</span> {wait}
+        </p>
+      ) : (
+      <>
       <input
         aria-label={t('validation.comment')}
         placeholder={t('validation.commentPlaceholder')}
@@ -152,12 +162,14 @@ function PendingRequest({
           {t('validation.refuse')}
         </button>
       </div>
+      </>
+      )}
     </li>
   )
 }
 
 /** Validation des congés (admins) : absents par jour, demandes à décider, encodage direct. */
-export default function LeaveValidationPage() {
+export default function LeaveValidationPage({ campaignsVersion = 0 }: { /** Change quand une campagne est créée, verrouillée ou rouverte. */ campaignsVersion?: number } = {}) {
   const { lang } = useLang()
   const t = useT()
   const [ym, setYm] = useState<YearMonth>(currentMonth)
@@ -172,6 +184,26 @@ export default function LeaveValidationPage() {
   const [error, setError] = useState<MessageKey | null>(null)
   /** Réglages et planning des 12 derniers mois (jusqu'à la fin du mois courant) : repère « long week-end » ; facultatif. */
   const [lweData, setLweData] = useState<{ settings: Settings; assignments: Assignment[] } | null>(null)
+
+  /** Campagnes : elles disent si une demande peut déjà être décidée (la base le garantit aussi). */
+  const [campaigns, setCampaigns] = useState<Campaign[] | null>(null)
+
+  useEffect(() => {
+    let active = true
+    listCampaigns()
+      .then((list) => active && setCampaigns(list))
+      .catch(() => active && setError('leave.campaignsLoadError'))
+    return () => {
+      active = false
+    }
+  }, [campaignsVersion])
+
+  function waitText(l: LeaveRequestDetail): string | null {
+    const wait = campaigns && decisionWait(campaigns, l.startDate, l.endDate, todayIso())
+    if (!wait) return null
+    if (wait.until === 'campaign') return t('validation.wait.campaign')
+    return wait.deadline ? t('validation.wait.deadline', { date: numericDate(wait.deadline) }) : t('validation.wait.lock')
+  }
 
   const year = ym.year
 
@@ -307,7 +339,8 @@ export default function LeaveValidationPage() {
                         })
                       : null
                   }
-                  busy={busy}
+                  wait={waitText(l)}
+                  busy={busy || campaigns === null}
                   onDecide={(status, comment) =>
                     void run(
                       () => decideLeave(l.id, status, comment),

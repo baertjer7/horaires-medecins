@@ -169,6 +169,20 @@ function screens(L) {
         await settle(page)
       },
     },
+    {
+      name: 'mes congés, bulle',
+      hash: '#/mes-conges',
+      has: ['[role=dialog] button', 'section[aria-labelledby="feries-du-mois"] li'],
+      expectText: [L['leave.ask'].split('{')[0].trim()],
+      setup: async (page) => {
+        // Début puis fin, au doigt : fermer la première bulle ne doit pas décaler la case visée.
+        const days = page.locator('button[aria-pressed]')
+        await days.nth(9).click()
+        await settle(page)
+        await days.nth(18).click()
+        await settle(page)
+      },
+    },
     { name: 'échanges', hash: '#/echanges', each: 'tab', has: ['[role=tab]', '[role=tabpanel]'] },
     {
       name: 'mes congés',

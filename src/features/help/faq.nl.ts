@@ -223,21 +223,26 @@ In tegenstelling tot een ruil blijft een schenking mogelijk na de shift (bv. ach
     id: 'conges-campagne',
     audience: 'all',
     q: 'Hoe vraag ik verlof aan tijdens een aanvraagronde?',
-    a: `Wanneer de admins een aanvraagronde voor verlof openen, kondigt een balk bovenaan het tabblad "Mijn verlof" ze aan, met de uiterste datum.
+    a: `Wanneer de admins een aanvraagronde voor verlof openen, kondigt een balk bovenaan het tabblad "Mijn verlof" ze aan, met de uiterste datum. Tik erop: de kalender gaat naar de eerste maand van de aanvraagronde. Haar maanden hebben een gekleurde achtergrond.
 
 1. Open "Mijn verlof" en kies de maand in de kalender.
-2. Tik op de begindatum en daarna op de einddatum.
-3. Tik op "Dit verlof aanvragen", de knop die onderaan het scherm verschijnt.
+2. Tik op de begindatum en daarna op de einddatum. Voor één dag: "Alleen deze dag".
+3. Tik op "Dit verlof aanvragen" in het venstertje naast de datum.
 
-Uw aanvraag is "In behandeling" tot een admin beslist: "Goedgekeurd" of "Geweigerd" (eventueel met opmerking). Ze staat in de lijst "Mijn aanvragen". Wilt u ze intrekken zolang ze in behandeling is, tik dan in de kalender op de aanvraag en daarna op "Aanvraag intrekken": dat kan zolang ze in behandeling is en de aanvraagronde nog open is.`,
+In de kalender staat een punt bij feestdagen en een stippelkader rond lange weekends. De lijst "Feestdagen en lange weekends van de maand" eronder zegt voor elk "✓ mogelijk" of "! eerder uw beurt". Het is een advies, niets wordt geblokkeerd. Occasionele artsen zien deze aanduidingen niet.
+
+Uw aanvraag is "In behandeling" tot een admin beslist, nooit vóór het einde van de aanvraagronde: "Goedgekeurd" of "Geweigerd" (eventueel met opmerking). Ze staat in de lijst "Mijn aanvragen". Wilt u ze intrekken zolang ze in behandeling is, tik dan in de kalender op de aanvraag en daarna op "Aanvraag intrekken": dat kan zolang ze in behandeling is en de aanvraagronde nog open is.`,
   },
   {
     id: 'conges-derniere-minute',
     audience: 'all',
-    q: 'Kan ik verlof aanvragen buiten een aanvraagronde (last-minute)?',
+    q: 'Kan ik verlof aanvragen buiten een aanvraagronde (op voorhand of last-minute)?',
     a: `Ja, voor data in de toekomst (de begindatum is vandaag of later). Een datum uit het verleden wordt geweigerd: "Deze datum is voorbij. Kies een datum in de toekomst."
 
-U gaat te werk zoals tijdens een aanvraagronde: tik op de begindatum en daarna op de einddatum, en bevestig. Het scherm toont dan "Last-minute aanvraag" en de aanvraag krijgt het label "Last-minute". Een admin keurt ze goed of af.
+U gaat te werk zoals tijdens een aanvraagronde.
+
+- Op voorhand: voor een maand in de toekomst die nog geen aanvraagronde had, is de aanvraag gewoon. Gaat de aanvraagronde van die maand open, dan wordt uw aanvraag ongewijzigd overgenomen: niets wordt verwijderd, u hoeft niets opnieuw te doen. Een admin beslist na de aanvraagronde.
+- Last-minute: als de uiterste datum voorbij is, als de aanvraagronde vergrendeld is, of voor de lopende maand zonder aanvraagronde. Het scherm toont "Last-minute aanvraag" en de aanvraag krijgt het label "Last-minute".
 
 U kunt ze intrekken ("Aanvraag intrekken") zolang ze in behandeling is en het verlof nog niet begonnen is.`,
   },
@@ -252,6 +257,8 @@ U kunt ze intrekken ("Aanvraag intrekken") zolang ze in behandeling is en het ve
 3. Kies "Dag", "Nacht" of "Beide".
 4. Om te annuleren tikt u op de datum en daarna op "Wegnemen".
 
+U hoeft niet op een aanvraagronde te wachten: u kunt uw desiderata op voorhand ingeven, voor alle komende maanden. Een aanvraagronde legt enkel de uiterste datum voor haar maanden vast. Wat u al ingegeven hebt, blijft staan en telt als antwoord.
+
 Zodra de aanvraagronde gesloten is, kunt u een desiderata van de ronde niet meer wegnemen of wijzigen: vraag het aan een admin.
 
 Tijdens een aanvraagronde voor desiderata houden de admins er eerst rekening mee: bij het invullen van de planning staat uw desiderata naast uw naam voor dat vakje. Het is geen garantie: de admin beslist.
@@ -263,8 +270,8 @@ Is de maand eenmaal "Gepubliceerd", dan toont "Mijn verlof" bij elke desiderata 
   {
     id: 'desiderata-derniere-minute',
     audience: 'all',
-    q: 'En desiderata buiten een aanvraagronde (last-minute)?',
-    a: `U kunt ook een desiderata doorgeven voor een datum in de toekomst als er geen aanvraagronde open is. Ze wordt dan gemarkeerd als "Last-minute desiderata".
+    q: 'En last-minute desiderata?',
+    a: `Desiderata zijn "Last-minute desiderata" als de uiterste datum van de aanvraagronde voorbij is, als de aanvraagronde vergrendeld is, of voor de lopende maand zonder aanvraagronde.
 
 Het is enkel een signaal voor de admin: die ziet het bij het invullen van de planning ("desiderata · last-minute"), zonder verplichting. Ze verschijnt ook onder de datum bij "Wil vermijden". U kunt ze weghalen zolang de datum niet voorbij is.`,
   },
@@ -496,7 +503,9 @@ Hij blijft grijs ("Beschikbaar zodra de maand volledig is") zolang niet alle vak
     a: `1. "Beheer" › "Verlof en aanvraagrondes", sectie "Aanvraagrondes".
 2. Tik op "Nieuwe aanvraagronde".
 3. Kies de "Soort" (verlof of desiderata), de "Uiterste datum", de "Eerste maand" en de "Laatste maand".
-4. Tik op "Aanvraagronde openen".
+4. Tik op "Aanvraagronde openen". Een aanvraagronde kan niet beginnen in een maand die al voorbij is: controleer het jaar.
+
+Verlofaanvragen in behandeling en desiderata die al op voorhand ingegeven zijn voor die maanden, blijven staan en horen voortaan bij de aanvraagronde.
 
 De artsen zien de aanvraagronde in "Mijn verlof". Is de invulperiode voorbij, tik dan op "Vergrendelen"; met "Heropenen" gaat de aanvraagronde weer open.
 
@@ -508,7 +517,7 @@ Onder elke aanvraagronde voor desiderata toont een samenvatting hoeveel artsen g
     q: 'Hoe keur ik verlof goed of af?',
     a: `"Beheer" › "Verlof en aanvraagrondes", verderop: de sectie "Verlof goedkeuren". Kies de maand; de lijst "Aanvragen in behandeling" geeft de details, met de reeds goedgekeurde dagen en de afwezigen per dag.
 
-Voeg bij elke aanvraag eventueel een "Opmerking (optioneel)" toe en tik op "Goedkeuren" of "Weigeren". De arts ziet de beslissing in "Mijn verlof". Last-minute aanvragen dragen het label "Last-minute".
+Voeg bij elke aanvraag eventueel een "Opmerking (optioneel)" toe en tik op "Goedkeuren" of "Weigeren". Die knoppen verschijnen pas op het einde van de aanvraagronde (uiterste datum voorbij of aanvraagronde vergrendeld); daarvoor zegt een regel ⏳ waarop u wacht. De arts ziet de beslissing in "Mijn verlof". Last-minute aanvragen dragen het label "Last-minute".
 
 Raakt de aanvraag een lang weekend, dan zegt een regel 🏖 hoeveel vrije lange weekends de arts al had over 12 maanden, met het gemiddelde van het team: een ijkpunt om te beslissen, niets is bindend (zie de vraag over de vrije lange weekends).
 
@@ -529,8 +538,8 @@ Het verlof is meteen goedgekeurd, zonder aanvraag.`,
     id: 'admin-derniere-minute',
     audience: 'admin',
     q: 'Hoe behandel ik last-minute aanvragen?',
-    a: `- Verlof buiten een aanvraagronde komt terecht in "Aanvragen in behandeling" ("Beheer" › "Verlof en aanvraagrondes"), met het label "Last-minute". Keur het goed of af zoals de andere.
-- Desiderata buiten een aanvraagronde hoeven niet goedgekeurd te worden: ze staan in het keuzevenster als "desiderata · last-minute", in de kleur amber. Het is een signaal voor u, zonder verplichting.`,
+    a: `- Last-minute verlof komt terecht in "Aanvragen in behandeling" ("Beheer" › "Verlof en aanvraagrondes"), met het label "Last-minute". Keur het goed of af zoals de andere.
+- Last-minute desiderata hoeven niet goedgekeurd te worden: ze staan in het keuzevenster als "desiderata · last-minute", in de kleur amber. Het is een signaal voor u, zonder verplichting.`,
   },
   {
     id: 'admin-alertes',

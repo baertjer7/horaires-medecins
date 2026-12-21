@@ -18,7 +18,7 @@ export interface AnchoredPlacement {
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), Math.max(min, max))
 
 /**
- * Place une bulle sous la case si la place suffit, sinon au-dessus. Si ni l'un ni l'autre ne suffit mais que
+ * Place une bulle sous la case si la place suffit, sinon au-dessus (l'inverse avec `prefer` = `above`). Si ni l'un ni l'autre ne suffit mais que
  * le défilement possible du conteneur (`scroll`) permet de tout faire tenir, `scrollBy` dit de combien défiler ;
  * en dernier recours la bulle se réduit à la plus grande place libre (et défile en interne).
  * `view` est la zone réellement utilisable : sans barre d'onglets ni barre flottante.
@@ -29,6 +29,7 @@ export function placeAnchored(
   view: { width: number; top: number; bottom: number },
   margin = 8,
   scroll: { up: number; down: number } = { up: 0, down: 0 },
+  prefer: 'below' | 'above' = 'below',
 ): AnchoredPlacement {
   const left = clamp(cell.left + cell.width / 2 - pop.width / 2, margin, view.width - margin - pop.width)
   const h = pop.height
@@ -38,6 +39,7 @@ export function placeAnchored(
   const place = (cellTop: number, scrollBy: number): AnchoredPlacement => {
     const below = spaceBelow(cellTop)
     const above = spaceAbove(cellTop)
+    if (prefer === 'above' && h <= above) return { left, top: cellTop - margin - h, height: h, side: 'above', scrollBy }
     if (h <= below) return { left, top: cellTop + cell.height + margin, height: h, side: 'below', scrollBy }
     if (h <= above) return { left, top: cellTop - margin - h, height: h, side: 'above', scrollBy }
     if (below >= above) {

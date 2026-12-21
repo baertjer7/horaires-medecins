@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
+import AnchoredPopover from '../../components/AnchoredPopover'
 import LateBadge from '../../components/LateBadge'
+import MonthMarks from './MonthMarks'
 import MyHolidaysCard, { RangeAdvice, useMyHolidays } from './MyHolidaysCard'
 import { datesOfMonth, weekday } from '../../domain/calendar'
+import { firstCampaignMonth, isActiveCampaign, isLastMinute, monthState, touchesEndedCampaign } from '../../domain/campaigns'
+import { monthMarks } from '../../domain/monthMarks'
 import { isDesideratumRespected } from '../../domain/desiderata'
 import { todayIso } from '../../domain/doctors'
 import type { Assignment, Desideratum, IsoDate, LeaveRequest, Part } from '../../domain/types'
@@ -19,7 +23,7 @@ import {
 import type { Campaign, CampaignKind, LeaveRequestDetail } from '../../lib/api/leave'
 import { getMonth } from '../../lib/api/months'
 import { getAssignments } from '../../lib/api/planning'
-import { errorKey, useLang, useT, weekdayShortNames } from '../../i18n'
+import { errorKey, holidayName, useLang, useT, weekdayShortNames } from '../../i18n'
 import type { MessageKey, TFunction } from '../../i18n'
 import {
   campaignLabel,
@@ -51,9 +55,6 @@ const PART_CHOICES: [MessageKey, Part[]][] = [
   ['leave.part.both', ['jour', 'nuit']],
 ]
 
-const floatingClass =
-  'fixed inset-x-3 bottom-[calc(var(--nav-offset)+var(--space-2))] z-20 mx-auto flex max-w-xl flex-col gap-3 rounded-[var(--radius-lg)] bg-[var(--color-bar)] p-4 shadow-[var(--shadow-soft)] [backdrop-filter:var(--blur-bar)] lg:bottom-[var(--space-4)] lg:left-[calc(var(--sidebar-width)+var(--space-4))] lg:right-[var(--space-4)]'
-
 const statusStyle = (status: ShownStatus) => ({ '--status-color': STATUS_COLOR[status] }) as CSSProperties
 const tinted = 'bg-[color-mix(in_srgb,var(--status-color)_var(--leave-tint),transparent)]'
 
@@ -66,27 +67,24 @@ function desiderataText(parts: Set<Part>, t: TFunction): string | null {
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-/** Barre d'action en bas d'écran (au-dessus des onglets). */
-function FloatingPanel({ label, children }: { label?: string; children: ReactNode }) {
-  return (
-    <div role={label ? 'dialog' : undefined} aria-label={label} className={floatingClass}>
-      {children}
-    </div>
-  )
-}
-
 interface DayCellProps {
   date: IsoDate
   status: ShownStatus | null
   parts: Set<Part>
   selected: boolean
-  onTap(date: IsoDate): void
+  /** Nom du férié, et appartenance à un long week-end (jamais pour un médecin hors statistiques). */
+  holiday: string | null
+  longWeekend: boolean
+  onTap(date: IsoDate, cell: HTMLElement): void
 }
 
-function DayCell({ date, status, parts, selected, onTap }: DayCellProps) {
+function DayCell({ date, status, parts, selected, holiday, longWeekend, onTap }: DayCellProps) {
   const { lang } = useLang()
   const t = useT()
-  const label = [longDate(date, lang), status ? t(`leave.day.${status}`) : null, desiderataText(parts, t)]
+  const label = [
+    longDate(date, lang), status ? t(`leave.day.${status}`) : null, desiderataText(parts, t),
+    holiday, longWeekend ? t('leave.marks.longWeekend') : null,
+  ]
     .filter(Boolean)
     .join(', ')
   return (
@@ -96,10 +94,10 @@ function DayCell({ date, status, parts, selected, onTap }: DayCellProps) {
       aria-pressed={selected}
       data-leave={status ?? undefined}
       style={status ? statusStyle(status) : undefined}
-      onClick={() => onTap(date)}
+      onClick={(e) => onTap(date, e.currentTarget)}
       className={`relative flex h-[var(--calendar-cell-height)] items-center justify-center overflow-hidden rounded-[var(--radius-sm)] text-[15px] tabular-nums transition-colors active:opacity-60 ${
         status ? tinted : 'bg-[var(--color-cell)]'
-      } ${selected ? 'ring-2 ring-inset ring-[var(--color-accent)]' : ''}`}
+      } ${longWeekend ? 'border-[1.5px] border-dashed border-[var(--color-holiday-text)]' : ''} ${selected ? 'ring-2 ring-inset ring-[var(--color-accent)]' : ''}`}
     >
       {parts.has('jour') && (
         <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1/2 bg-[var(--color-desideratum)] opacity-40" />
@@ -110,10 +108,16 @@ function DayCell({ date, status, parts, selected, onTap }: DayCellProps) {
       <span
         className={`relative ${status === 'refuse' ? 'text-[var(--color-leave-refused)] line-through' : ''} ${
           status === 'valide' || status === 'en_attente' ? 'font-semibold' : ''
-        }`}
+        } ${holiday && !status ? 'font-semibold text-[var(--color-holiday-text)]' : ''}`}
       >
         {Number(date.slice(8))}
       </span>
+      {holiday && (
+        <span
+          aria-hidden="true"
+          className="absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[var(--color-holiday-text)]"
+        />
+      )}
     </button>
   )
 }
@@ -157,6 +161,11 @@ export default function MyCalendarPage() {
   const [range, setRange] = useState<{ start: IsoDate; end: IsoDate } | null>(null)
   const [withdrawing, setWithdrawing] = useState<LeaveRequestDetail | null>(null)
   const [desideratumDate, setDesideratumDate] = useState<IsoDate | null>(null)
+  /** Case à laquelle la bulle est collée ; `null` : pas de bulle (un début de congé peut rester en attente de sa fin). */
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const bubbleTitleId = useId()
+  /** Le médecin a déjà choisi un mois ou touché une date : on ne change plus de mois à sa place. */
+  const moved = useRef(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<MessageKey | null>(null)
 
@@ -175,7 +184,14 @@ export default function MyCalendarPage() {
 
   useEffect(() => {
     listCampaigns()
-      .then(setCampaigns)
+      .then((list) => {
+        setCampaigns(list)
+        const first = firstCampaignMonth(list, todayIso())
+        if (first && !moved.current) {
+          const next = { year: Number(first.slice(0, 4)), month: Number(first.slice(5, 7)) }
+          setYm((prev) => (keyOf(prev) === keyOf(next) ? prev : next))
+        }
+      })
       .catch(() => {
         setCampaigns([])
         setError('leave.campaignsLoadError')
@@ -223,16 +239,38 @@ export default function MyCalendarPage() {
     (kind: CampaignKind, date: IsoDate) => openCampaigns.some((c) => c.kind === kind && campaignCovers(c, date)),
     [openCampaigns],
   )
-  // Hors campagne, on peut encore demander pour une date à venir (« dernière minute »).
+  const inCampaign = useCallback(
+    (kind: CampaignKind) => monthState(openCampaigns, kind, monthFrom, today) === 'active',
+    [openCampaigns, monthFrom, today],
+  )
+  // Hors campagne, on peut toujours demander pour une date à venir.
   const modes = useMemo(
     () =>
       (['conges', 'desiderata'] as CampaignKind[])
         .filter((k) => monthTo >= today || covered(k, monthFrom))
         // Les types de campagne ouverte d'abord : c'est le mode proposé par défaut.
-        .sort((a, b) => Number(covered(b, monthFrom)) - Number(covered(a, monthFrom))),
-    [covered, monthFrom, monthTo, today],
+        .sort((a, b) => Number(inCampaign(b)) - Number(inCampaign(a))),
+    [covered, inCampaign, monthFrom, monthTo, today],
   )
   const activeMode: CampaignKind | null = mode && modes.includes(mode) ? mode : (modes[0] ?? null)
+
+  /** Campagne en cours pour ce mois et ce mode : son intervalle est mis en évidence, avec sa date limite. */
+  const shownCampaign =
+    activeMode === null
+      ? null
+      : (openCampaigns.find((c) => c.kind === activeMode && isActiveCampaign(c, today) && campaignCovers(c, monthFrom)) ?? null)
+  const hintKey: MessageKey =
+    activeMode === null
+      ? 'leave.noCampaign'
+      : shownCampaign
+        ? `leave.hint.${activeMode}`
+        : monthState(campaigns ?? [], activeMode, monthFrom, today) === 'ahead'
+          ? `leave.hint.ahead.${activeMode}`
+          : `leave.hint.lastMinute.${activeMode}`
+
+  // Fériés et longs week-ends : seulement pour un médecin compté (jamais pour un médecin occasionnel).
+  const settings = holidays.staff ? holidays.settings : null
+  const marks = useMemo(() => (settings ? monthMarks(monthFrom, monthTo, settings) : []), [settings, monthFrom, monthTo])
 
   const statusOf = (date: IsoDate): ShownStatus | null => {
     const here = leaves.filter((l) => l.startDate <= date && date <= l.endDate).map((l) => l.status)
@@ -255,14 +293,17 @@ export default function MyCalendarPage() {
     setRange(null)
     setWithdrawing(null)
     setDesideratumDate(null)
+    setAnchor(null)
   }
 
-  /** Retrait permis : campagne ouverte qui couvre la demande, ou dernière minute pas encore commencée. */
+  /** Retrait permis : campagne ouverte qui couvre la demande, ou pas encore commencée et pas figée par une campagne finie. */
   const canWithdraw = (l: LeaveRequestDetail) =>
-    campaignsCoverRange(openCampaigns, 'conges', l.startDate, l.endDate) || (l.lastMinute && l.startDate >= today)
+    campaignsCoverRange(openCampaigns, 'conges', l.startDate, l.endDate) || 
+    (l.startDate >= today && (l.lastMinute || !touchesEndedCampaign(campaigns ?? [], 'conges', l.startDate, l.endDate, today)))
 
-  function tap(date: IsoDate) {
+  function tap(date: IsoDate, cell: HTMLElement) {
     setError(null)
+    moved.current = true
     // Mois passé sans campagne : lecture seule (le message est affiché au-dessus du calendrier).
     if (!activeMode) return
     // Hors campagne, seule une date à venir peut être demandée.
@@ -280,6 +321,7 @@ export default function MyCalendarPage() {
         return
       }
       setDesideratumDate(date)
+      setAnchor(cell)
       return
     }
     if (rangeStart === null) {
@@ -290,14 +332,17 @@ export default function MyCalendarPage() {
       )
       if (pending) {
         setWithdrawing(pending)
+        setAnchor(cell)
         return
       }
       setWithdrawing(null)
       setRangeStart(date)
+      setAnchor(cell)
       return
     }
     const [start, end] = rangeStart <= date ? [rangeStart, date] : [date, rangeStart]
     setRangeStart(null)
+    setAnchor(cell)
     if (start < today && !covered('conges', start)) {
       setError('leave.pastDate')
       return
@@ -348,7 +393,18 @@ export default function MyCalendarPage() {
     }, 'leave.desiderataError')
   }
 
+  /** Toucher le bandeau d'une campagne : son premier mois (pas déjà passé), dans le bon mode. */
+  function showCampaign(c: Campaign) {
+    const now = `${today.slice(0, 7)}-01`
+    const month = c.firstMonth < now && now <= c.lastMonth ? now : c.firstMonth
+    resetSelection()
+    setMode(c.kind)
+    changeMonth({ year: Number(month.slice(0, 4)), month: Number(month.slice(5, 7)) })
+  }
+
   function changeMonth(next: YearMonth) {
+    moved.current = true
+    setAnchor(null)
     // Une plage commencée reste ouverte d'un mois à l'autre ; le reste est propre au mois.
     setWithdrawing(null)
     setDesideratumDate(null)
@@ -356,6 +412,10 @@ export default function MyCalendarPage() {
     setYm(next)
   }
 
+  const holidayOf = (date: IsoDate) => {
+    const mark = marks.find((m) => m.kind === 'holiday' && m.start === date)
+    return mark ? holidayName(mark.label, lang) : null
+  }
   const offset = weekday(monthFrom) - 1
   const shownYear = String(ym.year)
   const myYearLeaves = leaves.filter(
@@ -375,13 +435,18 @@ export default function MyCalendarPage() {
       {openCampaigns.length > 0 && (
         <section aria-label={t('leave.openCampaigns')} className="mb-4 flex flex-col gap-2">
           {openCampaigns.map((c) => (
-            <p
+            <button
               key={c.id}
-              className="rounded-[var(--radius-md)] bg-[var(--color-accent)]/10 px-4 py-2.5 text-[13px] text-[var(--color-accent)]"
+              type="button"
+              onClick={() => showCampaign(c)}
+              className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] bg-[var(--color-accent)]/10 px-4 py-2.5 text-left text-[13px] text-[var(--color-accent)] active:opacity-60"
             >
-              <span className="font-semibold">{campaignLabel(c, lang)}</span>
-              {c.deadline && <span> · {t('leave.deadline', { date: numericDate(c.deadline) })}</span>}
-            </p>
+              <span>
+                <span className="font-semibold">{campaignLabel(c, lang)}</span>
+                {c.deadline && <span> · {t('leave.deadline', { date: numericDate(c.deadline) })}</span>}
+              </span>
+              <span aria-hidden="true">›</span>
+            </button>
           ))}
         </section>
       )}
@@ -412,17 +477,19 @@ export default function MyCalendarPage() {
         </div>
       )}
 
-      <p className="mt-2 min-h-5 text-[13px] text-[var(--color-text-muted)]">
-        {campaigns === null
-          ? ''
-          : activeMode === null
-            ? t('leave.noCampaign')
-            : covered(activeMode, monthFrom)
-              ? t(`leave.hint.${activeMode}`)
-              : t(`leave.hint.lastMinute.${activeMode}`)}
-      </p>
+      <div className="mt-2 flex items-center justify-between gap-3">
+        <p className="min-h-5 text-[13px] text-[var(--color-text-muted)]">
+          {campaigns === null ? '' : rangeStart ? t('leave.rangeStart', { date: longDate(rangeStart, lang) }) : t(hintKey)}
+        </p>
+        {/* Place gardée quand la bulle est ouverte : la fermer ne doit pas décaler le calendrier sous le doigt. */}
+        {rangeStart && (
+          <button type="button" className={`${secondaryPill} shrink-0 ${anchor ? 'invisible' : ''}`} onClick={resetSelection}>
+            {t('common.cancel')}
+          </button>
+        )}
+      </div>
 
-      {error && (
+      {error && !anchor && (
         <p
           role="alert"
           className="mt-2 rounded-[var(--radius-md)] bg-[var(--color-danger)]/10 px-4 py-2.5 text-[13px] text-[var(--color-danger)]"
@@ -431,7 +498,17 @@ export default function MyCalendarPage() {
         </p>
       )}
 
-      <div className="mt-3 grid grid-cols-7 gap-1">
+      <div
+        className={`mt-3 ${shownCampaign ? '-mx-2 rounded-[var(--radius-lg)] bg-[var(--color-accent)]/10 p-2' : ''}`}
+      >
+      {shownCampaign && (
+        <p className="px-1 pb-2 text-[13px] font-semibold text-[var(--color-accent)]">
+          {shownCampaign.deadline
+            ? t('leave.campaign.fill', { date: numericDate(shownCampaign.deadline) })
+            : t('leave.campaign.fillOpen')}
+        </p>
+      )}
+      <div className="grid grid-cols-7 gap-1">
         {weekdayShortNames(lang).map((d) => (
           <span key={d} aria-hidden="true" className="pb-1 text-center text-[11px] text-[var(--color-text-muted)]">
             {d}
@@ -452,16 +529,21 @@ export default function MyCalendarPage() {
               (range !== null && range.start <= date && date <= range.end) ||
               (withdrawing !== null && withdrawing.startDate <= date && date <= withdrawing.endDate)
             }
+            holiday={holidayOf(date)}
+            longWeekend={marks.some((m) => m.kind === 'longWeekend' && m.start <= date && date <= m.end)}
             onTap={tap}
           />
         ))}
+      </div>
       </div>
 
       <div className="mt-3">
         <Legend />
       </div>
 
- {outcomes.length > 0 && (
+      <MonthMarks marks={marks} state={holidays} today={today} />
+
+      {outcomes.length > 0 && (
         <section aria-labelledby="mes-desiderata" className="mt-6 flex flex-col gap-2">
           <h2 id="mes-desiderata" className="px-1 text-[13px] text-[var(--color-text-muted)]">
             {t('leave.desiderata.outcomes')}
@@ -519,78 +601,118 @@ export default function MyCalendarPage() {
         )}
       </section>
 
-      {rangeStart && (
-        <FloatingPanel>
-          <p className="text-[15px]">{t('leave.rangeStart', { date: longDate(rangeStart, lang) })}</p>
-          <div className="flex gap-2">
-            <button type="button" className={secondaryPill} onClick={resetSelection}>
-              {t('common.cancel')}
-            </button>
-          </div>
-        </FloatingPanel>
-      )}
-
-      {range && (
-        <FloatingPanel>
-          {!campaignsCoverRange(openCampaigns, 'conges', range.start, range.end) && (
-            <p className="text-[13px] font-medium text-[var(--color-late-ink)]">{t('leave.lastMinuteRequest')}</p>
-          )}
-          <RangeAdvice state={holidays} start={range.start} end={range.end} />
-          <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={busy} className={primaryPill} onClick={submitRange}>
-              {t('leave.ask', { range: rangeLabel(range.start, range.end, lang) })}
-            </button>
-            <button type="button" className={secondaryPill} onClick={resetSelection}>
-              {t('common.cancel')}
-            </button>
-          </div>
-        </FloatingPanel>
-      )}
-
-      {withdrawing && (
-        <FloatingPanel>
-          <p className="text-[15px]">
-            {t('leave.pending', { range: rangeLabel(withdrawing.startDate, withdrawing.endDate, lang) })}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={busy} className={primaryPill} onClick={withdraw}>
-              {t('leave.withdrawRequest')}
-            </button>
-            <button type="button" className={secondaryPill} onClick={resetSelection}>
-              {t('common.cancel')}
-            </button>
-          </div>
-        </FloatingPanel>
-      )}
-
-      {desideratumDate && desideratumParts && (
-        <FloatingPanel label={t('leave.desiderataOf', { date: longDate(desideratumDate, lang) })}>
-          <p className="text-[15px] font-medium">{t('leave.desiderataOf', { date: longDate(desideratumDate, lang) })}</p>
-          {!covered('desiderata', desideratumDate) && (
-            <p className="text-[13px] font-medium text-[var(--color-late-ink)]">{t('leave.lastMinuteDesiderata')}</p>
-          )}
-          <div className="flex flex-wrap gap-2">
-            {PART_CHOICES.map(([label, parts]) => (
-              <button
-                key={label}
-                type="button"
-                disabled={busy}
-                className={primaryPill}
-                onClick={() => setParts(desideratumDate, parts)}
-              >
-                {t(label)}
-              </button>
-            ))}
-            {desideratumParts.size > 0 && (
-              <button type="button" disabled={busy} className={secondaryPill} onClick={() => setParts(desideratumDate, [])}>
-                {t('leave.removeDesiderata')}
-              </button>
+      {anchor && (rangeStart || range || withdrawing || desideratumDate) && (
+        <AnchoredPopover
+          anchor={anchor}
+          labelledBy={bubbleTitleId}
+          // Début de congé : la bulle se met au-dessus, et toucher à côté la ferme sans perdre la date choisie.
+          prefer={rangeStart ? 'above' : 'below'}
+          onClose={() => {
+            setError(null)
+            if (rangeStart) setAnchor(null)
+            else resetSelection()
+          }}
+        >
+          <div className="flex flex-col gap-3 p-4">
+            {rangeStart && (
+              <>
+                <p id={bubbleTitleId} className="text-[15px] font-medium">
+                  {t('leave.bubble.start', { date: longDate(rangeStart, lang) })}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className={primaryPill}
+                    onClick={() => {
+                      setRange({ start: rangeStart, end: rangeStart })
+                      setRangeStart(null)
+                    }}
+                  >
+                    {t('leave.oneDay')}
+                  </button>
+                  <button type="button" className={secondaryPill} onClick={resetSelection}>
+                    {t('common.cancel')}
+                  </button>
+                </div>
+              </>
             )}
-            <button type="button" className={secondaryPill} onClick={resetSelection}>
-              {t('common.cancel')}
-            </button>
+
+            {range && (
+              <>
+                <p id={bubbleTitleId} className="text-[15px] font-medium">
+                  {t('leave.bubble.range', { range: rangeLabel(range.start, range.end, lang) })}
+                </p>
+                {isLastMinute(campaigns ?? [], 'conges', range.start, range.end, today) && (
+                  <p className="text-[13px] font-medium text-[var(--color-late-ink)]">{t('leave.lastMinuteRequest')}</p>
+                )}
+                <RangeAdvice state={holidays} start={range.start} end={range.end} />
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={busy} className={primaryPill} onClick={submitRange}>
+                    {t('leave.ask', { range: rangeLabel(range.start, range.end, lang) })}
+                  </button>
+                  <button type="button" className={secondaryPill} onClick={resetSelection}>
+                    {t('common.cancel')}
+                  </button>
+                </div>
+              </>
+            )}
+
+            {withdrawing && (
+              <>
+                <p id={bubbleTitleId} className="text-[15px] font-medium">
+                  {t('leave.pending', { range: rangeLabel(withdrawing.startDate, withdrawing.endDate, lang) })}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={busy} className={primaryPill} onClick={withdraw}>
+                    {t('leave.withdrawRequest')}
+                  </button>
+                  <button type="button" className={secondaryPill} onClick={resetSelection}>
+                    {t('common.cancel')}
+                  </button>
+                </div>
+              </>
+            )}
+
+            {desideratumDate && desideratumParts && (
+              <>
+                <p id={bubbleTitleId} className="text-[15px] font-medium">
+                  {t('leave.desiderataOf', { date: longDate(desideratumDate, lang) })}
+                </p>
+                {isLastMinute(campaigns ?? [], 'desiderata', desideratumDate, desideratumDate, today) && (
+                  <p className="text-[13px] font-medium text-[var(--color-late-ink)]">{t('leave.lastMinuteDesiderata')}</p>
+                )}
+                <RangeAdvice state={holidays} start={desideratumDate} end={desideratumDate} />
+                <div className="flex flex-wrap gap-2">
+                  {PART_CHOICES.map(([label, parts]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      disabled={busy}
+                      className={primaryPill}
+                      onClick={() => setParts(desideratumDate, parts)}
+                    >
+                      {t(label)}
+                    </button>
+                  ))}
+                  {desideratumParts.size > 0 && (
+                    <button type="button" disabled={busy} className={secondaryPill} onClick={() => setParts(desideratumDate, [])}>
+                      {t('leave.removeDesiderata')}
+                    </button>
+                  )}
+                  <button type="button" className={secondaryPill} onClick={resetSelection}>
+                    {t('common.cancel')}
+                  </button>
+                </div>
+              </>
+            )}
+
+            {error && (
+              <p role="alert" className="text-[13px] text-[var(--color-danger)]">
+                {t(error)}
+              </p>
+            )}
           </div>
-        </FloatingPanel>
+        </AnchoredPopover>
       )}
     </div>
   )

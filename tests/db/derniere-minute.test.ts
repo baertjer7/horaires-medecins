@@ -24,6 +24,14 @@ beforeEach(async () => {
   admin = await doc('Admin', 'admin1')
   A = await doc('Aubry')
   B = await doc('Bernard')
+  // Depuis 0013, un mois à venir sans campagne n'est plus « dernière minute ». Ici, les mois proches ont une campagne
+  // déjà verrouillée : hors campagne ouverte, tout est « dernière minute », quel que soit le jour où tournent les tests.
+  await asService((c) =>
+    c.query(`insert into campaigns (kind, first_month, last_month, status)
+      select k, date_trunc('month', public.today_local())::date,
+        (date_trunc('month', public.today_local()) + interval '1 month')::date, 'verrouillee'
+      from unnest(array['conges', 'desiderata']) as k`),
+  )
 })
 
 // Dates relatives à aujourd'hui (heure de Bruxelles), pour rester vrai quel que soit le jour.
