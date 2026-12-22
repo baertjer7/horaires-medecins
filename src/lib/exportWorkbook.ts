@@ -15,6 +15,7 @@ export interface DoctorExportRow {
   role: string
   is_external: boolean
   is_occasional: boolean
+  monthly_shifts?: number | null
   fixed_days: boolean
   start_date: string
   end_date: string | null
@@ -220,14 +221,14 @@ export async function buildWorkbook(data: ExportData): Promise<ArrayBuffer> {
 
   addSheet(
     wb, 'Médecins',
-    ['Nom', 'Nom complet', 'Rôle', 'Extérieur', 'Occasionnel', 'Jours fixes', 'Arrivée', 'Départ', 'E-mail'],
+    ['Nom', 'Nom complet', 'Rôle', 'Extérieur', 'Occasionnel', 'Jours fixes', 'Arrivée', 'Départ', 'E-mail', 'Gardes par mois'],
     [...data.doctors]
       .sort((a, b) => a.short_name.localeCompare(b.short_name, 'fr'))
       .map((d) => [
         d.short_name, d.display_name, ROLES[d.role] ?? d.role, yesNo(d.is_external), yesNo(d.is_occasional), yesNo(d.fixed_days),
-        d.start_date, day(d.end_date), d.email ?? '',
+        d.start_date, day(d.end_date), d.email ?? '', d.monthly_shifts ?? '',
       ]),
-    [18, 26, 12, 16, 12, 12, 12, 12, 30],
+    [18, 26, 12, 16, 12, 12, 12, 12, 30, 16],
   )
 
   const doctorsById = new Map(data.doctors.map((d) => [d.id, { shortName: d.short_name }]))

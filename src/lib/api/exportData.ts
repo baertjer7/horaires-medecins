@@ -18,7 +18,7 @@ export async function fetchExportData(): Promise<ExportData> {
     campaigns, exchangeOffers, settings, schoolHolidays, alertDismissals,
   ] = await Promise.all([
     fetchAll<ExportData['doctors'][number]>(
-      'doctors', 'id, user_id, display_name, short_name, email, role, is_external, is_occasional, fixed_days, start_date, end_date', ['id'],
+      'doctors', 'id, user_id, display_name, short_name, email, role, is_external, is_occasional, fixed_days, monthly_shifts, start_date, end_date', ['id'],
     ),
     fetchAll<ExportData['months'][number]>('months', 'year, month, status', ['year', 'month']),
     fetchAll<ExportData['assignments'][number]>('assignments', 'id, date, post, doctor_id', ['date', 'post']),

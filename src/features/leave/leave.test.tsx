@@ -140,7 +140,7 @@ describe('MyCalendarPage', () => {
     await userEvent.click(await day(/^mercredi 20 janvier/))
     const dialog = screen.getByRole('dialog', { name: /mercredi 20 janvier/ })
     expect(within(dialog).getByText('Desiderata de dernière minute')).toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Nuit' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Pas de nuit' }))
     expect(leaveApi.toggleDesideratum).toHaveBeenCalledWith('2027-01-20', 'nuit')
   })
 
@@ -158,7 +158,7 @@ describe('MyCalendarPage', () => {
     const cell = await day(/^lundi 11 janvier/)
     expect(cell).toHaveAccessibleName(/congé validé/)
     expect(cell).toHaveAttribute('data-leave', 'valide')
-    expect(await day(/^mercredi 20 janvier, desiderata nuit/)).toBeInTheDocument()
+    expect(await day(/^mercredi 20 janvier, ne veut pas travailler la nuit/)).toBeInTheDocument()
     // Bandeau de la campagne ouverte, avec sa date limite.
     expect(screen.getByText(/Desiderata : janvier à mars 2027/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Desiderata : janvier à mars 2027.*jusqu’au 15\/01\/2027/ })).toBeInTheDocument()
@@ -195,11 +195,11 @@ describe('MyCalendarPage', () => {
     leaveApi.listCampaigns.mockResolvedValue([campaign({ kind: 'desiderata' })])
     leaveApi.getMyDesiderata.mockResolvedValue([{ doctorId: 'd0', date: '2027-01-20', part: 'nuit', lastMinute: false }])
     renderIn(<MyCalendarPage />)
-    await userEvent.click(await day(/^mercredi 20 janvier, desiderata nuit/))
+    await userEvent.click(await day(/^mercredi 20 janvier, ne veut pas travailler la nuit/))
     const dialog = screen.getByRole('dialog', { name: /mercredi 20 janvier/ })
     expect(within(dialog).getByRole('button', { name: 'Retirer' })).toBeInTheDocument()
     // Nuit déjà posée : « Les deux » n'ajoute que le jour.
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Les deux' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ni jour ni nuit' }))
     expect(leaveApi.toggleDesideratum).toHaveBeenCalledTimes(1)
     expect(leaveApi.toggleDesideratum).toHaveBeenCalledWith('2027-01-20', 'jour')
   })
@@ -218,7 +218,7 @@ describe('MyCalendarPage : à l’avance, campagne mise en évidence, bulle', ()
     await userEvent.click(await day(/^jeudi 20 mai/))
     const dialog = screen.getByRole('dialog', { name: /jeudi 20 mai/ })
     expect(within(dialog).queryByText('Desiderata de dernière minute')).toBeNull()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Jour' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Pas de jour' }))
     expect(leaveApi.toggleDesideratum).toHaveBeenCalledWith('2027-05-20', 'jour')
   })
 
@@ -278,6 +278,68 @@ describe('MyCalendarPage : à l’avance, campagne mise en évidence, bulle', ()
     expect(screen.queryByText('Ascension')).toBeNull()
     expect(screen.queryByText(/longs? week-end/i)).toBeNull()
     expect(screen.queryByText('Avant de poser vos congés')).toBeNull()
+  })
+})
+
+describe('MyCalendarPage : maximum de desiderata et jours de congé de l’année', () => {
+  // Du 6 au 14 janvier (9 jours) et la nuit du 14 : 10 desiderata.
+  const wishes = (n: number) => Array.from({ length: n }, (_, i) => ({
+    doctorId: 'd0', date: `2027-01-${String(Math.min(6 + i, 14)).padStart(2, '0')}`, part: i < 9 ? 'jour' : 'nuit', lastMinute: false,
+  }))
+  const openDay = async (label: RegExp) => {
+    await userEvent.click(await screen.findByRole('radio', { name: 'Desiderata' }))
+    await userEvent.click(await day(label))
+    return screen.getByRole('dialog')
+  }
+
+  it('à 10 : plus d’ajout, mais on peut retirer ou changer de partie', async () => {
+    leaveApi.getMyDesiderata.mockResolvedValue(wishes(10))
+    renderIn(<MyCalendarPage />)
+    const free = await openDay(/^mercredi 20 janvier/)
+    expect(screen.getByRole('img', { name: '10 desiderata sur 10 ce mois-ci' })).toHaveTextContent('10 / 10')
+    for (const name of ['Pas de jour', 'Pas de nuit', 'Ni jour ni nuit']) expect(within(free).getByRole('button', { name })).toBeDisabled()
+    await userEvent.click(await day(/^vendredi 8 janvier/))
+    const taken = screen.getByRole('dialog')
+    expect(within(taken).getByRole('button', { name: 'Retirer' })).toBeEnabled()
+    expect(within(taken).getByRole('button', { name: 'Ni jour ni nuit' })).toBeDisabled()
+    await userEvent.click(within(taken).getByRole('button', { name: 'Pas de nuit' }))
+    // Le retrait passe avant l'ajout.
+    expect(leaveApi.toggleDesideratum.mock.calls).toEqual([['2027-01-08', 'jour'], ['2027-01-08', 'nuit']])
+  })
+
+  it('à 9 : une partie est possible, pas les deux', async () => {
+    leaveApi.getMyDesiderata.mockResolvedValue(wishes(9))
+    renderIn(<MyCalendarPage />)
+    const dialog = await openDay(/^mercredi 20 janvier/)
+    expect(within(dialog).getByRole('button', { name: 'Pas de jour' })).toBeEnabled()
+    expect(within(dialog).getByRole('button', { name: 'Ni jour ni nuit' })).toBeDisabled()
+  })
+
+  it.each([['admin', { role: 'admin2' }], ['occasionnel', { isOccasional: true }]])('%s : ni compteur ni limite', async (_, over) => {
+    auth.value = { doctor: { ...martin, ...over }, isAdmin: false }
+    leaveApi.getMyDesiderata.mockResolvedValue(wishes(10))
+    renderIn(<MyCalendarPage />)
+    const dialog = await openDay(/^mercredi 20 janvier/)
+    expect(screen.queryByRole('img', { name: /desiderata sur/ })).toBeNull()
+    expect(within(dialog).getByRole('button', { name: 'Ni jour ni nuit' })).toBeEnabled()
+  })
+
+  it('jours validés de l’année sur le total au prorata, seulement en mode Congés', async () => {
+    auth.value = { doctor: { ...martin, monthlyShifts: 7 }, isAdmin: false }
+    leaveApi.getMyLeaves.mockResolvedValue([
+      leave({ status: 'valide', startDate: '2027-03-01', endDate: '2027-03-07' }), leave({ startDate: '2027-04-01', endDate: '2027-04-03' }),
+    ])
+    renderIn(<MyCalendarPage />)
+    expect(await screen.findByText('Congés validés en 2027')).toBeInTheDocument()
+    expect(screen.getByText('7 / 21 jours')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: 'Desiderata' }))
+    expect(screen.queryByText('Congés validés en 2027')).toBeNull()
+  })
+
+  it('fiche sans nombre de gardes : le nombre de jours seul', async () => {
+    leaveApi.getMyLeaves.mockResolvedValue([leave({ status: 'valide', startDate: '2027-03-01', endDate: '2027-03-07' })])
+    renderIn(<MyCalendarPage />)
+    expect(await screen.findByText('7 jours')).toBeInTheDocument()
   })
 })
 

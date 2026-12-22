@@ -231,6 +231,8 @@ In tegenstelling tot een ruil blijft een schenking mogelijk na de shift (bv. ach
 
 In de kalender staat een punt bij feestdagen en een stippelkader rond lange weekends. De lijst "Feestdagen en lange weekends van de maand" eronder zegt voor elk "✓ mogelijk" of "! eerder uw beurt". Het is een advies, niets wordt geblokkeerd. Occasionele artsen zien deze aanduidingen niet.
 
+Onder de kalender toont een regel uw goedgekeurde verlofdagen van het getoonde jaar, weekends inbegrepen, en het voorziene totaal als uw fiche ingevuld is: 42 dagen voor een voltijds van 14 shifts per maand, anders naar verhouding. Dit is informatie: ze blokkeert geen enkele aanvraag.
+
 Uw aanvraag is "In behandeling" tot een admin beslist, nooit vóór het einde van de aanvraagronde: "Goedgekeurd" of "Geweigerd" (eventueel met opmerking). Ze staat in de lijst "Mijn aanvragen". Wilt u ze intrekken zolang ze in behandeling is, tik dan in de kalender op de aanvraag en daarna op "Aanvraag intrekken": dat kan zolang ze in behandeling is en de aanvraagronde nog open is.`,
   },
   {
@@ -254,8 +256,10 @@ U kunt ze intrekken ("Aanvraag intrekken") zolang ze in behandeling is en het ve
 
 1. Open "Mijn verlof". Worden twee modi aangeboden, kies dan "Desiderata" in plaats van "Verlof".
 2. Tik op een datum in de kalender.
-3. Kies "Dag", "Nacht" of "Beide".
+3. Kies "Geen dag", "Geen nacht" of "Geen dag, geen nacht".
 4. Om te annuleren tikt u op de datum en daarna op "Wegnemen".
+
+In de kalender is een gearceerde zone een moment waarop u niet wilt werken: boven de dag, onder de nacht. Staat er een teller boven de kalender, dan geeft die het aantal desiderata van de maand en het maximum: een dag telt voor 1, een nacht voor 1.
 
 U hoeft niet op een aanvraagronde te wachten: u kunt uw desiderata op voorhand ingeven, voor alle komende maanden. Een aanvraagronde legt enkel de uiterste datum voor haar maanden vast. Wat u al ingegeven hebt, blijft staan en telt als antwoord.
 
@@ -323,7 +327,9 @@ Uw eigen rol en uw eigen login kunt u niet vanuit dit scherm wijzigen.`,
 
 Vink bij het aanmaken "Toegelaten arts (zonder login)" aan voor een arts zonder e-mailadres of wachtwoord die de app niet gebruikt (bijvoorbeeld een algemene vervanger). Ook hij valt buiten de statistieken en staat onder "Toegelaten artsen".
 
-In het keuzevenster staan deze artsen apart, onder "Buiten de statistieken", onder de andere: u kunt ze aan een vakje toewijzen zoals de anderen. Elke arts met een login, ook een occasionele, kan aan ruilen deelnemen; zonder login kan dat niet.`,
+In het keuzevenster staan deze artsen apart, onder "Buiten de statistieken", onder de andere: u kunt ze aan een vakje toewijzen zoals de anderen. Elke arts met een login, ook een occasionele, kan aan ruilen deelnemen; zonder login kan dat niet.
+
+Voor de andere artsen vraagt dezelfde fiche het voorziene aantal shifts per maand (14 voor een voltijds). Daarmee worden hun verlofdagen per jaar berekend: 42 voor een voltijds, 30 voor 10 shifts, 21 voor 7. De arts ziet dan zijn goedgekeurde dagen op dat totaal in "Mijn verlof".`,
   },
   {
     id: 'admin-tarifs',

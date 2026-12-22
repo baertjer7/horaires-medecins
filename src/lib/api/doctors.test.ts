@@ -54,29 +54,29 @@ describe('updateDoctor', () => {
   it('conflit d’unicité → message sur le nom', async () => {
     select.mockResolvedValue({ data: null, error: { code: '23505' } })
     await expect(
-      updateDoctor('d1', { displayName: 'A B', shortName: 'B', color: '1', role: 'utilisateur', fixedDays: true, isOccasional: false }),
+      updateDoctor('d1', { displayName: 'A B', shortName: 'B', color: '1', role: 'utilisateur', fixedDays: true, isOccasional: false, monthlyShifts: null }),
     ).rejects.toThrow('Ce nom est déjà utilisé, ajoutez une initiale')
   })
 
   it('aucune ligne modifiée (refus silencieux) → erreur « non enregistré »', async () => {
     select.mockResolvedValue({ data: [], error: null })
-    const err = await updateDoctor('d1', { displayName: 'A B', shortName: 'B', color: '1', role: 'utilisateur', fixedDays: false, isOccasional: false }).catch((e: unknown) => e)
+    const err = await updateDoctor('d1', { displayName: 'A B', shortName: 'B', color: '1', role: 'utilisateur', fixedDays: false, isOccasional: false, monthlyShifts: null }).catch((e: unknown) => e)
     expect((err as LocalizedError).key).toBe('doctors.error.notSaved')
   })
 
   it('une ligne modifiée → succès', async () => {
     select.mockResolvedValue({ data: [{ id: 'd1' }], error: null })
     await expect(
-      updateDoctor('d1', { displayName: 'A B', shortName: 'B', color: '1', role: 'utilisateur', fixedDays: false, isOccasional: false }),
+      updateDoctor('d1', { displayName: 'A B', shortName: 'B', color: '1', role: 'utilisateur', fixedDays: false, isOccasional: false, monthlyShifts: null }),
     ).resolves.toBeUndefined()
     expect(eq).toHaveBeenCalledWith('id', 'd1')
   })
 
   it('enregistre is_occasional et ne touche jamais is_external', async () => {
     select.mockResolvedValue({ data: [{ id: 'd1' }], error: null })
-    const base = { displayName: 'A B', shortName: 'B', color: '1', role: 'utilisateur' as const, fixedDays: false }
+    const base = { displayName: 'A B', shortName: 'B', color: '1', role: 'utilisateur' as const, fixedDays: false, monthlyShifts: 7 }
     await updateDoctor('d1', { ...base, isOccasional: true })
-    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ is_occasional: true }))
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ is_occasional: true, monthly_shifts: 7 }))
     await updateDoctor('d1', { ...base, isOccasional: false })
     expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ is_occasional: false }))
     expect(update.mock.calls.at(-1)![0]).not.toHaveProperty('is_external')

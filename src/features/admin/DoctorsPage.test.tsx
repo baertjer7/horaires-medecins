@@ -121,6 +121,19 @@ describe('DoctorsPage', () => {
     expect(await within(row).findByRole('status')).toHaveTextContent('Enregistré')
   })
 
+  it('fiche : gardes par mois, avec les jours de congé qui en découlent ; pas pour un occasionnel', async () => {
+    api.updateDoctor.mockResolvedValue(undefined)
+    renderPage()
+    const row = await openDoctor('Jeanne Martin')
+    const input = within(row).getByRole('spinbutton', { name: /Gardes par mois \(temps plein : 14\)/ })
+    await userEvent.type(input, '10')
+    expect(within(row).getByText('30 jours de congé par an')).toBeInTheDocument()
+    await userEvent.click(within(row).getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(api.updateDoctor).toHaveBeenCalledWith('d1', expect.objectContaining({ monthlyShifts: 10 })))
+    await userEvent.click(within(row).getByRole('checkbox', { name: 'Médecin occasionnel' }))
+    expect(within(row).queryByRole('spinbutton', { name: /Gardes par mois/ })).toBeNull()
+  })
+
   it('fiche d’un médecin occasionnel : case cochée, rôle et actions de login conservés ; décocher le remet classique', async () => {
     api.updateDoctor.mockResolvedValue(undefined)
     renderPage()

@@ -2,13 +2,16 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import AnchoredPopover from '../../components/AnchoredPopover'
 import LateBadge from '../../components/LateBadge'
+import LeaveYearTotal from './LeaveYearTotal'
 import MonthMarks from './MonthMarks'
 import MyHolidaysCard, { RangeAdvice, useMyHolidays } from './MyHolidaysCard'
 import { datesOfMonth, weekday } from '../../domain/calendar'
 import { firstCampaignMonth, isActiveCampaign, isLastMinute, monthState, touchesEndedCampaign } from '../../domain/campaigns'
 import { monthMarks } from '../../domain/monthMarks'
 import { isDesideratumRespected } from '../../domain/desiderata'
-import { todayIso } from '../../domain/doctors'
+import { countsInStats, todayIso } from '../../domain/doctors'
+import { MAX_DESIDERATA, validatedLeaveDays, yearlyLeaveDays } from '../../domain/leaveAllowance'
+import { useAuth } from '../../auth/AuthProvider'
 import type { Assignment, Desideratum, IsoDate, LeaveRequest, Part } from '../../domain/types'
 import {
   campaignCovers,
@@ -67,6 +70,28 @@ function desiderataText(parts: Set<Part>, t: TFunction): string | null {
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
+/** Zone hachurée, comme une plage bloquée : « je ne veux pas travailler ». */
+const blockedStyle: CSSProperties = {
+  background:
+    'repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-desideratum) 60%, transparent) 0 2px, color-mix(in srgb, var(--color-desideratum) 18%, transparent) 2px 6px)',
+}
+
+/** Soleil ou lune sur la zone hachurée : la partie du jour à éviter. */
+function PartIcon({ part, className = '' }: { part: Part; className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" className={`h-3.5 w-3.5 ${className}`} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round">
+      {part === 'jour' ? (
+        <>
+          <circle cx="8" cy="8" r="2.6" fill="currentColor" stroke="none" />
+          <path d="M8 1.8v1.4M8 12.8v1.4M1.8 8h1.4M12.8 8h1.4M3.6 3.6l1 1M11.4 11.4l1 1M3.6 12.4l1-1" />
+        </>
+      ) : (
+        <path d="M12.6 9.8A5.2 5.2 0 0 1 6.2 3.4a5.2 5.2 0 1 0 6.4 6.4z" fill="currentColor" stroke="none" />
+      )}
+    </svg>
+  )
+}
+
 interface DayCellProps {
   date: IsoDate
   status: ShownStatus | null
@@ -100,10 +125,14 @@ function DayCell({ date, status, parts, selected, holiday, longWeekend, onTap }:
       } ${longWeekend ? 'border-[1.5px] border-dashed border-[var(--color-holiday-text)]' : ''} ${selected ? 'ring-2 ring-inset ring-[var(--color-accent)]' : ''}`}
     >
       {parts.has('jour') && (
-        <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1/2 bg-[var(--color-desideratum)] opacity-40" />
+        <span aria-hidden="true" style={blockedStyle} className="absolute inset-x-0 top-0 h-1/2">
+          <PartIcon part="jour" className="absolute right-0.5 top-0.5 text-[var(--color-holiday-text)]" />
+        </span>
       )}
       {parts.has('nuit') && (
-        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-[var(--color-desideratum)] opacity-40" />
+        <span aria-hidden="true" style={blockedStyle} className="absolute inset-x-0 bottom-0 h-1/2">
+          <PartIcon part="nuit" className="absolute bottom-0.5 right-0.5 text-[var(--color-holiday-text)]" />
+        </span>
       )}
       <span
         className={`relative ${status === 'refuse' ? 'text-[var(--color-leave-refused)] line-through' : ''} ${
@@ -128,7 +157,6 @@ function Legend() {
     ['var(--color-leave-pending)', t('leave.status.en_attente')],
     ['var(--color-leave-valid)', t('leave.status.valide')],
     ['var(--color-leave-refused)', t('leave.status.refuse')],
-    ['var(--color-desideratum)', t('leave.legend.desiderata')],
   ]
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[var(--color-text-muted)]">
@@ -142,6 +170,10 @@ function Legend() {
           {text}
         </li>
       ))}
+      <li className="flex items-center gap-1.5">
+        <span aria-hidden="true" style={blockedStyle} className="h-3.5 w-3.5 rounded-[4px]" />
+        {t('leave.legend.desiderata')}
+      </li>
     </ul>
   )
 }
@@ -151,9 +183,11 @@ export default function MyCalendarPage() {
   const { lang } = useLang()
   const t = useT()
   const holidays = useMyHolidays()
+  const { doctor } = useAuth()
   const [ym, setYm] = useState<YearMonth>(currentMonth)
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null)
   const [leaves, setLeaves] = useState<LeaveRequestDetail[]>([])
+  const [leavesLoaded, setLeavesLoaded] = useState(false)
   const [desiderata, setDesiderata] = useState<{ key: string; list: Desideratum[] } | null>(null)
   const [mode, setMode] = useState<CampaignKind | null>(null)
   /** Première date touchée d'une plage de congé. */
@@ -177,7 +211,10 @@ export default function MyCalendarPage() {
   const reloadLeaves = useCallback(
     () =>
       getMyLeaves()
-        .then(setLeaves)
+        .then((list) => {
+          setLeaves(list)
+          setLeavesLoaded(true)
+        })
         .catch(() => setError('leave.loadError')),
     [],
   )
@@ -288,6 +325,12 @@ export default function MyCalendarPage() {
     return map
   }, [desiderata, key])
 
+  /** Desiderata du mois affiché, sur le maximum ; `null` : pas de limite, ou pas encore chargés. */
+  const limited = doctor !== null && doctor.role === 'utilisateur' && countsInStats(doctor)
+  const monthCount = limited && desiderata?.key === key ? desiderata.list.length : null
+  const exceeds = (wanted: Part[], current: Set<Part>) =>
+    monthCount !== null && wanted.length > current.size && monthCount - current.size + wanted.length > MAX_DESIDERATA
+
   function resetSelection() {
     setRangeStart(null)
     setRange(null)
@@ -384,6 +427,8 @@ export default function MyCalendarPage() {
   function setParts(date: IsoDate, wanted: Part[]) {
     const current = partsByDate.get(date) ?? new Set<Part>()
     const toggles = (['jour', 'nuit'] as Part[]).filter((p) => current.has(p) !== wanted.includes(p))
+    // Les retraits d'abord : à la limite, passer de la nuit au jour doit rester possible.
+    toggles.sort((a, b) => Number(current.has(b)) - Number(current.has(a)))
     void run(async () => {
       try {
         for (const part of toggles) await toggleDesideratum(date, part)
@@ -481,6 +526,17 @@ export default function MyCalendarPage() {
         <p className="min-h-5 text-[13px] text-[var(--color-text-muted)]">
           {campaigns === null ? '' : rangeStart ? t('leave.rangeStart', { date: longDate(rangeStart, lang) }) : t(hintKey)}
         </p>
+        {activeMode === 'desiderata' && monthCount !== null && (
+          <span
+            role="img"
+            aria-label={t('leave.desiderataCount', { n: monthCount, max: MAX_DESIDERATA })}
+            className={`shrink-0 text-[13px] font-semibold tabular-nums ${
+              monthCount >= MAX_DESIDERATA ? 'text-[var(--color-late-ink)]' : 'text-[var(--color-text-muted)]'
+            }`}
+          >
+            {monthCount} / {MAX_DESIDERATA}
+          </span>
+        )}
         {/* Place gardée quand la bulle est ouverte : la fermer ne doit pas décaler le calendrier sous le doigt. */}
         {rangeStart && (
           <button type="button" className={`${secondaryPill} shrink-0 ${anchor ? 'invisible' : ''}`} onClick={resetSelection}>
@@ -540,6 +596,14 @@ export default function MyCalendarPage() {
       <div className="mt-3">
         <Legend />
       </div>
+
+      {activeMode === 'conges' && leavesLoaded && doctor && countsInStats(doctor) && (
+        <LeaveYearTotal
+          year={ym.year}
+          days={validatedLeaveDays(leaves, ym.year)}
+          total={yearlyLeaveDays(doctor.monthlyShifts)}
+        />
+      )}
 
       <MonthMarks marks={marks} state={holidays} today={today} />
 
@@ -687,7 +751,7 @@ export default function MyCalendarPage() {
                     <button
                       key={label}
                       type="button"
-                      disabled={busy}
+                      disabled={busy || exceeds(parts, desideratumParts)}
                       className={primaryPill}
                       onClick={() => setParts(desideratumDate, parts)}
                     >

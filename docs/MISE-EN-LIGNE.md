@@ -58,6 +58,7 @@ Les comptes sont créés uniquement par les admins : personne ne doit pouvoir s'
    12. `supabase/migrations/0011_tarifs.sql`
    13. `supabase/migrations/0012_dons_heures.sql`
    14. `supabase/migrations/0013_desiderata_a_l_avance.sql`
+   15. `supabase/migrations/0014_limite_desiderata.sql`
 
    Plus simple : le fichier unique `supabase/installation.sql` contient tout cela, dans le bon ordre (les vacances scolaires se placent entre 0006 et 0007).
 
@@ -74,6 +75,8 @@ Les comptes sont créés uniquement par les admins : personne ne doit pouvoir s'
    **Évolution v1.5** (dons d'heures) : exécutez seulement `supabase/migrations/0012_dons_heures.sql`, dans le **SQL Editor**, **avant** de publier la nouvelle version sur `main` (la nouvelle application lit la table `hour_gifts`, qui doit déjà exister). Elle crée la table des dons d'heures entre collègues (lisible par le donneur, le receveur et les administrateurs) et les trois fonctions qui l'utilisent (elle met aussi à jour `delete_doctor`). Elle peut être rejouée sans dommage. Ne rejouez pas `installation.sql`. La fonction `admin-users` ne change pas : il n'y a rien à recoller.
 
    **Évolution v1.6** (desiderata et congés à l'avance) : exécutez seulement `supabase/migrations/0013_desiderata_a_l_avance.sql`, dans le **SQL Editor**, au moment de publier la nouvelle version. Une demande pour un mois à venir sans campagne n'est plus « dernière minute », une campagne reprend les desiderata déjà posés pour ses mois, et une campagne ne peut plus commencer dans un mois passé. Elle peut être rejouée sans dommage. Ne rejouez pas `installation.sql`. La fonction `admin-users` ne change pas.
+
+   **Évolution v1.7** (limite de desiderata, jours de congé de l'année) : exécutez seulement `supabase/migrations/0014_limite_desiderata.sql`, dans le **SQL Editor**, **avant** de publier la nouvelle version sur `main` (la nouvelle application lit la colonne `monthly_shifts`, qui doit déjà exister). Elle peut être rejouée sans dommage. Ne rejouez pas `installation.sql`. La fonction `admin-users` ne change pas.
 
    Ne les exécutez **qu'une fois chacun**. Si un message d'erreur rouge apparaît, arrêtez-vous et envoyez-le à la personne qui vous aide.
 

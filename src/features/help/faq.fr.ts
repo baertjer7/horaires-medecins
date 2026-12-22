@@ -236,6 +236,8 @@ Contrairement à un échange, un don reste possible après le shift (heures supp
 
 Dans le calendrier, un point marque les jours fériés et un cadre en pointillé les longs week-ends. La liste « Fériés et longs week-ends du mois », en dessous, dit pour chacun « ✓ possible » ou « ! plutôt votre tour ». C'est un conseil, rien n'est bloqué. Les médecins occasionnels ne voient pas ces repères.
 
+Sous le calendrier, une ligne donne vos jours de congé validés sur l'année affichée, week-ends compris, et le total prévu si votre fiche est remplie : 42 jours pour un temps plein de 14 gardes par mois, au prorata sinon. C'est une information : elle ne bloque aucune demande.
+
 Votre demande est « En attente » jusqu'à la décision d'un admin, qui n'est jamais prise avant la fin de la campagne : « Validé » ou « Refusé » (avec son commentaire éventuel). Elle apparaît dans la liste « Mes demandes ». Pour la retirer, touchez-la dans le calendrier, puis « Retirer la demande » : c'est possible tant qu'elle est en attente et que la campagne est encore ouverte.`,
   },
   {
@@ -259,8 +261,10 @@ Vous pouvez la retirer (« Retirer la demande ») tant qu'elle est en attente et
 
 1. Ouvrez « Mes congés ». Si deux modes sont proposés, choisissez « Desiderata » plutôt que « Congés ».
 2. Touchez une date du calendrier.
-3. Choisissez « Jour », « Nuit » ou « Les deux ».
+3. Choisissez « Pas de jour », « Pas de nuit » ou « Ni jour ni nuit ».
 4. Pour annuler, touchez la date puis « Retirer ».
+
+Dans le calendrier, une zone hachurée est un moment où vous ne voulez pas travailler : en haut le jour, en bas la nuit. Si un compteur s'affiche au-dessus du calendrier, il donne le nombre de desiderata du mois et le maximum : un jour compte pour 1, une nuit pour 1.
 
 Vous n'avez pas besoin d'attendre une campagne : vous pouvez poser vos desiderata à l'avance, pour tous les mois à venir. Quand une campagne s'ouvre, elle fixe seulement la date limite pour ses mois. Ce que vous avez déjà encodé reste en place et compte comme réponse.
 
@@ -328,7 +332,9 @@ Votre propre rôle et votre propre login ne se modifient pas depuis cet écran.`
 
 À la création, cochez « Médecin extérieur (sans login) » pour un médecin qui n'a ni e-mail ni mot de passe et n'utilise pas l'app (un remplaçant générique, par exemple). Il est lui aussi hors statistiques et rangé dans « Extérieurs ».
 
-Dans la bulle de choix, ces médecins apparaissent à part, dans « Hors statistiques », sous les autres : vous pouvez les attribuer à une case comme les autres. Tout médecin qui a un login, occasionnel compris, peut participer aux échanges ; sans login, il ne le peut pas.`,
+Dans la bulle de choix, ces médecins apparaissent à part, dans « Hors statistiques », sous les autres : vous pouvez les attribuer à une case comme les autres. Tout médecin qui a un login, occasionnel compris, peut participer aux échanges ; sans login, il ne le peut pas.
+
+Pour les autres médecins, la même fiche demande le nombre de gardes prévu par mois (14 pour un temps plein). Il sert à calculer leurs jours de congé par an : 42 pour un temps plein, 30 pour 10 gardes, 21 pour 7. Le médecin voit alors ses jours validés sur ce total dans « Mes congés ».`,
   },
   {
     id: 'admin-tarifs',

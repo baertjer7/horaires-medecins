@@ -24,6 +24,7 @@ import {
   updateDoctor,
 } from '../../lib/api/doctors'
 import type { AdminDoctor } from '../../lib/api/doctors'
+import { FULL_TIME_SHIFTS, yearlyLeaveDays } from '../../domain/leaveAllowance'
 import DoctorRates from './DoctorRates'
 import { errorMessage, LOCALES, useLang, useT } from '../../i18n'
 import type { Lang, Message, MessageKey } from '../../i18n'
@@ -415,6 +416,7 @@ function DoctorEditor({
   const [role, setRole] = useState(doctor.role)
   const [fixedDays, setFixedDays] = useState(doctor.fixedDays)
   const [isOccasional, setIsOccasional] = useState(doctor.isOccasional)
+  const [monthlyShifts, setMonthlyShifts] = useState(doctor.monthlyShifts == null ? '' : String(doctor.monthlyShifts))
   const [confirmDeparture, setConfirmDeparture] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [endDate, setEndDate] = useState(today)
@@ -446,6 +448,7 @@ function DoctorEditor({
       await updateDoctor(doctor.id, { displayName: displayName.trim(), shortName, color, role,
         fixedDays,
         isOccasional,
+        monthlyShifts: monthlyShifts === '' ? null : Number(monthlyShifts),
       })
       setSaved(true)
     })
@@ -534,6 +537,25 @@ function DoctorEditor({
           </label>
         )}
         {!doctor.isExternal && isOccasional && <p className="-mt-2 text-sm text-[var(--color-text-muted)]">{t('doctors.outOfStats')}</p>}
+        {/* Base des jours de congé de l'année ; sans objet pour un médecin hors statistiques. */}
+        {!doctor.isExternal && !isOccasional && (
+          <label className={labelClass}>
+            {t('doctors.monthlyShifts', { n: FULL_TIME_SHIFTS })}
+            <input
+              type="number"
+              inputMode="decimal"
+              min={0.5}
+              max={31}
+              step={0.5}
+              value={monthlyShifts}
+              onChange={(e) => setMonthlyShifts(e.target.value)}
+              className={fieldClass}
+            />
+            {yearlyLeaveDays(Number(monthlyShifts)) !== null && (
+              <span>{t('doctors.leaveDays', { n: yearlyLeaveDays(Number(monthlyShifts))! })}</span>
+            )}
+          </label>
+        )}
         <ColorPicker value={color} onChange={setColor} />
         <label className="flex items-center gap-3">
           <input type="checkbox" checked={fixedDays} onChange={(e) => setFixedDays(e.target.checked)} />

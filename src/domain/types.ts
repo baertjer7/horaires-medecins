@@ -16,6 +16,8 @@ export interface Doctor {
   /** Possède un login ; renseigné seulement quand la source le sait (listDoctors), sinon déduit de isExternal. */
   hasLogin?: boolean
   fixedDays: boolean
+  /** Gardes prévues par mois (14 = temps plein) ; `null` : non renseigné. */
+  monthlyShifts?: number | null
   startDate: IsoDate
   endDate: IsoDate | null
 }

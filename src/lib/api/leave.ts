@@ -279,6 +279,8 @@ export async function toggleDesideratum(date: IsoDate, part: Part): Promise<bool
   const { error: insError } = await supabase
     .from('desiderata')
     .insert({ doctor_id: me, campaign_id: campaign?.id ?? null, date, part })
+  // Limite mensuelle, vérifiée en base (migration 0014).
+  if (insError?.message?.startsWith('Maximum 10 desiderata')) throw new LocalizedError('leave.desiderataMax')
   if (insError) throw insError
   return true
 }

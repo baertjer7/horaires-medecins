@@ -49,6 +49,7 @@ const DOCTOR_FIELDS = [
   'is_external',
   'is_occasional',
   'fixed_days',
+  'monthly_shifts',
   'start_date',
   'end_date',
   'user_id',
